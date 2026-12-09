@@ -1,5 +1,5 @@
 {
-  "name": "online-buzzer",
+  "name": "showlex",
   "version": "1.0.0",
   "description": "Einfache Online-Buzzer-Webseite mit Live-Reihenfolge und Reaktionszeiten",
   "main": "server.js",
@@ -9,6 +9,6 @@
   "dependencies": {
     "express": "^4.21.2",
     "socket.io": "^4.8.1",
-    "nodemailer": "^6.9.16"
+    "adm-zip": "^0.5.16"
   }
 }

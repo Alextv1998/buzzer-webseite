@@ -1,81 +1,9 @@
-# #Musiklex Online-Buzzer – aktueller Stand
+# SHOWLEX 1.0 – Grundsystem (Testversion)
 
-Diese Version enthält den separaten Bereich **„Antwort“** im Nachrichtenfenster.
+1. Bestehendes GitHub-Repository sichern. ZIP entpacken und alle enthaltenen Dateien ins Repository übernehmen. Render Build Command: npm install; Start Command: npm start. Node 22 empfohlen.
+2. Kostenloses Supabase-Projekt erstellen. Im SQL Editor setup.sql ausführen. Render Environment: SUPABASE_URL (Projekt-URL), SUPABASE_SERVICE_ROLE_KEY (geheimer service_role-Schlüssel). Niemals in GitHub eintragen. Ohne diese Variablen ist der lokale Speicher auf Render nicht dauerhaft.
+3. Optional für Updates: GitHub Fine-grained Personal Access Token nur für dieses Repository mit Contents: Read and write erstellen. In Render GITHUB_UPDATE_TOKEN, GITHUB_REPO (Eigentümer/Repository), GITHUB_BRANCH (z.B. main) setzen. Auto Deploy in Render aktivieren. Nur vertrauenswürdige ZIPs installieren. ZIP muss Dateien direkt im Wurzelverzeichnis enthalten. Maximal 5 MB.
+4. Host wie bisher anmelden. Profile auswählen, erstellen, kopieren, bearbeiten. Profilwechsel nur ohne verbundene Spieler; erneute Anmeldung erforderlich. Layout-Speicherstatus kontrollieren. Backup lädt JSON herunter. Update erstellt einen GitHub-Commit; Deployment in Render kontrollieren.
+5. Vor einem Update Backup herunterladen. Wiederherstellung und automatische Backups sind noch nicht implementiert. Code-Rollback derzeit über GitHub/Render. Live-Spielzustand bleibt flüchtig. Keine parallelen Shows.
 
-## Nachrichten beim Spieler
-
-Der Nachrichtenbereich hat jetzt drei Tabs:
-
-1. **Privat mit Host** – normaler 1:1-Chat
-2. **Teamchat** – Chat innerhalb des eigenen Teams
-3. **Antwort** – geheime Antwort einloggen
-
-### Antwort einloggen
-
-„Antwort“ ist ausdrücklich **kein Chat**.
-
-- Ein Spieler gibt eine Antwort ein und klickt auf **„Antwort einloggen“**.
-- Gehört der Spieler zu einem Team, gilt die Antwort für das **gesamte Team**.
-- Pro Team kann nur **eine** Antwort eingeloggt werden.
-- Spieler ohne Team haben einen eigenen Antwortplatz.
-- Nach dem Absenden sieht das Team nur noch **„Antwort eingeloggt ✓“**.
-- Die Antwort kann danach nicht geändert werden.
-- Erst wenn der Host **„Antworten zurücksetzen“** nutzt, kann eine neue Antwort eingegeben werden.
-- Sobald der Host Antworten aufgedeckt hat, sind weitere Eingaben bis zum Reset gesperrt.
-
-Damit eignet sich die Funktion für Blindwahlen, geheime Tipps, Entscheidungen und ähnliche Spielmechaniken.
-
-## Host – Chat-Zentrale
-
-Die alte Option **„Antwortmodus / Geheime Antwort“** wurde vollständig aus dem normalen Host-Chat entfernt.
-
-Der normale Host-Chat enthält nur noch:
-
-- Privatchat
-- Teamchat
-
-Darunter gibt es einen eigenen Bereich **„Antworten“**.
-
-Vor dem Aufdecken sieht der Host nur:
-
-- welches Team / welcher Spieler einen Antwortplatz hat
-- ob bereits eine Antwort eingeloggt wurde
-- wer sie eingeloggt hat
-
-Der tatsächliche Inhalt wird noch nicht übertragen bzw. angezeigt.
-
-Mit **„Antworten aufdecken“** werden alle eingeloggen Antworten gleichzeitig sichtbar.
-
-Mit **„Antworten zurücksetzen“** werden alle Antworten gelöscht und eine neue Blindrunde kann beginnen.
-
-## Spieleransicht
-
-Die bestehende Reihenfolge bleibt erhalten:
-
-1. Spiel-/Rundenstatus
-2. kreisrunder Gameshow-Buzzer
-3. persönliche Punkte und Teampunkte
-4. ggf. Buzz-Ergebnis / Reaktionszeit
-5. Chat-Benachrichtigung
-6. Nachrichtenbereich
-7. optionale Team-Tribüne
-8. optionale Buzz-Reihenfolge
-
-## Buzzer
-
-Auf dem Buzzer steht ausschließlich der im Host-Panel definierte Zustandstext:
-
-- Aktiv
-- Inaktiv
-- Gesperrt
-
-## Persistenz
-
-Teams, Teamfarben, Spieler-Team-Zuordnungen, Buzzer-Texte und Host-Layout werden wie bisher gespeichert.
-
-**Antworten selbst werden absichtlich nur für die laufende Server-Session gehalten** und nicht dauerhaft gespeichert.
-
-### Neue Komfortfunktionen
-- Spieler können Bugs direkt über **🐞 Bug melden** an den Host schicken.
-- Privat- und Teamchat lassen sich jetzt hochscrollen, ohne automatisch wieder nach unten zu springen.
-- Antworten werden bei Teamzuordnung als gemeinsame **Team-Antwort** behandelt; unzugeordnete Spieler nutzen eine **Solo-Antwort**.
+Testversion: Syntax geprüft, kein Live-Test gegen Supabase/GitHub/Render. Vor produktivem Einsatz separat testen. Bestehende lokale Musiklex-Layouts werden übernommen, wenn noch kein Serverlayout existiert. Das bisherige Host-Passwort bleibt erhalten; HOST_PASSWORD_HASH kann serverseitig geändert werden.
