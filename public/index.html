@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Online Buzzer</title>
+  <title>SHOWLEX</title>
   <style>
     :root {
       color-scheme: dark;
@@ -231,7 +231,7 @@
 </head>
 <body>
   <main class="wrap">
-    <div class="brand-title">SHOWLEX</div><div id="activeShowName"></div>
+    <div class="brand-title">SHOWLEX</div><small>Version 1.0.1</small><div id="activeShowName"></div>
     <p>Live-Reihenfolge, Reaktionszeit und Punkte für Quiz, Gameshows und Musikspiele.</p>
 
     <section id="chooser" class="card">
@@ -277,7 +277,7 @@
     </section>
 
     <section id="hostView" class="card hidden">
-      <div class="controls" style="margin-bottom:12px"><select id="showProfile"></select><button id="showSelect">Show öffnen</button><button id="showCreate">Neu</button><button id="showDuplicate">Duplizieren</button><button id="showRename">Bearbeiten</button><button id="showDelete">Löschen</button><button id="showBackup">Backup</button><button id="showUpdate">Update installieren</button><input id="updateFile" type="file" accept=".zip" hidden><span id="profileStatus"></span></div><div class="host-topbar">
+      <div class="controls" style="margin-bottom:12px"><select id="showProfile"></select><button id="showSelect">Show öffnen</button><button id="showCreate">Neu</button><button id="showDuplicate">Duplizieren</button><button id="showRename">Bearbeiten</button><button id="showDelete">Löschen</button><button id="showBackup">Backup</button><button id="showUpdate">Update installieren</button><input id="updateFile" type="file" accept=".zip" hidden><span id="profileStatus"></span><span id="systemStatus" role="status"></span></div><div class="host-topbar">
         <div><h2>Host-Zentrale</h2><div class="dash-note">Ordne die Bereiche so an, wie du sie für deine Show brauchst.</div></div>
         <div class="layout-actions">
           <button id="toggleLayoutLock" class="small-button">🔓 Layout sperren</button>
@@ -846,8 +846,8 @@
     $('showRename').onclick=()=>{const n=prompt('Showname',$('showProfile').selectedOptions[0].text);if(n)profileAction('rename',$('showProfile').value,n,prompt('Farbe als Hex-Code (optional)')||'');};
     $('showDelete').onclick=()=>{if(confirm('Profil löschen?'))profileAction('delete',$('showProfile').value);};
     $('showBackup').onclick=async()=>{try{saveDashboardLayout();await saveChain;const r=await rpc('host-backup');const u=URL.createObjectURL(new Blob([JSON.stringify(r.data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='showlex-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}catch(e){alert(e.message);}};
-    $('showUpdate').onclick=()=>$('updateFile').click();
-    $('updateFile').onchange=async()=>{const f=$('updateFile').files[0];if(!f||!confirm('Nur vertrauenswürdige Updates installieren. GitHub-Deployment starten?'))return;try{if(f.size>5000000)throw Error('ZIP zu groß');const zip=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(f);});const r=await rpc('host-update-install',{zip});alert('Commit erstellt: '+r.commit+' – Render-Deployment prüfen.');}catch(e){alert(e.message);}finally{$('updateFile').value='';}};
+    $('showUpdate').onclick=()=>{if(confirm('Update-Manager: Wähle eine vertrauenswürdige SHOWLEX-Update-ZIP. Vorher empfiehlt sich ein Backup. Render übernimmt anschließend das Deployment.'))$('updateFile').click();};
+    $('updateFile').onchange=async()=>{const f=$('updateFile').files[0];if(!f)return;if(!confirm('Datei '+f.name+' installieren und GitHub-Deployment starten?')){$('updateFile').value='';return;}$('showUpdate').disabled=true;$('showUpdate').textContent='Update wird übertragen …';try{if(f.size>5000000)throw Error('ZIP zu groß');const zip=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(f);});const r=await rpc('host-update-install',{zip});alert('Commit erstellt: '+r.commit+' – Render-Deployment prüfen.');}catch(e){alert(e.message);}finally{$('updateFile').value='';$('showUpdate').disabled=false;$('showUpdate').textContent='Update installieren';}};
     function submitHostLogin(){
       const password=$('hostPassword').value;
       if(!password){ $('hostLoginError').textContent='Bitte Passwort eingeben.'; return; }
@@ -858,7 +858,7 @@
     $('hostPassword').addEventListener('keydown',e=>{ if(e.key==='Enter') submitHostLogin(); });
     socket.on('host-auth-result', async result => {
       if(!result?.ok){ role='host-auth'; $('hostLoginError').textContent='Falsches Host-Passwort.'; $('hostPassword').select(); return; }
-      try {const p=await rpc('host-profiles'); profileId=p.active;remoteLayout=p.layout;layoutLocked=!!p.layout?.locked; $('showProfile').replaceChildren(...p.profiles.map(x=>new Option(x.name,x.id)));$('showProfile').value=p.active;$('profileStatus').textContent=p.persistent?'Datenbank verbunden':'Nur lokaler Speicher – Render-Neustart kann Daten löschen';$('showUpdate').disabled=!p.updateEnabled;} catch(e){$('hostLoginError').textContent=e.message;return;}
+      try {const p=await rpc('host-profiles'); profileId=p.active;remoteLayout=p.layout;layoutLocked=!!p.layout?.locked; $('showProfile').replaceChildren(...p.profiles.map(x=>new Option(x.name,x.id)));$('showProfile').value=p.active;$('profileStatus').textContent=p.persistent?'Datenbank verbunden':'Nur lokaler Speicher – Render-Neustart kann Daten löschen';$('systemStatus').textContent='Version '+(p.version||'1.0.1')+' · '+(p.persistent?'Datenbank verbunden (beim Serverstart)':'Lokaler Speicher')+' · '+(p.updateEnabled?'GitHub konfiguriert':'GitHub nicht konfiguriert');$('showUpdate').disabled=!p.updateEnabled;} catch(e){$('hostLoginError').textContent=e.message;return;}
       role='host'; ensureAudio(); show(hostView); render();
       requestAnimationFrame(() => requestAnimationFrame(() => initDashboardLayout()));
     });
