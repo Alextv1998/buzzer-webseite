@@ -48,6 +48,18 @@ function getTeam(teamId) {
   return teams.find((team) => team.id === teamId);
 }
 
+// Custom scoring definitions persist per profile; live scores are session data.
+const customValues = new Map();
+const scoreHistory = [];
+const metrics = () => profiles.active().settings?.metrics || [];
+const targets = m => m.scope === 'team' ? teams : [...connectedPlayers.values()];
+const valueKey = (m,id) => JSON.stringify([profiles.active().id,m.id,id]);
+const valueOf = (m,id) => customValues.get(valueKey(m,id)) ?? m.start;
+function bounded(m,n){if(!Number.isFinite(n))throw Error('Ungültiger Wert');return Math.round(Math.max(m.min,Math.min(m.max,n))*100)/100;}
+function metricState(host,sid){return metrics().filter(m=>host||m.visibility!=='host').map(m=>({...m,values:targets(m).filter(t=>host||m.visibility==='all'||(m.scope==='player'?t.id===sid:t.id===connectedPlayers.get(sid)?.teamId)).map(t=>({id:t.id,name:t.name,value:valueOf(m,t.id)}))}));}
+function record(changes){if(!changes.length)return;scoreHistory.push({profile:profiles.active().id,changes});if(scoreHistory.length>100)scoreHistory.shift();}
+function setMetric(m,id,n,changes){const key=valueKey(m,id),before=valueOf(m,id),after=bounded(m,n);if(before!==after){changes.push({key,before,after,metric:m.id,target:id});customValues.set(key,after);}}
+function clearCustomSession(){customValues.clear();scoreHistory.length=0;}
 function publicState() {
   const now = Date.now();
   const players = Array.from(connectedPlayers.values()).map((player) => ({
@@ -89,7 +101,7 @@ function publicState() {
 }
 
 function broadcastState() {
-  io.emit('state', publicState());
+  const state=publicState(); for(const socket of io.sockets.sockets.values()) socket.emit('state',{...state,metrics:metricState(socket.data.isHost,socket.id),scoreHistory:socket.data.isHost?scoreHistory.slice(-15).reverse():[]});
 }
 
 function cleanMessage(value) {
@@ -111,16 +123,38 @@ io.on('connection', (socket) => {
     const expected = Buffer.from(HOST_PASSWORD_HASH, 'utf8');
     const ok = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
     socket.data.isHost = ok;
-    socket.emit('host-auth-result', { ok });
+    socket.emit('host-auth-result', { ok }); if(ok)broadcastState();
   });
 
   const handle=(event,fn)=>socket.on(event,async(payload,ack)=>{if(typeof ack!== 'function')return;try{ack({ok:true,...await fn(payload||{})});}catch(e){ack({ok:false,error:e.message});}});
   handle('host-profiles',async()=>({...profiles.list(),updateEnabled:updater.enabled,version:require("./package.json").version}));
   handle('host-profile-save',async p=>{await profiles.change(d=>{const target=d.profiles.find(x=>x.id===p.id);if(!target)throw Error('Profil fehlt');if(p.layout && JSON.stringify(p.layout).length<500000)target.layout=p.layout;});return {};});
-  handle('host-profile-action',async p=>{if(connectedPlayers.size)throw Error('Bitte zuerst alle Spieler abmelden.');await profiles.change(d=>{const target=d.profiles.find(x=>x.id===p.id);if(p.action==='select'){if(!target)throw Error('Profil fehlt');d.active=target.id;}else if(p.action==='create'||p.action==='duplicate'){const name=cleanName(p.name);if(!name)throw Error('Name fehlt');const n=p.action==='duplicate'&&target?structuredClone(target):{layout:null,settings:{},color:'#f97316'};n.id=profiles.id();n.name=name;d.profiles.push(n);d.active=n.id;}else if(p.action==='rename'){if(!target)throw Error('Profil fehlt');target.name=cleanName(p.name,target.name);if(/^#[0-9a-f]{6}$/i.test(p.color||''))target.color=p.color;}else if(p.action==='delete'){if(!target||target.id==='musiklex'||target.id===d.active)throw Error('Aktives Profil oder Standardprofil kann nicht gelöscht werden');d.profiles=d.profiles.filter(x=>x.id!==target.id);}else if(p.action==='reset'){if(target)target.layout=null;}else throw Error('Unbekannte Aktion');});broadcastState();return profiles.list();});
+  handle('host-profile-action',async p=>{if(connectedPlayers.size)throw Error('Bitte zuerst alle Spieler abmelden.');await profiles.change(d=>{const target=d.profiles.find(x=>x.id===p.id);if(p.action==='select'){if(!target)throw Error('Profil fehlt');d.active=target.id;}else if(p.action==='create'||p.action==='duplicate'){const name=cleanName(p.name);if(!name)throw Error('Name fehlt');const n=p.action==='duplicate'&&target?structuredClone(target):{layout:null,settings:{},color:'#f97316'};n.id=profiles.id();n.name=name;d.profiles.push(n);d.active=n.id;}else if(p.action==='rename'){if(!target)throw Error('Profil fehlt');target.name=cleanName(p.name,target.name);if(/^#[0-9a-f]{6}$/i.test(p.color||''))target.color=p.color;}else if(p.action==='delete'){if(!target||target.id==='musiklex'||target.id===d.active)throw Error('Aktives Profil oder Standardprofil kann nicht gelöscht werden');d.profiles=d.profiles.filter(x=>x.id!==target.id);}else if(p.action==='reset'){if(target)target.layout=null;}else throw Error('Unbekannte Aktion');});if(['select','create','duplicate'].includes(p.action)){clearCustomSession();roundOpen=false;roundStart=null;buzzes=[];earlyBuzzes=[];answerTimerStartedAt=null;answerTimerBuzzSocketId='';teams=structuredClone(profiles.active().settings?.teams||[{id:'team-1',name:'Team 1',color:'#3b82f6'},{id:'team-2',name:'Team 2',color:'#ef4444'}]);teams.forEach(t=>t.buzzerLocked=false);nextTeamId=3;}broadcastState();return profiles.list();});
+  handle('host-metric-config',async p=>{
+    const profileId=profiles.active().id;
+    await profiles.change(d=>{const profile=d.profiles.find(x=>x.id===profileId);profile.settings ||= {};const list=profile.settings.metrics ||= [];const i=list.findIndex(m=>m.id===p.id);
+      if(p.action==='delete'){if(i<0)throw Error('Wertung fehlt');list.splice(i,1);return;}
+      if(p.action!=='save')throw Error('Unbekannte Aktion');
+      const name=cleanName(p.name),unit=String(p.unit||'').slice(0,12),min=Number(p.min),max=Number(p.max),start=Number(p.start),step=Number(p.step);
+      if(!name||![min,max,start,step].every(Number.isFinite)||min>max||start<min||start>max||step<=0||Math.max(Math.abs(min),Math.abs(max),step)>1e9)throw Error('Ungültige Einstellungen');
+      const scope=p.scope==='team'?'team':'player';if(i>=0&&list[i].scope!==scope)throw Error('Für einen anderen Wertungstyp bitte eine neue Wertung erstellen.');
+      const m={id:i>=0?list[i].id:profiles.id(),name,unit,min,max,start,step,scope,visibility:['host','own','all'].includes(p.visibility)?p.visibility:'host',color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#f97316'};
+      if(i>=0)list[i]=m;else{if(list.length>=30)throw Error('Maximal 30 zusätzliche Wertungen');list.push(m);}
+    });
+    scoreHistory.length=0;for(const m of metrics())for(const t of targets(m)){const k=valueKey(m,t.id);if(customValues.has(k))customValues.set(k,bounded(m,customValues.get(k)));}broadcastState();return {};
+  });
+  handle('host-metric-value',async p=>{const m=metrics().find(x=>x.id===p.id);if(!m)throw Error('Wertung fehlt');const ts=targets(m).filter(t=>p.target==='all'||t.id===p.target);if(!ts.length)throw Error('Teilnehmer fehlt');const changes=[];
+    if(!['add','subtract','set','reset','transfer'].includes(p.action))throw Error('Unbekannte Aktion');
+    if(p.action==='set'&&!Number.isFinite(Number(p.value)))throw Error('Ungültiger Wert');
+    if(p.action==='transfer'){const dest=metrics().find(x=>x.id===p.destination&&x.scope===m.scope&&x.id!==m.id);const factor=Number(p.value);if(!dest||!Number.isFinite(factor)||Math.abs(factor)>1e6)throw Error('Ungültige Übertragung');for(const t of ts)setMetric(dest,t.id,valueOf(dest,t.id)+valueOf(m,t.id)*factor,changes);}
+    else for(const t of ts)setMetric(m,t.id,p.action==='reset'?m.start:p.action==='set'?Number(p.value):valueOf(m,t.id)+(p.action==='add'?m.step:-m.step),changes);
+    record(changes);broadcastState();return {};
+  });
+  handle('host-metric-undo',async()=>{const h=scoreHistory.pop();if(h&&h.profile===profiles.active().id)for(const c of h.changes)customValues.set(c.key,c.before);broadcastState();return {};});
+  handle('host-save-teams',async()=>{const id=profiles.active().id;const snapshot=teams.map(({id,name,color})=>({id,name,color}));await profiles.change(d=>{const p=d.profiles.find(x=>x.id===id);p.settings ||= {};p.settings.teams=snapshot;});return {};});
   handle('host-backup',async()=>({data:profiles.data}));
   handle('host-update-install',async p=>{if(connectedPlayers.size)throw Error('Bitte zuerst alle Spieler abmelden.');return updater.install(p.zip);});
-  socket.emit('state', publicState());
+  socket.emit('state', {...publicState(),metrics:metricState(false,socket.id)});
 
   socket.on('join-player', (name) => {
     const nameClean = cleanName(name);
@@ -267,7 +301,7 @@ io.on('connection', (socket) => {
 
   socket.on('host-add-team', (name) => {
     if (teams.length >= 12) return;
-    const id = `team-${nextTeamId++}`;
+    const id = `team-${profiles.id()}`;
     teams.push({ id, name: cleanName(name, `Team ${teams.length + 1}`), score: 0, color: '#8b5cf6', buzzerLocked: false });
     broadcastState();
   });
@@ -518,6 +552,6 @@ io.on('connection', (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
-profiles.load().then(()=>server.listen(PORT, () => {
+profiles.load().then(()=>{if(Array.isArray(profiles.active().settings?.teams))teams=structuredClone(profiles.active().settings.teams).map(t=>({...t,buzzerLocked:false}));return server.listen(PORT, () => {
   console.log(`SHOWLEX läuft auf Port ${PORT}`);
-})).catch(e=>{console.error(e.message);process.exit(1);});
+});}).catch(e=>{console.error(e.message);process.exit(1);});

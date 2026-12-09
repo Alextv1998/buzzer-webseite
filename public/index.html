@@ -227,7 +227,8 @@
       .desktop-table { display: block; overflow-x: auto; }
       th, td { white-space: nowrap; }
     }
-  </style>
+  #hostLogin .controls {align-items:center;} #hostLogin .controls button {margin:0;min-height:48px;}
+</style>
 </head>
 <body>
   <main class="wrap">
@@ -267,7 +268,7 @@
       <div id="playerGameInfo" class="game-info-player hidden"><h3 id="playerGameName"></h3><p id="playerGameRules" class="game-rules-text"></p></div>
       <div id="playerAnswerTimer" class="answer-timer-player hidden"><div class="small">Antwortzeit <span id="playerAnsweringName"></span></div><div id="playerAnswerTimerValue" class="timer-number">0.0 s</div></div>
       <div id="playerStatus" class="status closed">Warte auf den Host …</div>
-      <div id="playerMessages"></div>
+      <div id="playerMessages"></div><div id="playerMetrics"></div>
       <button id="buzzer" class="buzzer" disabled>BUZZ!</button>
       <div class="hint">Klick auf den Buzzer oder drücke die <strong>Leertaste</strong>.</div>
       <p id="playerResult" class="status"></p>
@@ -351,6 +352,12 @@
           <div class="desktop-table"><table><thead><tr><th>Spieler / Nickname</th><th>Team</th><th>Punkte</th><th>Punkte ändern</th><th>Punktestand setzen</th><th>Tribüne / Avatar</th><th>Buzzer</th><th>Aktion</th></tr></thead><tbody id="playerTable"></tbody></table></div>
         </section>
 
+        <section class="dash-card" data-card="metrics" data-size="wide">
+          <div class="dash-head"><h3>Wertungen</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div>
+          <p class="small">Normale Punkte bleiben im Spielerpanel. Zusätzliche Wertungen werden pro Show gespeichert; aktuelle Werte gelten für die Sitzung.</p>
+          <div class="controls"><button id="metricNew">Neue Wertung</button><button id="metricUndo">Letzte Änderung rückgängig</button><button id="saveTeamSetup">Teamaufstellung als Vorlage speichern</button></div>
+          <div id="metricList"></div><div id="metricHistory" class="small"></div>
+        </section>
         <section class="dash-card" data-card="messages" data-size="large">
           <div class="dash-head"><h3>💬 Nachrichten</h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
           <div class="small">Wähle einzelne Spieler, ganze Teams oder alle Spieler aus.</div>
@@ -670,7 +677,8 @@
       board.querySelectorAll('.dash-card').forEach(card=>{ const item=saved[card.dataset.instance]; if(item){ const sw=Math.max(260,Number(item.width)||0); const sh=Math.max(150,Number(item.height)||0); if(sw>0){ card.style.width=sw+'px'; card.dataset.savedWidth=String(sw); } if(sh>0){ card.style.height=sh+'px'; card.dataset.savedHeight=String(sh); } card.style.left=Math.max(0,Number(item.x)||0)+'px'; card.style.top=Math.max(0,Number(item.y)||0)+'px'; if(Number(item.expandedHeight)>0) card.dataset.expandedHeight=String(Number(item.expandedHeight)); if(item.collapsed)setPanelCollapsed(card,true,false); if(item.hidden)setPanelHidden(card,true,false); } });
       const hadSavedLayout=Object.keys(saved).length>0;
       if(!hadSavedLayout) defaultDashboardPositions();
-      renderWorkspaceTabs(); switchWorkspace(activeWorkspaceId); applyLayoutLock(); refreshHiddenPanelSelect(); syncAllMirrors(); requestAnimationFrame(()=>requestAnimationFrame(()=>{ dashboardRestoring=false; board.querySelectorAll('.dash-card').forEach(card=>{ const item=saved[card.dataset.instance]; if(!item) return; if(Number(item.width)>0) card.style.width=Math.max(260,Number(item.width))+'px'; if(Number(item.height)>0 && !card.classList.contains('panel-collapsed')) card.style.height=Math.max(150,Number(item.height))+'px'; clampCard(card); }); updateDashboardHeight(); if(!hadSavedLayout) saveDashboardLayout(); }));
+      else {let bottom=Object.values(saved).reduce((max,v)=>Math.max(max,(Number(v.y)||0)+(Number(v.height)||150)),0)+20; for(const c of originals.filter(c=>!saved[c.dataset.instance])){c.style.left='8px';c.style.top=bottom+'px';bottom+=c.offsetHeight||220;}}
+      renderWorkspaceTabs(); switchWorkspace(activeWorkspaceId); applyLayoutLock(); refreshHiddenPanelSelect(); syncAllMirrors(); requestAnimationFrame(()=>requestAnimationFrame(()=>{ dashboardRestoring=false; board.querySelectorAll('.dash-card').forEach(card=>{ const item=saved[card.dataset.instance]; if(!item) return; if(Number(item.width)>0) card.style.width=Math.max(260,Number(item.width))+'px'; if(Number(item.height)>0 && !card.classList.contains('panel-collapsed')) card.style.height=Math.max(150,Number(item.height))+'px'; clampCard(card); }); updateDashboardHeight(); if(!hadSavedLayout || originals.some(c=>!saved[c.dataset.instance])) saveDashboardLayout(); }));
     }
 
     function beginCardDrag(e, card) {
@@ -858,7 +866,7 @@
     $('hostPassword').addEventListener('keydown',e=>{ if(e.key==='Enter') submitHostLogin(); });
     socket.on('host-auth-result', async result => {
       if(!result?.ok){ role='host-auth'; $('hostLoginError').textContent='Falsches Host-Passwort.'; $('hostPassword').select(); return; }
-      try {const p=await rpc('host-profiles'); profileId=p.active;remoteLayout=p.layout;layoutLocked=!!p.layout?.locked; $('showProfile').replaceChildren(...p.profiles.map(x=>new Option(x.name,x.id)));$('showProfile').value=p.active;$('profileStatus').textContent=p.persistent?'Datenbank verbunden':'Nur lokaler Speicher – Render-Neustart kann Daten löschen';$('systemStatus').textContent='Version '+(p.version||'1.0.1')+' · '+(p.persistent?'Datenbank verbunden (beim Serverstart)':'Lokaler Speicher')+' · '+(p.updateEnabled?'GitHub konfiguriert':'GitHub nicht konfiguriert');$('showUpdate').disabled=!p.updateEnabled;} catch(e){$('hostLoginError').textContent=e.message;return;}
+      try {const p=await rpc('host-profiles'); profileId=p.active;remoteLayout=p.layout;layoutLocked=!!p.layout?.locked; $('showProfile').replaceChildren(...p.profiles.map(x=>new Option(x.name,x.id)));$('showProfile').value=p.active;$('profileStatus').textContent=p.persistent?'Datenbank verbunden':'Nur lokaler Speicher – Render-Neustart kann Daten löschen';$('systemStatus').textContent='Version '+(p.version||'1.1.0')+' · '+(p.persistent?'Datenbank verbunden (beim Serverstart)':'Lokaler Speicher')+' · '+(p.updateEnabled?'GitHub konfiguriert':'GitHub nicht konfiguriert');$('showUpdate').disabled=!p.updateEnabled;} catch(e){$('hostLoginError').textContent=e.message;return;}
       role='host'; ensureAudio(); show(hostView); render();
       requestAnimationFrame(() => requestAnimationFrame(() => initDashboardLayout()));
     });
@@ -1116,7 +1124,32 @@
     function clearAvatar(id) { socket.emit('host-set-player-avatar',{id,dataUrl:''}); }
     function setTribuneVisible(id, visible) { socket.emit('host-set-player-tribune-visible',{id,visible}); }
 
+    async function metricCall(event,payload){try{await rpc(event,payload);}catch(e){alert(e.message);}}
+    function editMetric(m){
+      const dialog=document.createElement('dialog');dialog.style.cssText='background:#181e29;color:white;border:1px solid #536078;border-radius:12px;max-width:90vw;width:460px';
+      const form=document.createElement('form');form.method='dialog';dialog.append(form);
+      const fields=[['name','Name','text',m?.name||''],['unit','Einheit / Symbol','text',m?.unit||''],['start','Startwert','number',m?.start??0],['min','Minimum','number',m?.min??0],['max','Maximum','number',m?.max??999999],['step','Schrittweite','number',m?.step??1],['color','Farbe','color',m?.color||'#f97316']];
+      for(const [key,label,type,value] of fields){const l=document.createElement('label');l.textContent=label;const i=document.createElement('input');i.name=key;i.type=type;i.value=value;i.step='any';if(key!=='unit')i.required=true;l.append(i);form.append(l);}
+      for(const [key,label,opts,value] of [['scope','Wertung für',[['player','Spieler'],['team','Team (eigener Wert)']],m?.scope||'player'],['visibility','Sichtbarkeit',[['host','Nur Host'],['own','Eigener Wert'],['all','Alle Spieler']],m?.visibility||'host']]){const l=document.createElement('label');l.textContent=label;const sel=document.createElement('select');sel.name=key;for(const [v,t] of opts)sel.add(new Option(t,v));sel.value=value;l.append(sel);form.append(l);}
+      const save=document.createElement('button');save.textContent='Speichern';form.append(save);const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Abbrechen';cancel.onclick=()=>dialog.close();form.append(cancel);dialog.addEventListener('close',()=>dialog.remove());form.onsubmit=async e=>{e.preventDefault();try{await rpc('host-metric-config',{...Object.fromEntries(new FormData(form)),id:m?.id,action:'save'});dialog.close();}catch(e){alert(e.message);}};document.body.append(dialog);dialog.showModal();
+    }
+    $('metricNew').onclick=()=>editMetric();$('metricUndo').onclick=()=>metricCall('host-metric-undo',{});$('saveTeamSetup').onclick=async()=>{try{await rpc('host-save-teams');alert('Teamvorlage gespeichert.');}catch(e){alert(e.message);}};
+    function renderMetrics(){
+      const list=state.metrics||[];
+      if(role==='player'){$('playerMetrics').replaceChildren(...list.flatMap(m=>m.values.map(v=>{const el=document.createElement('div');el.textContent=`${m.name} · ${v.name}: ${v.value} ${m.unit}`;el.style.color=m.color;return el;})));return;}
+      if(role!=='host')return;
+      const root=$('metricList');root.replaceChildren();
+      const btn=(parent,label,fn)=>{const b=document.createElement('button');b.className='small-button';b.textContent=label;b.onclick=fn;parent.append(b);};
+      for(const m of list){const box=document.createElement('div');box.className='points-panel';box.style.display='block';const h=document.createElement('h3');h.textContent=m.name+' · '+(m.scope==='team'?'Teams':'Spieler');h.style.color=m.color;box.append(h);btn(box,'Bearbeiten',()=>editMetric(m));btn(box,'Löschen',()=>{if(confirm('Wertung löschen?'))metricCall('host-metric-config',{action:'delete',id:m.id});});
+        const act=(target,action,value,destination)=>metricCall('host-metric-value',{id:m.id,target,action,value,destination});
+        btn(box,'Alle zurücksetzen',()=>{if(confirm('Alle Werte zurücksetzen?'))act('all','reset');});
+        const destinations=list.filter(x=>x.id!==m.id&&x.scope===m.scope);if(destinations.length)btn(box,'Werte übertragen',()=>{const name=prompt('Zielwertung: '+destinations.map(x=>x.name).join(', '));const d=destinations.find(x=>x.name===name);if(!d)return;const factor=prompt('Faktor (Quellwert bleibt erhalten)','1');if(factor!==null&&factor.trim())act('all','transfer',Number(factor),d.id);});
+        for(const v of m.values){const row=document.createElement('div');row.className='controls';const text=document.createElement('span');text.textContent=`${v.name}: ${v.value} ${m.unit}`;row.append(text);btn(row,'−'+m.step,()=>act(v.id,'subtract'));btn(row,'+'+m.step,()=>act(v.id,'add'));btn(row,'Setzen',()=>{const n=prompt('Neuer Wert',v.value);if(n!==null&&n.trim())act(v.id,'set',Number(n));});btn(row,'Reset',()=>act(v.id,'reset'));box.append(row);}root.append(box);}
+      if(!list.length)root.textContent='Noch keine zusätzlichen Wertungen.';
+      $('metricHistory').textContent=(state.scoreHistory||[]).map(h=>h.changes.map(c=>`${list.find(m=>m.id===c.metric)?.name||'Wertung'} · ${list.flatMap(m=>m.values).find(v=>v.id===c.target)?.name||'Teilnehmer'}: ${c.before} → ${c.after}`).join(' / ')).join(' | ');
+    }
     function render() {
+      renderMetrics();
       const myBuzz = state.buzzes.find(b => b.socketId === socket.id);
       const me = state.players.find(p => p.id === socket.id);
 
