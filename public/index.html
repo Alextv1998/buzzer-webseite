@@ -230,6 +230,14 @@
   #hostLogin .controls {align-items:center;} #hostLogin .controls button {margin:0;min-height:48px;}
 
 .show-admin{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-bottom:12px;position:relative;z-index:1000}.show-admin details{position:relative}.show-admin summary{cursor:pointer;list-style:none;padding:8px 16px;border:1px solid #424958;border-radius:10px;font-size:24px}.show-admin summary::-webkit-details-marker{display:none}.admin-dropdown{position:absolute;right:0;top:100%;width:min(300px,80vw);padding:12px;background:#1b2230;border:1px solid #424958;border-radius:12px;display:grid;gap:8px;box-shadow:0 12px 30px #0008}.admin-dropdown button,.admin-dropdown select{width:100%;margin:0}.admin-dropdown span{font-size:12px;overflow-wrap:anywhere}#hostLogin .controls button{height:48px;box-sizing:border-box;align-self:center;transform:none}
+
+/* Keep the layout controls and administration menu in one aligned toolbar. */
+#hostView .host-topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+#hostView .layout-actions { flex:1 1 auto; justify-content:flex-end; width:auto; }
+#hostView .show-admin { flex:0 0 auto; margin:0; gap:10px; align-items:center; }
+#hostView .show-admin summary { display:flex; align-items:center; justify-content:center; box-sizing:border-box; height:40px; min-width:48px; padding:0 12px; line-height:1; }
+#hostView .layout-actions button, #hostView .panel-manager select { box-sizing:border-box; min-height:40px; margin:0; }
+@media(max-width:700px){#hostView .layout-actions{justify-content:flex-start; flex-basis:100%;} #hostView .show-admin{margin-left:auto;}}
 </style>
 </head>
 <body>
@@ -280,13 +288,14 @@
     </section>
 
     <section id="hostView" class="card hidden">
-      <div class="show-admin"><span id="profileStatus"></span><details id="adminMenu"><summary aria-label="Verwaltungsmenü">☰</summary><div class="admin-dropdown"><select id="showProfile"></select><button id="showSelect">Show öffnen</button><button id="showCreate">Neu</button><button id="showDuplicate">Duplizieren</button><button id="showRename">Show einstellen</button><button id="showDelete">Löschen</button><button id="showBackup">Backup</button><button id="showUpdate">Update installieren</button><input id="updateFile" type="file" accept=".zip" hidden><button id="serverRestart">Server neu starten</button><button id="serverDeploy">Neuesten Commit deployen</button><span id="systemStatus" role="status"></span></div></details></div><div class="host-topbar">
+      <div class="host-topbar">
         <div><h2>Host-Zentrale</h2><div class="dash-note">Ordne die Bereiche so an, wie du sie für deine Show brauchst.</div></div>
         <div class="layout-actions">
           <button id="toggleLayoutLock" class="small-button">🔓 Layout sperren</button>
           <button id="resetLayout" class="small-button">Layout zurücksetzen</button>
           <div class="panel-manager"><select id="hiddenPanelSelect" aria-label="Ausgeblendete Panels"><option value="">Ausgeblendete Panels …</option></select><button id="restorePanel" class="small-button">Einblenden</button></div>
         </div>
+        <div class="show-admin"><span id="profileStatus"></span><details id="adminMenu"><summary aria-label="Verwaltungsmenü">☰</summary><div class="admin-dropdown"><select id="showProfile"></select><button id="showSelect">Show öffnen</button><button id="showCreate">Neu</button><button id="showDuplicate">Duplizieren</button><button id="showRename">Show einstellen</button><button id="showDelete">Löschen</button><button id="showBackup">Backup</button><button id="showUpdate">Update installieren</button><input id="updateFile" type="file" accept=".zip" hidden><button id="serverRestart">Server neu starten</button><button id="serverDeploy">Neuesten Commit deployen</button><span id="systemStatus" role="status"></span></div></details></div>
       </div>
 
       <div class="workspace-bar">
