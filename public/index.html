@@ -293,7 +293,7 @@
         <div class="layout-actions">
           <button id="toggleLayoutLock" class="small-button">🔓 Layout sperren</button>
           <button id="resetLayout" class="small-button">Layout zurücksetzen</button>
-          <div class="panel-manager"><select id="hiddenPanelSelect" aria-label="Ausgeblendete Panels"><option value="">Ausgeblendete Panels …</option></select><button id="restorePanel" class="small-button">Einblenden</button></div>
+          <div class="panel-manager"><select id="hiddenPanelSelect" aria-label="Panel hinzufügen"><option value="">Panel hinzufügen …</option></select><button id="restorePanel" class="small-button">Hinzufügen</button></div>
         </div>
         <div class="show-admin"><span id="profileStatus"></span><details id="adminMenu"><summary aria-label="Verwaltungsmenü">☰</summary><div class="admin-dropdown"><select id="showProfile"></select><button id="showSelect">Show öffnen</button><button id="showCreate">Neu</button><button id="showDuplicate">Duplizieren</button><button id="showRename">Show einstellen</button><button id="showDelete">Löschen</button><button id="showBackup">Backup</button><button id="showUpdate">Update installieren</button><input id="updateFile" type="file" accept=".zip" hidden><button id="serverRestart">Server neu starten</button><button id="serverDeploy">Neuesten Commit deployen</button><span id="systemStatus" role="status"></span></div></details></div>
       </div>
@@ -443,10 +443,9 @@
     function refreshHiddenPanelSelect() {
       const sel = $('hiddenPanelSelect'); if (!sel) return;
       const previous = sel.value;
-      sel.innerHTML = '<option value="">Ausgeblendete Panels …</option>';
-      document.querySelectorAll('#dashboard .dash-card.panel-hidden:not(.workspace-off)').forEach(card => {
-        const o = document.createElement('option');
-        o.value = card.dataset.instance || card.dataset.card; o.textContent = panelTitle(card); sel.appendChild(o);
+      sel.innerHTML = '<option value="">Panel hinzufügen …</option>';
+      document.querySelectorAll('#dashboard .dash-card:not([data-origin])').forEach(card => {
+        const o=document.createElement('option'); o.value=card.dataset.card; o.textContent=panelTitle(card); sel.appendChild(o);
       });
       if ([...sel.options].some(o => o.value === previous)) sel.value = previous;
       const restore = $('restorePanel'); if (restore) restore.disabled = sel.options.length <= 1;
@@ -506,8 +505,8 @@
       }
       if (!tools.querySelector('.hide-panel-btn')) {
         const hide = document.createElement('button');
-        hide.type='button'; hide.className='panel-action hide-panel-btn'; hide.textContent='×'; hide.title='Panel ausblenden';
-        hide.addEventListener('click', () => setPanelHidden(card, true));
+        hide.type='button'; hide.className='panel-action hide-panel-btn'; hide.textContent='×'; hide.title='Panel aus Dashboard entfernen';
+        hide.addEventListener('click', () => { if(layoutLocked)return; if(card.dataset.origin){card._workspaceResizeObserver?.disconnect();card.remove();refreshHiddenPanelSelect();updateDashboardHeight();saveDashboardLayout();}else setPanelHidden(card,true); });
         tools.insertBefore(hide, tools.children[1] || null);
       }
     }
@@ -574,7 +573,7 @@
     function duplicatePanel(source,id){
       const clone=source.cloneNode(true); mirrorCounter++; const instance='copy-'+Date.now()+'-'+mirrorCounter;
       clone.dataset.instance=instance; clone.dataset.tabId=id; clone.dataset.origin=source.dataset.origin||source.dataset.card; clone.classList.remove('panel-hidden','panel-collapsed','workspace-off','dragging');
-      clone.style.left='8px'; clone.style.top='8px'; clone.style.zIndex=''; clone.querySelectorAll('.panel-action').forEach(x=>x.remove());
+      clone.style.left='8px'; clone.style.top=nextPanelTop()+'px'; clone.style.zIndex=''; clone.querySelectorAll('.panel-action').forEach(x=>x.remove());
       const h=clone.querySelector('.dash-head h3'); if(h) h.insertAdjacentHTML('beforeend',' <span class="mirror-panel-badge">Kopie</span>');
       rewriteMirrorIds(clone, source.dataset.origin||source.dataset.card);
       $('dashboard').appendChild(clone); installPanelControls(clone); installCardInteraction(clone); syncMirrorPanel(clone); saveDashboardLayout(); switchWorkspace(id);
@@ -873,7 +872,7 @@
     $('showDelete').onclick=()=>{if(confirm('Profil löschen?'))profileAction('delete',$('showProfile').value);};
     $('showBackup').onclick=async()=>{try{saveDashboardLayout();await saveChain;const r=await rpc('host-backup');const u=URL.createObjectURL(new Blob([JSON.stringify(r.data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='showlex-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}catch(e){alert(e.message);}};
     $('showUpdate').onclick=()=>{if(confirm('Update-Manager: Wähle eine vertrauenswürdige SHOWLEX-Update-ZIP. Vorher empfiehlt sich ein Backup. Render übernimmt anschließend das Deployment.'))$('updateFile').click();};
-    $('updateFile').onchange=async()=>{const f=$('updateFile').files[0];if(!f)return;if(!confirm('Datei '+f.name+' installieren und GitHub-Deployment starten?')){$('updateFile').value='';return;}$('showUpdate').disabled=true;$('showUpdate').textContent='Update wird übertragen …';try{if(f.size>5000000)throw Error('ZIP zu groß');const zip=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(f);});const old=await readVersion();saveDashboardLayout();await saveChain;if($('profileStatus').textContent.startsWith('Speicherfehler'))throw Error('Layout konnte nicht gespeichert werden');const r=await rpc('host-update-install',{zip});$('systemStatus').textContent='Commit erstellt – warte auf Deployment …';watchDeployment(old);}catch(e){alert(e.message);}finally{$('updateFile').value='';$('showUpdate').disabled=false;$('showUpdate').textContent='Update installieren';}};
+    $('updateFile').onchange=async()=>{const f=$('updateFile').files[0];if(!f)return;if(!confirm('Datei '+f.name+' installieren und GitHub-Deployment starten?')){$('updateFile').value='';return;}$('showUpdate').disabled=true;$('showUpdate').textContent='Update wird übertragen …';try{if(f.size>5000000)throw Error('ZIP zu groß');const zip=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(f);});const old=await readVersion();saveDashboardLayout();await saveChain;if($('profileStatus').textContent.startsWith('Speicherfehler'))throw Error('Layout konnte nicht gespeichert werden');const r=await rpc('host-update-install',{zip});$('systemStatus').textContent='Commit '+r.commit.slice(0,7)+' · '+r.changed.length+' Dateien: '+r.changed.join(', ')+' – warte auf Deployment …';watchDeployment(old,r.version||undefined);}catch(e){alert(e.message);}finally{$('updateFile').value='';$('showUpdate').disabled=false;$('showUpdate').textContent='Update installieren';}};
     function submitHostLogin(){
       const password=$('hostPassword').value;
       if(!password){ $('hostLoginError').textContent='Bitte Passwort eingeben.'; return; }
@@ -940,14 +939,15 @@
     $('startRound').onclick = () => { ensureAudio(); socket.emit('host-start'); };
     $('closeRound').onclick = () => socket.emit('host-close');
     $('resetRound').onclick = () => socket.emit('host-reset');
-    $('toggleLayoutLock').onclick = () => { layoutLocked = !layoutLocked; localStorage.setItem('buzzer-layout-locked', layoutLocked ? '1' : '0'); applyLayoutLock(); };
+    $('toggleLayoutLock').onclick = () => { layoutLocked = !layoutLocked; localStorage.setItem('buzzer-layout-locked', layoutLocked ? '1' : '0'); applyLayoutLock(); saveDashboardLayout(); };
     $('resetLayout').onclick = () => profileAction('reset',profileId);
     $('addWorkspace').onclick=()=>{ const name=(prompt('Name des neuen Tabs:','NEUER TAB')||'').trim(); if(!name) return; const id='tab-'+Date.now(); workspaceTabs.push({id,name:name.slice(0,30)}); activeWorkspaceId=id; saveWorkspaceConfig(); renderWorkspaceTabs(); switchWorkspace(id); };
     $('renameWorkspace').onclick=()=>{ const t=workspaceTabs.find(x=>x.id===activeWorkspaceId); if(!t)return; const name=(prompt('Neuer Tab-Name:',t.name)||'').trim(); if(!name)return; t.name=name.slice(0,30); saveWorkspaceConfig(); renderWorkspaceTabs(); };
     $('deleteWorkspace').onclick=()=>{ if(workspaceTabs.length<=1){alert('Mindestens ein Tab muss bleiben.');return;} const t=workspaceTabs.find(x=>x.id===activeWorkspaceId); if(!confirm(`Tab „${t?.name||''}“ löschen? Panels darin werden in den ersten Tab verschoben.`))return; const fallback=workspaceTabs.find(x=>x.id!==activeWorkspaceId); document.querySelectorAll('#dashboard .dash-card').forEach(c=>{if(c.dataset.tabId===activeWorkspaceId)c.dataset.tabId=fallback.id;}); workspaceTabs=workspaceTabs.filter(x=>x.id!==activeWorkspaceId); activeWorkspaceId=fallback.id; saveDashboardLayout(); renderWorkspaceTabs(); switchWorkspace(activeWorkspaceId); };
     $('moveWorkspaceLeft').onclick=()=>{ const i=workspaceTabs.findIndex(x=>x.id===activeWorkspaceId); if(i>0){[workspaceTabs[i-1],workspaceTabs[i]]=[workspaceTabs[i],workspaceTabs[i-1]];saveWorkspaceConfig();renderWorkspaceTabs();} };
     $('moveWorkspaceRight').onclick=()=>{ const i=workspaceTabs.findIndex(x=>x.id===activeWorkspaceId); if(i>=0&&i<workspaceTabs.length-1){[workspaceTabs[i+1],workspaceTabs[i]]=[workspaceTabs[i],workspaceTabs[i+1]];saveWorkspaceConfig();renderWorkspaceTabs();} };
-    $('restorePanel').onclick = () => { const key=$('hiddenPanelSelect').value; if(!key) return; const card=document.querySelector('#dashboard .dash-card[data-instance="'+CSS.escape(key)+'"]'); if(card){ setPanelHidden(card,false); card.scrollIntoView({behavior:'smooth',block:'nearest'}); } };
+    $('restorePanel').onclick = () => { if(layoutLocked)return; const key=$('hiddenPanelSelect').value; if(!key)return; const card=[...$('dashboard').querySelectorAll('.dash-card:not([data-origin])')].find(c=>c.dataset.card===key); if(!card)return; if(card.classList.contains('panel-hidden')){card.dataset.tabId=activeWorkspaceId;card.style.left='8px';card.style.top=nextPanelTop()+'px';setPanelHidden(card,false,false);switchWorkspace(activeWorkspaceId);saveDashboardLayout();}else duplicatePanel(card,activeWorkspaceId); };
+    function nextPanelTop(){return [...$('dashboard').querySelectorAll('.dash-card:not(.panel-hidden):not(.workspace-off)')].reduce((n,c)=>Math.max(n,(parseFloat(c.style.top)||0)+c.offsetHeight+14),8);}
     $('hiddenPanelSelect').onchange = () => { $('restorePanel').disabled = !$('hiddenPanelSelect').value; };
     $('setPointValue').onclick = () => socket.emit('host-set-point-value', $('pointValue').value);
     $('setEarlyPenalty').onclick = () => socket.emit('host-set-early-penalty', $('earlyPenalty').value);
