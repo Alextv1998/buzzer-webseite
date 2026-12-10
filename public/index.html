@@ -279,7 +279,7 @@
       <div id="playerAnswerTimer" class="answer-timer-player hidden"><div class="small">Antwortzeit <span id="playerAnsweringName"></span></div><div id="playerAnswerTimerValue" class="timer-number">0.0 s</div></div>
       <div id="playerStatus" class="status closed">Warte auf den Host …</div>
       <div id="playerMessages"></div><div id="playerMetrics"></div>
-      <button id="buzzer" class="buzzer" disabled>BUZZ!</button>
+      <div id="quizPlayer" class="hidden"></div><button id="buzzer" class="buzzer" disabled>BUZZ!</button>
       <div class="hint">Klick auf den Buzzer oder drücke die <strong>Leertaste</strong>.</div>
       <p id="playerResult" class="status"></p>
       <div id="playerTribune" class="tribune-player-view hidden"><h3>🏟️ Tribüne</h3><div id="playerTribuneContent" class="tribune"></div></div>
@@ -363,6 +363,7 @@
           <div class="desktop-table"><table><thead><tr><th>Spieler / Nickname</th><th>Team</th><th>Punkte</th><th>Punkte ändern</th><th>Punktestand setzen</th><th>Tribüne / Avatar</th><th>Buzzer</th><th>Aktion</th></tr></thead><tbody id="playerTable"></tbody></table></div>
         </section>
 
+        <section class="dash-card" data-card="quizanswers" data-size="wide"><div class="dash-head"><h3>Antwortsystem</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div><button id="quizNew">Neue Aufgabe</button><div id="quizHost"></div></section>
         <section class="dash-card" data-card="metrics" data-size="wide">
           <div class="dash-head"><h3>Wertungen</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div>
           <p class="small">Normale Punkte bleiben im Spielerpanel. Zusätzliche Wertungen werden pro Show gespeichert; aktuelle Werte gelten für die Sitzung.</p>
@@ -931,7 +932,7 @@
     document.addEventListener('keydown', (e) => {
       if (e.code !== 'Space' || e.repeat || role !== 'player' || playerView.classList.contains('hidden')) return;
       const tag = document.activeElement?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (['INPUT','TEXTAREA','SELECT','BUTTON'].includes(tag)|| (quizState&&quizState.mode!=='buzzer')) return;
       e.preventDefault();
       buzz();
     });
@@ -1166,8 +1167,18 @@
       if(!list.length)root.textContent='Noch keine zusätzlichen Wertungen.';
       $('metricHistory').textContent=(state.scoreHistory||[]).map(h=>h.changes.map(c=>`${list.find(m=>m.id===c.metric)?.name||'Wertung'} · ${list.flatMap(m=>m.values).find(v=>v.id===c.target)?.name||'Teilnehmer'}: ${c.before} → ${c.after}`).join(' / ')).join(' | ');
     }
+    let quizState=null;
+    function qel(tag,text,parent){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(parent)parent.append(e);return e;}
+    function qb(parent,text,fn){const b=qel('button',text,parent);b.type='button';b.onclick=fn;return b;}
+    async function qcall(event,p){try{return await rpc(event,p);}catch(e){alert(e.message);}}
+    const qModes={buzzer:'Buzzer',single:'Multiple Choice',multiple:'Mehrfachauswahl',text:'Freitext',number:'Zahleneingabe',manual:'Manuell'};
+    $('quizNew').onclick=()=>{const d=qel('dialog',undefined,document.body),f=qel('form',undefined,d);qel('h3','Neue Aufgabe',f);const field=(label,tag,value='')=>{const l=qel('label',label,f),e=qel(tag,undefined,l);e.value=value;e.style.display='block';return e;};const mode=field('Antwortmodus','select');for(const [v,t] of Object.entries(qModes))mode.add(new Option(t,v));const question=field('Frage / Aufgabe','textarea');const options=field('Antwortmöglichkeiten (eine pro Zeile)','textarea');const key=field('Lösung optional (Auswahl: Nummern ab 1, mehrere mit Komma)','input');const right=field('Punkte richtig','input','1'),wrong=field('Punkte falsch','input','0');right.type=wrong.type='number';const secret=field('Antworten geheim','input');secret.type='checkbox';secret.checked=true;const change=field('Änderungen bis zum Schließen erlauben','input');change.type='checkbox';qel('p','Antwortfreigabe (aktuell verbundene Spieler)',f);const targets=state.players.map(p=>{const l=qel('label',p.name,f),c=qel('input',undefined,l);c.type='checkbox';c.checked=true;return [p.id,c];});const save=qel('button','Aufgabe öffnen',f);save.type='submit';qb(f,'Abbrechen',()=>d.close());d.addEventListener('close',()=>d.remove());f.onsubmit=async e=>{e.preventDefault();let k=key.value.trim();if(k==='')k=null;else if(mode.value==='single')k=Number(k)-1;else if(mode.value==='multiple')k=k.split(',').map(x=>Number(x.trim())-1);else if(mode.value==='number')k=Number(k);const r=await qcall('host-quiz-open',{mode:mode.value,question:question.value,options:options.value.split('\n'),key:k,right:Number(right.value),wrong:Number(wrong.value),secret:secret.checked,allowChange:change.checked,targets:targets.filter(x=>x[1].checked).map(x=>x[0])});if(r)d.close();};d.showModal();};
+    function renderQuiz(){const q=quizState;if(role==='host'){const root=$('quizHost');root.replaceChildren();if(!q){qel('p','Keine aktive Aufgabe',root);return;}qel('h3',q.question||qModes[q.mode],root);qel('p',`${qModes[q.mode]} · ${q.open?'Offen':'Geschlossen'} · ${q.count}/${q.total} Antworten`,root);const action=(a,extra={})=>qcall('host-quiz-action',{id:q.id,action:a,...extra});qb(root,'Schließen',()=>action('close'));qb(root,'Auflösen',()=>action('reveal'));qb(root,'Entfernen',()=>{if(confirm('Aufgabe entfernen?'))action('clear');});if(!q.open&&q.key!==null)qb(root,'Automatisch werten',()=>action('auto'));const fmt=v=>Array.isArray(v)?v.map(i=>q.options[i]).join(', '):q.mode==='single'?q.options[v]:String(v);if(q.key!==null)qel('p','Lösung: '+fmt(q.key),root);for(const a of q.answers||[]){const row=qel('div',undefined,root);qel('span',(state.players.find(p=>p.id===a.id)?.name||'Spieler')+': '+fmt(a.value)+' '+(a.graded===undefined?'':a.graded?'✓':'✗'),row);if(!q.open&&a.graded===undefined){qb(row,'Richtig',()=>action('grade',{target:a.id,correct:true}));qb(row,'Falsch',()=>action('grade',{target:a.id,correct:false}));}}return;}
+      if(role!=='player')return;const root=$('quizPlayer');$('buzzer').classList.toggle('hidden',!!q&&q.mode!=='buzzer');root.classList.toggle('hidden',!q);if(!q){root.replaceChildren();return;}const signature=JSON.stringify(q);if(root.dataset.signature===signature)return;root.dataset.signature=signature;root.replaceChildren();qel('h3',q.question||qModes[q.mode],root);qel('p',q.open?(q.eligible?'Antwort freigegeben':'Keine Antwortfreigabe'):'Antwort geschlossen',root);if(q.submitted)qel('p','Antwort eingeloggt',root);if(q.revealed&&q.key!==null)qel('p','Lösung: '+(Array.isArray(q.key)?q.key.map(i=>q.options[i]).join(', '):q.mode==='single'?q.options[q.key]:q.key),root);if(!q.open||!q.eligible||(q.submitted&&!q.allowChange)||['manual','buzzer'].includes(q.mode))return;let read;if(['single','multiple'].includes(q.mode)){const inputs=q.options.map((o,i)=>{const l=qel('label',undefined,root);l.style.display='block';const c=qel('input',undefined,l);c.type=q.mode==='single'?'radio':'checkbox';c.name='quiz-choice';c.checked=q.mode==='single'?q.own===i:Array.isArray(q.own)&&q.own.includes(i);l.append(document.createTextNode(o));return c;});read=()=>q.mode==='single'?inputs.findIndex(c=>c.checked):inputs.flatMap((c,i)=>c.checked?[i]:[]);}else{const input=qel('input',undefined,root);input.type=q.mode==='number'?'number':'text';input.step='any';input.value=q.own??'';read=()=>q.mode==='number'?(input.value.trim()?Number(input.value):null):input.value;}qb(root,'Antwort einloggen',()=>{const value=read();if(value===null)return alert('Bitte Antwort eingeben');if(confirm('Antwort einloggen?'))qcall('quiz-submit',{id:q.id,value});});}
+    socket.on('quiz-state',q=>{quizState=q;renderQuiz();if(role==='host'&&dashboardInitialized)requestAnimationFrame(syncAllMirrors);});
     function render() {
       renderMetrics();
+      renderQuiz();
       const myBuzz = state.buzzes.find(b => b.socketId === socket.id);
       const me = state.players.find(p => p.id === socket.id);
 

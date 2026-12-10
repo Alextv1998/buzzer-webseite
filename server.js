@@ -63,6 +63,13 @@ function metricState(host,sid){return metrics().filter(m=>host||m.visibility!=='
 function record(changes){if(!changes.length)return;scoreHistory.push({profile:profiles.active().id,changes});if(scoreHistory.length>100)scoreHistory.shift();}
 function setMetric(m,id,n,changes){const key=valueKey(m,id),before=valueOf(m,id),after=bounded(m,n);if(before!==after){changes.push({key,before,after,metric:m.id,target:id});customValues.set(key,after);}}
 function clearCustomSession(){customValues.clear();scoreHistory.length=0;}
+// Independent answer session; private submissions never enter publicState.
+let quiz=null;
+const modes=new Set(['buzzer','single','multiple','text','number','manual']);
+function quizView(socket){if(!quiz)return null;const host=socket.data.isHost;const {id,mode,question,options,open,secret,allowChange,eligible,answers,key,points,revealed}=quiz;const own=answers.get(socket.id);return {id,mode,question,options,open,secret,allowChange,eligible:eligible.includes(socket.id),own:own?.value,submitted:!!own, count:answers.size,total:eligible.length,revealed, ...(host?{key,points,targets:eligible,answers:[...answers].map(([id,a])=>({id,...a}))}:revealed?{key}:{}), ...(!host&&(!secret||revealed)?{visibleAnswers:[...answers].map(([id,a])=>({id,value:a.value}))}:{})};}
+function quizBroadcast(){for(const sock of io.sockets.sockets.values())sock.emit('quiz-state',quizView(sock));}
+function normalizeAnswer(q,v){if(q.mode==='single'){if(!Number.isInteger(v)||v<0||v>=q.options.length)throw Error('Ungültige Auswahl');return v;}if(q.mode==='multiple'){if(!Array.isArray(v)||!v.length||v.some(x=>!Number.isInteger(x)||x<0||x>=q.options.length))throw Error('Ungültige Auswahl');return [...new Set(v)].sort((a,b)=>a-b);}if(q.mode==='number'){if(typeof v!=='number'||!Number.isFinite(v))throw Error('Ungültige Zahl');return v;}if(q.mode==='text'){if(typeof v!=='string'||!v.trim()||v.length>1000)throw Error('Ungültiger Text');return v.trim();}throw Error('Keine schriftliche Eingabe');}
+function quizGrade(id,correct){const a=quiz.answers.get(id),player=connectedPlayers.get(id);if(!a||!player||a.graded!==undefined)throw Error('Antwort fehlt oder bereits gewertet');a.graded=!!correct;player.score+=correct?quiz.points.right:quiz.points.wrong;}
 function publicState() {
   const now = Date.now();
   const players = Array.from(connectedPlayers.values()).map((player) => ({
@@ -126,13 +133,16 @@ io.on('connection', (socket) => {
     const expected = Buffer.from(HOST_PASSWORD_HASH, 'utf8');
     const ok = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
     socket.data.isHost = ok;
-    socket.emit('host-auth-result', { ok }); if(ok)broadcastState();
+    socket.emit('host-auth-result', { ok }); if(ok){broadcastState();quizBroadcast();}
   });
 
   const handle=(event,fn)=>socket.on(event,async(payload,ack)=>{if(typeof ack!== 'function')return;try{ack({ok:true,...await fn(payload||{})});}catch(e){ack({ok:false,error:e.message});}});
+  handle('host-quiz-open',async p=>{if(quiz?.open)throw Error('Bitte aktuelle Aufgabe schließen');if(!modes.has(p.mode))throw Error('Unbekannter Modus');const options=Array.isArray(p.options)?p.options.map(x=>String(x).trim().slice(0,200)).filter(Boolean):[];if(['single','multiple'].includes(p.mode)&&(options.length<2||options.length>20))throw Error('2–20 Antwortmöglichkeiten erforderlich');const eligible=[...connectedPlayers.values()].filter(x=>!Array.isArray(p.targets)||p.targets.includes(x.id)).map(x=>x.id);const q={id:crypto.randomUUID(),mode:p.mode,question:String(p.question||'').slice(0,2000),options,open:true,secret:p.secret!==false,allowChange:!!p.allowChange,eligible,answers:new Map(),key:null,points:{right:Number(p.right),wrong:Number(p.wrong)},revealed:false};if(!Object.values(q.points).every(x=>Number.isFinite(x)&&Math.abs(x)<=100000))throw Error('Ungültige Punkte');if(p.key!==null&&p.key!==undefined&&['single','multiple','number','text'].includes(q.mode))q.key=normalizeAnswer(q,p.key);quiz=q;quizBroadcast();return {};});
+  handle('quiz-submit',async p=>{if(!quiz?.open||p.id!==quiz.id||!connectedPlayers.has(socket.id)||!quiz.eligible.includes(socket.id))throw Error('Antwort nicht freigegeben');if(quiz.answers.has(socket.id)&&!quiz.allowChange)throw Error('Bereits eingeloggt');quiz.answers.set(socket.id,{value:normalizeAnswer(quiz,p.value)});quizBroadcast();return {};});
+  handle('host-quiz-action',async p=>{if(!quiz||p.id!==quiz.id)throw Error('Aufgabe nicht mehr aktuell');if(p.action==='close')quiz.open=false;else if(p.action==='clear'){quiz=null;quizBroadcast();return {};}else if(p.action==='reveal'){quiz.open=false;quiz.revealed=true;}else if(p.action==='grade'){if(quiz.open)throw Error('Zuerst schließen');quizGrade(p.target,p.correct===true);}else if(p.action==='auto'){if(quiz.open||quiz.key===null)throw Error('Aufgabe schließen und Lösung angeben');for(const [id,a] of quiz.answers)if(a.graded===undefined&&connectedPlayers.has(id)){const equal=quiz.mode==='text'?a.value.toLowerCase()===quiz.key.toLowerCase():JSON.stringify(a.value)===JSON.stringify(quiz.key);quizGrade(id,equal);}}else throw Error('Unbekannte Aktion');broadcastState();quizBroadcast();return {};});
   handle('host-profiles',async()=>({...profiles.list(),updateEnabled:updater.enabled,version:VERSION,deployEnabled:!!process.env.RENDER_DEPLOY_HOOK}));
   handle('host-profile-save',async p=>{await profiles.change(d=>{const target=d.profiles.find(x=>x.id===p.id);if(!target)throw Error('Profil fehlt');if(p.layout && JSON.stringify(p.layout).length<500000)target.layout=p.layout;});return {};});
-  handle('host-profile-action',async p=>{if(connectedPlayers.size)throw Error('Bitte zuerst alle Spieler abmelden.');await profiles.change(d=>{const target=d.profiles.find(x=>x.id===p.id);if(p.action==='select'){if(!target)throw Error('Profil fehlt');d.active=target.id;}else if(p.action==='create'||p.action==='duplicate'){const name=cleanName(p.name);if(!name)throw Error('Name fehlt');const n=p.action==='duplicate'&&target?structuredClone(target):{layout:null,settings:{},color:'#f97316'};n.id=profiles.id();n.name=name;d.profiles.push(n);d.active=n.id;}else if(p.action==='rename'){if(!target)throw Error('Profil fehlt');target.name=cleanName(p.name,target.name);if(/^#[0-9a-f]{6}$/i.test(p.color||''))target.color=p.color;}else if(p.action==='delete'){if(!target||target.id==='musiklex'||target.id===d.active)throw Error('Aktives Profil oder Standardprofil kann nicht gelöscht werden');d.profiles=d.profiles.filter(x=>x.id!==target.id);}else if(p.action==='reset'){if(target)target.layout=null;}else throw Error('Unbekannte Aktion');});if(['select','create','duplicate'].includes(p.action)){clearCustomSession();roundOpen=false;roundStart=null;buzzes=[];earlyBuzzes=[];answerTimerStartedAt=null;answerTimerBuzzSocketId='';teams=structuredClone(profiles.active().settings?.teams||[{id:'team-1',name:'Team 1',color:'#3b82f6'},{id:'team-2',name:'Team 2',color:'#ef4444'}]);teams.forEach(t=>t.buzzerLocked=false);nextTeamId=3;}broadcastState();return profiles.list();});
+  handle('host-profile-action',async p=>{if(connectedPlayers.size)throw Error('Bitte zuerst alle Spieler abmelden.');await profiles.change(d=>{const target=d.profiles.find(x=>x.id===p.id);if(p.action==='select'){if(!target)throw Error('Profil fehlt');d.active=target.id;}else if(p.action==='create'||p.action==='duplicate'){const name=cleanName(p.name);if(!name)throw Error('Name fehlt');const n=p.action==='duplicate'&&target?structuredClone(target):{layout:null,settings:{},color:'#f97316'};n.id=profiles.id();n.name=name;d.profiles.push(n);d.active=n.id;}else if(p.action==='rename'){if(!target)throw Error('Profil fehlt');target.name=cleanName(p.name,target.name);if(/^#[0-9a-f]{6}$/i.test(p.color||''))target.color=p.color;}else if(p.action==='delete'){if(!target||target.id==='musiklex'||target.id===d.active)throw Error('Aktives Profil oder Standardprofil kann nicht gelöscht werden');d.profiles=d.profiles.filter(x=>x.id!==target.id);}else if(p.action==='reset'){if(target)target.layout=null;}else throw Error('Unbekannte Aktion');});if(['select','create','duplicate'].includes(p.action)){clearCustomSession();quiz=null;quizBroadcast();roundOpen=false;roundStart=null;buzzes=[];earlyBuzzes=[];answerTimerStartedAt=null;answerTimerBuzzSocketId='';teams=structuredClone(profiles.active().settings?.teams||[{id:'team-1',name:'Team 1',color:'#3b82f6'},{id:'team-2',name:'Team 2',color:'#ef4444'}]);teams.forEach(t=>t.buzzerLocked=false);nextTeamId=3;}broadcastState();return profiles.list();});
   handle('host-metric-config',async p=>{
     const profileId=profiles.active().id;
     await profiles.change(d=>{const profile=d.profiles.find(x=>x.id===profileId);profile.settings ||= {};const list=profile.settings.metrics ||= [];const i=list.findIndex(m=>m.id===p.id);
@@ -159,7 +169,7 @@ io.on('connection', (socket) => {
   let maintenancePending=false;
   handle('host-maintenance',async p=>{if(maintenancePending)throw Error('Aktion läuft bereits');if(connectedPlayers.size||roundOpen)throw Error('Bitte Runde schließen und alle Spieler abmelden.');if(!profiles.remote)throw Error('Dauerhafte Datenbank erforderlich');maintenancePending=true;try{await profiles.change(()=>{});if(p.action==='restart'){setTimeout(()=>process.exit(0),1000);return {};}if(p.action==='deploy'){await updater.deploy();return {};}throw Error('Unbekannte Aktion');}finally{if(p.action!=='restart')maintenancePending=false;}});
   handle('host-update-install',async p=>{if(connectedPlayers.size)throw Error('Bitte zuerst alle Spieler abmelden.');return updater.install(p.zip);});
-  socket.emit('state', {...publicState(),metrics:metricState(false,socket.id)});
+  socket.emit('state', {...publicState(),metrics:metricState(false,socket.id)});socket.emit('quiz-state',quizView(socket));
 
   socket.on('join-player', (name) => {
     const nameClean = cleanName(name);
@@ -183,6 +193,7 @@ io.on('connection', (socket) => {
     const player = connectedPlayers.get(socket.id);
     if (!player) return;
 
+    if(quiz && (quiz.mode!=='buzzer'||!quiz.open||!quiz.eligible.includes(socket.id)))return;
     const now = Date.now();
     const team = getTeam(player.teamId || '');
     if (player.buzzerLocked || team?.buzzerLocked) {
@@ -523,7 +534,7 @@ io.on('connection', (socket) => {
     const player = connectedPlayers.get(playerId);
     if (!player) return;
 
-    connectedPlayers.delete(playerId);
+    connectedPlayers.delete(playerId);if(quiz){quiz.eligible=quiz.eligible.filter(x=>x!==playerId);quiz.answers.delete(playerId);quizBroadcast();}
     buzzes = buzzes.filter((buzz) => buzz.socketId !== playerId);
     earlyBuzzes = earlyBuzzes.filter((buzz) => buzz.socketId !== playerId);
     if (answerTimerBuzzSocketId === playerId) {
@@ -551,7 +562,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
-    connectedPlayers.delete(socket.id);
+    connectedPlayers.delete(socket.id);if(quiz){quiz.eligible=quiz.eligible.filter(x=>x!==socket.id);quiz.answers.delete(socket.id);quizBroadcast();}
     broadcastState();
   });
 });
