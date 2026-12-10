@@ -228,11 +228,13 @@
       th, td { white-space: nowrap; }
     }
   #hostLogin .controls {align-items:center;} #hostLogin .controls button {margin:0;min-height:48px;}
+
+.show-admin{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-bottom:12px;position:relative;z-index:1000}.show-admin details{position:relative}.show-admin summary{cursor:pointer;list-style:none;padding:8px 16px;border:1px solid #424958;border-radius:10px;font-size:24px}.show-admin summary::-webkit-details-marker{display:none}.admin-dropdown{position:absolute;right:0;top:100%;width:min(300px,80vw);padding:12px;background:#1b2230;border:1px solid #424958;border-radius:12px;display:grid;gap:8px;box-shadow:0 12px 30px #0008}.admin-dropdown button,.admin-dropdown select{width:100%;margin:0}.admin-dropdown span{font-size:12px;overflow-wrap:anywhere}#hostLogin .controls button{height:48px;box-sizing:border-box;align-self:center;transform:none}
 </style>
 </head>
 <body>
   <main class="wrap">
-    <div class="brand-title">SHOWLEX</div><small>Version 1.0.1</small><div id="activeShowName"></div>
+    <div class="brand-title">SHOWLEX</div><small id="brandVersion">Version wird geladen …</small><div id="activeShowName"></div>
     <p>Live-Reihenfolge, Reaktionszeit und Punkte für Quiz, Gameshows und Musikspiele.</p>
 
     <section id="chooser" class="card">
@@ -278,7 +280,7 @@
     </section>
 
     <section id="hostView" class="card hidden">
-      <div class="controls" style="margin-bottom:12px"><select id="showProfile"></select><button id="showSelect">Show öffnen</button><button id="showCreate">Neu</button><button id="showDuplicate">Duplizieren</button><button id="showRename">Bearbeiten</button><button id="showDelete">Löschen</button><button id="showBackup">Backup</button><button id="showUpdate">Update installieren</button><input id="updateFile" type="file" accept=".zip" hidden><span id="profileStatus"></span><span id="systemStatus" role="status"></span></div><div class="host-topbar">
+      <div class="show-admin"><span id="profileStatus"></span><details id="adminMenu"><summary aria-label="Verwaltungsmenü">☰</summary><div class="admin-dropdown"><select id="showProfile"></select><button id="showSelect">Show öffnen</button><button id="showCreate">Neu</button><button id="showDuplicate">Duplizieren</button><button id="showRename">Show einstellen</button><button id="showDelete">Löschen</button><button id="showBackup">Backup</button><button id="showUpdate">Update installieren</button><input id="updateFile" type="file" accept=".zip" hidden><button id="serverRestart">Server neu starten</button><button id="serverDeploy">Neuesten Commit deployen</button><span id="systemStatus" role="status"></span></div></details></div><div class="host-topbar">
         <div><h2>Host-Zentrale</h2><div class="dash-note">Ordne die Bereiche so an, wie du sie für deine Show brauchst.</div></div>
         <div class="layout-actions">
           <button id="toggleLayoutLock" class="small-button">🔓 Layout sperren</button>
@@ -846,6 +848,13 @@
       show(hostLogin); $('hostPassword').focus();
     };
 
+    let runningVersion=null;
+    async function readVersion(){const r=await fetch('/api/version',{cache:'no-store'});if(!r.ok)throw Error('Server nicht erreichbar');return r.json();}
+    readVersion().then(v=>{runningVersion=v;$('brandVersion').textContent='Version '+v.version;}).catch(()=>{$('brandVersion').textContent='Version nicht verfügbar';});
+    async function watchDeployment(previous,expected){const end=Date.now()+600000;while(Date.now()<end){await new Promise(r=>setTimeout(r,5000));try{const v=await readVersion();if(previous&&v.boot!==previous.boot&&(!expected||v.version===expected)){location.reload();return;}}catch(_){} }alert('Serverwechsel noch nicht bestätigt. Bitte Render prüfen.');}
+    async function maintenance(action){if(!confirm('Serveraktion starten? Laufende Sitzungsdaten gehen bei einem Neustart verloren.'))return;try{saveDashboardLayout();await saveChain;if($('profileStatus').textContent.startsWith('Speicherfehler'))throw Error('Layout konnte nicht gespeichert werden');const old=await readVersion();await rpc('host-maintenance',{action});$('systemStatus').textContent='Serveraktion gestartet – warte auf neue Instanz …';watchDeployment(old);}catch(e){alert(e.message);}}
+    $('serverRestart').onclick=()=>maintenance('restart');$('serverDeploy').onclick=()=>maintenance('deploy');
+    document.addEventListener('click',e=>{if(!$('adminMenu').contains(e.target))$('adminMenu').open=false;});
     function rpc(event,payload={}){return new Promise((resolve,reject)=>socket.timeout(60000).emit(event,payload,(err,r)=>err?reject(Error('Server antwortet nicht')):r?.ok?resolve(r):reject(Error(r?.error||'Fehler'))));}
     async function profileAction(action,id,name,color){try{saveDashboardLayout();profileSwitching=true;await saveChain;await rpc('host-profile-action',{action,id,name,color});if(action==='reset'&&id==='musiklex'){for(const k of [LAYOUT_STATE_KEY,LAYOUT_BACKUP_KEY,'buzzer-dashboard-layout-v3','buzzer-workspaces-v1','buzzer-layout-locked'])localStorage.removeItem(k);}location.reload();}catch(e){profileSwitching=false;alert(e.message);}}
     $('showSelect').onclick=()=>profileAction('select',$('showProfile').value);
@@ -855,7 +864,7 @@
     $('showDelete').onclick=()=>{if(confirm('Profil löschen?'))profileAction('delete',$('showProfile').value);};
     $('showBackup').onclick=async()=>{try{saveDashboardLayout();await saveChain;const r=await rpc('host-backup');const u=URL.createObjectURL(new Blob([JSON.stringify(r.data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='showlex-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}catch(e){alert(e.message);}};
     $('showUpdate').onclick=()=>{if(confirm('Update-Manager: Wähle eine vertrauenswürdige SHOWLEX-Update-ZIP. Vorher empfiehlt sich ein Backup. Render übernimmt anschließend das Deployment.'))$('updateFile').click();};
-    $('updateFile').onchange=async()=>{const f=$('updateFile').files[0];if(!f)return;if(!confirm('Datei '+f.name+' installieren und GitHub-Deployment starten?')){$('updateFile').value='';return;}$('showUpdate').disabled=true;$('showUpdate').textContent='Update wird übertragen …';try{if(f.size>5000000)throw Error('ZIP zu groß');const zip=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(f);});const r=await rpc('host-update-install',{zip});alert('Commit erstellt: '+r.commit+' – Render-Deployment prüfen.');}catch(e){alert(e.message);}finally{$('updateFile').value='';$('showUpdate').disabled=false;$('showUpdate').textContent='Update installieren';}};
+    $('updateFile').onchange=async()=>{const f=$('updateFile').files[0];if(!f)return;if(!confirm('Datei '+f.name+' installieren und GitHub-Deployment starten?')){$('updateFile').value='';return;}$('showUpdate').disabled=true;$('showUpdate').textContent='Update wird übertragen …';try{if(f.size>5000000)throw Error('ZIP zu groß');const zip=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(f);});const old=await readVersion();saveDashboardLayout();await saveChain;if($('profileStatus').textContent.startsWith('Speicherfehler'))throw Error('Layout konnte nicht gespeichert werden');const r=await rpc('host-update-install',{zip});$('systemStatus').textContent='Commit erstellt – warte auf Deployment …';watchDeployment(old);}catch(e){alert(e.message);}finally{$('updateFile').value='';$('showUpdate').disabled=false;$('showUpdate').textContent='Update installieren';}};
     function submitHostLogin(){
       const password=$('hostPassword').value;
       if(!password){ $('hostLoginError').textContent='Bitte Passwort eingeben.'; return; }
@@ -866,7 +875,7 @@
     $('hostPassword').addEventListener('keydown',e=>{ if(e.key==='Enter') submitHostLogin(); });
     socket.on('host-auth-result', async result => {
       if(!result?.ok){ role='host-auth'; $('hostLoginError').textContent='Falsches Host-Passwort.'; $('hostPassword').select(); return; }
-      try {const p=await rpc('host-profiles'); profileId=p.active;remoteLayout=p.layout;layoutLocked=!!p.layout?.locked; $('showProfile').replaceChildren(...p.profiles.map(x=>new Option(x.name,x.id)));$('showProfile').value=p.active;$('profileStatus').textContent=p.persistent?'Datenbank verbunden':'Nur lokaler Speicher – Render-Neustart kann Daten löschen';$('systemStatus').textContent='Version '+(p.version||'1.1.0')+' · '+(p.persistent?'Datenbank verbunden (beim Serverstart)':'Lokaler Speicher')+' · '+(p.updateEnabled?'GitHub konfiguriert':'GitHub nicht konfiguriert');$('showUpdate').disabled=!p.updateEnabled;} catch(e){$('hostLoginError').textContent=e.message;return;}
+      try {const p=await rpc('host-profiles'); profileId=p.active;remoteLayout=p.layout;layoutLocked=!!p.layout?.locked; $('showProfile').replaceChildren(...p.profiles.map(x=>new Option(x.name,x.id)));$('showProfile').value=p.active;$('profileStatus').textContent=p.persistent?'Datenbank verbunden':'Nur lokaler Speicher – Render-Neustart kann Daten löschen';$('systemStatus').textContent='Version '+(p.version||'1.1.0')+' · '+(p.persistent?'Datenbank verbunden (beim Serverstart)':'Lokaler Speicher')+' · '+(p.updateEnabled?'GitHub konfiguriert':'GitHub nicht konfiguriert');$('showUpdate').disabled=!p.updateEnabled;$('serverDeploy').disabled=!p.deployEnabled;$('serverDeploy').title=p.deployEnabled?'':'Render Deploy Hook fehlt';$('brandVersion').textContent='Version '+p.version;} catch(e){$('hostLoginError').textContent=e.message;return;}
       role='host'; ensureAudio(); show(hostView); render();
       requestAnimationFrame(() => requestAnimationFrame(() => initDashboardLayout()));
     });

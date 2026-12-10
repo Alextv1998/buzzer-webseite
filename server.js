@@ -16,6 +16,9 @@ const DEFAULT_HOST_PASSWORD_HASH = '443f83e7519ed299c287829e475ac5827d73f528b153
 const HOST_PASSWORD_HASH = String(process.env.HOST_PASSWORD_HASH || DEFAULT_HOST_PASSWORD_HASH).toLowerCase();
 function passwordHash(value) { return crypto.createHash('sha256').update(String(value || ''), 'utf8').digest('hex'); }
 
+const VERSION=require('./package.json').version;
+const BOOT=crypto.randomUUID();
+app.get('/api/version',(_req,res)=>{res.set('Cache-Control','no-store');res.json({version:VERSION,boot:BOOT});});
 app.use(express.static(path.join(__dirname, 'public')));
 
 let roundOpen = false;
@@ -127,7 +130,7 @@ io.on('connection', (socket) => {
   });
 
   const handle=(event,fn)=>socket.on(event,async(payload,ack)=>{if(typeof ack!== 'function')return;try{ack({ok:true,...await fn(payload||{})});}catch(e){ack({ok:false,error:e.message});}});
-  handle('host-profiles',async()=>({...profiles.list(),updateEnabled:updater.enabled,version:require("./package.json").version}));
+  handle('host-profiles',async()=>({...profiles.list(),updateEnabled:updater.enabled,version:VERSION,deployEnabled:!!process.env.RENDER_DEPLOY_HOOK}));
   handle('host-profile-save',async p=>{await profiles.change(d=>{const target=d.profiles.find(x=>x.id===p.id);if(!target)throw Error('Profil fehlt');if(p.layout && JSON.stringify(p.layout).length<500000)target.layout=p.layout;});return {};});
   handle('host-profile-action',async p=>{if(connectedPlayers.size)throw Error('Bitte zuerst alle Spieler abmelden.');await profiles.change(d=>{const target=d.profiles.find(x=>x.id===p.id);if(p.action==='select'){if(!target)throw Error('Profil fehlt');d.active=target.id;}else if(p.action==='create'||p.action==='duplicate'){const name=cleanName(p.name);if(!name)throw Error('Name fehlt');const n=p.action==='duplicate'&&target?structuredClone(target):{layout:null,settings:{},color:'#f97316'};n.id=profiles.id();n.name=name;d.profiles.push(n);d.active=n.id;}else if(p.action==='rename'){if(!target)throw Error('Profil fehlt');target.name=cleanName(p.name,target.name);if(/^#[0-9a-f]{6}$/i.test(p.color||''))target.color=p.color;}else if(p.action==='delete'){if(!target||target.id==='musiklex'||target.id===d.active)throw Error('Aktives Profil oder Standardprofil kann nicht gelöscht werden');d.profiles=d.profiles.filter(x=>x.id!==target.id);}else if(p.action==='reset'){if(target)target.layout=null;}else throw Error('Unbekannte Aktion');});if(['select','create','duplicate'].includes(p.action)){clearCustomSession();roundOpen=false;roundStart=null;buzzes=[];earlyBuzzes=[];answerTimerStartedAt=null;answerTimerBuzzSocketId='';teams=structuredClone(profiles.active().settings?.teams||[{id:'team-1',name:'Team 1',color:'#3b82f6'},{id:'team-2',name:'Team 2',color:'#ef4444'}]);teams.forEach(t=>t.buzzerLocked=false);nextTeamId=3;}broadcastState();return profiles.list();});
   handle('host-metric-config',async p=>{
@@ -153,6 +156,8 @@ io.on('connection', (socket) => {
   handle('host-metric-undo',async()=>{const h=scoreHistory.pop();if(h&&h.profile===profiles.active().id)for(const c of h.changes)customValues.set(c.key,c.before);broadcastState();return {};});
   handle('host-save-teams',async()=>{const id=profiles.active().id;const snapshot=teams.map(({id,name,color})=>({id,name,color}));await profiles.change(d=>{const p=d.profiles.find(x=>x.id===id);p.settings ||= {};p.settings.teams=snapshot;});return {};});
   handle('host-backup',async()=>({data:profiles.data}));
+  let maintenancePending=false;
+  handle('host-maintenance',async p=>{if(maintenancePending)throw Error('Aktion läuft bereits');if(connectedPlayers.size||roundOpen)throw Error('Bitte Runde schließen und alle Spieler abmelden.');if(!profiles.remote)throw Error('Dauerhafte Datenbank erforderlich');maintenancePending=true;try{await profiles.change(()=>{});if(p.action==='restart'){setTimeout(()=>process.exit(0),1000);return {};}if(p.action==='deploy'){await updater.deploy();return {};}throw Error('Unbekannte Aktion');}finally{if(p.action!=='restart')maintenancePending=false;}});
   handle('host-update-install',async p=>{if(connectedPlayers.size)throw Error('Bitte zuerst alle Spieler abmelden.');return updater.install(p.zip);});
   socket.emit('state', {...publicState(),metrics:metricState(false,socket.id)});
 
