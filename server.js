@@ -21,6 +21,7 @@ const BOOT=crypto.randomUUID();
 app.get('/api/version',(_req,res)=>{res.set('Cache-Control','no-store');res.json({version:VERSION,boot:BOOT});});
 app.use(express.static(path.join(__dirname, 'public')));
 
+let updatePending = false;
 let roundOpen = false;
 let roundStart = null;
 let buzzes = [];
@@ -137,7 +138,7 @@ io.on('connection', (socket) => {
   });
 
   const handle=(event,fn)=>socket.on(event,async(payload,ack)=>{if(typeof ack!== 'function')return;try{ack({ok:true,...await fn(payload||{})});}catch(e){ack({ok:false,error:e.message});}});
-  handle('host-quiz-open',async p=>{if(quiz?.open)throw Error('Bitte aktuelle Aufgabe schließen');if(!modes.has(p.mode))throw Error('Unbekannter Modus');const options=Array.isArray(p.options)?p.options.map(x=>String(x).trim().slice(0,200)).filter(Boolean):[];if(['single','multiple'].includes(p.mode)&&(options.length<2||options.length>20))throw Error('2–20 Antwortmöglichkeiten erforderlich');const eligible=[...connectedPlayers.values()].filter(x=>!Array.isArray(p.targets)||p.targets.includes(x.id)).map(x=>x.id);const q={id:crypto.randomUUID(),mode:p.mode,question:String(p.question||'').slice(0,2000),options,open:true,secret:p.secret!==false,allowChange:!!p.allowChange,eligible,answers:new Map(),key:null,points:{right:Number(p.right),wrong:Number(p.wrong)},revealed:false};if(!Object.values(q.points).every(x=>Number.isFinite(x)&&Math.abs(x)<=100000))throw Error('Ungültige Punkte');if(p.key!==null&&p.key!==undefined&&['single','multiple','number','text'].includes(q.mode))q.key=normalizeAnswer(q,p.key);quiz=q;quizBroadcast();return {};});
+  handle('host-quiz-open',async p=>{if(quiz?.open)throw Error('Bitte aktuelle Aufgabe schließen');if(!modes.has(p.mode))throw Error('Unbekannter Modus');const options=Array.isArray(p.options)?p.options.map(x=>String(x).trim().slice(0,200)).filter(Boolean):[];if(['single','multiple'].includes(p.mode)&&(options.length<2||options.length>8))throw Error('2–8 Antwortmöglichkeiten erforderlich');const eligible=[...connectedPlayers.values()].filter(x=>!Array.isArray(p.targets)||p.targets.includes(x.id)).map(x=>x.id);const q={id:crypto.randomUUID(),mode:p.mode,question:String(p.question||'').slice(0,2000),options,open:true,secret:p.secret!==false,allowChange:!!p.allowChange,eligible,answers:new Map(),key:null,points:{right:Number(p.right),wrong:Number(p.wrong)},revealed:false};if(!Object.values(q.points).every(x=>Number.isFinite(x)&&Math.abs(x)<=100000))throw Error('Ungültige Punkte');if(p.key!==null&&p.key!==undefined&&['single','multiple','number','text'].includes(q.mode))q.key=normalizeAnswer(q,p.key);quiz=q;quizBroadcast();return {};});
   handle('quiz-submit',async p=>{if(!quiz?.open||p.id!==quiz.id||!connectedPlayers.has(socket.id)||!quiz.eligible.includes(socket.id))throw Error('Antwort nicht freigegeben');if(quiz.answers.has(socket.id)&&!quiz.allowChange)throw Error('Bereits eingeloggt');quiz.answers.set(socket.id,{value:normalizeAnswer(quiz,p.value)});quizBroadcast();return {};});
   handle('host-quiz-action',async p=>{if(!quiz||p.id!==quiz.id)throw Error('Aufgabe nicht mehr aktuell');if(p.action==='close')quiz.open=false;else if(p.action==='clear'){quiz=null;quizBroadcast();return {};}else if(p.action==='reveal'){quiz.open=false;quiz.revealed=true;}else if(p.action==='grade'){if(quiz.open)throw Error('Zuerst schließen');quizGrade(p.target,p.correct===true);}else if(p.action==='auto'){if(quiz.open||quiz.key===null)throw Error('Aufgabe schließen und Lösung angeben');for(const [id,a] of quiz.answers)if(a.graded===undefined&&connectedPlayers.has(id)){const equal=quiz.mode==='text'?a.value.toLowerCase()===quiz.key.toLowerCase():JSON.stringify(a.value)===JSON.stringify(quiz.key);quizGrade(id,equal);}}else throw Error('Unbekannte Aktion');broadcastState();quizBroadcast();return {};});
   handle('host-profiles',async()=>({...profiles.list(),updateEnabled:updater.enabled,version:VERSION,deployEnabled:!!process.env.RENDER_DEPLOY_HOOK}));
@@ -168,10 +169,11 @@ io.on('connection', (socket) => {
   handle('host-backup',async()=>({data:profiles.data}));
   let maintenancePending=false;
   handle('host-maintenance',async p=>{if(maintenancePending)throw Error('Aktion läuft bereits');if(connectedPlayers.size||roundOpen)throw Error('Bitte Runde schließen und alle Spieler abmelden.');if(!profiles.remote)throw Error('Dauerhafte Datenbank erforderlich');maintenancePending=true;try{await profiles.change(()=>{});if(p.action==='restart'){setTimeout(()=>process.exit(0),1000);return {};}if(p.action==='deploy'){await updater.deploy();return {};}throw Error('Unbekannte Aktion');}finally{if(p.action!=='restart')maintenancePending=false;}});
-  handle('host-update-install',async p=>{if(connectedPlayers.size)throw Error('Bitte zuerst alle Spieler abmelden.');return updater.install(p.zip);});
+  handle('host-update-install',async p=>{if(updatePending)throw Error('Update läuft bereits');updatePending=true;try{if(!updater.enabled)throw Error('GitHub-Anbindung fehlt');await profiles.change(()=>{});roundOpen=false;roundStart=null;buzzes=[];earlyBuzzes=[];answerTimerStartedAt=null;answerTimerBuzzSocketId='';quiz=null;for(const id of [...connectedPlayers.keys()]){const player=io.sockets.sockets.get(id);connectedPlayers.delete(id);if(player){player.emit('update-disconnect');player.disconnect(true);}}broadcastState();quizBroadcast();return await updater.install(p.zip);}finally{updatePending=false;}});
   socket.emit('state', {...publicState(),metrics:metricState(false,socket.id)});socket.emit('quiz-state',quizView(socket));
 
   socket.on('join-player', (name) => {
+    if(updatePending){socket.emit('update-disconnect');socket.disconnect(true);return;}
     const nameClean = cleanName(name);
     if (!nameClean) return;
 
