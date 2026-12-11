@@ -125,10 +125,11 @@ let broadcastProfile = null;
 function broadcastSync(){
   const profile = profiles.active().id;
   if(broadcastProfile !== profile){ broadcasts.clear(); broadcastProfile=profile; }
+  const receivers=[...io.sockets.sockets.values()].filter(s=>s.data.broadcastOBS);
+  const items=[...broadcasts.values()];
   for(const sock of io.sockets.sockets.values()){
-    const player=connectedPlayers.get(sock.id);
-    const items=[...broadcasts.values()].filter(b=>sock.data.isHost || (sock.data.broadcastOBS ? b.obs : player && (b.all || b.players.includes(player.id) || b.teams.includes(player.teamId))));
-    sock.emit('broadcast-items',items.map(b=>sock.data.isHost?b:({id:b.id,type:b.type,content:b.content,mode:b.mode})));
+    if(sock.data.isHost || sock.data.broadcastOBS) sock.emit('broadcast-items',items);
+    if(sock.data.isHost) sock.emit('broadcast-status',{receivers:receivers.length});
   }
 }
 function broadcastState() {
@@ -159,17 +160,14 @@ io.on('connection', (socket) => {
   });
 
   const handle=(event,fn)=>socket.on(event,async(payload,ack)=>{if(typeof ack!== 'function')return;try{if(event.startsWith('host-')&&!socket.data.isHost)throw Error('Keine Host-Berechtigung');ack({ok:true,...await fn(payload||{})});}catch(e){ack({ok:false,error:e.message});}});
-  socket.on('broadcast-obs',()=>{socket.data.broadcastOBS=true;broadcastSync();});
+  socket.on('broadcast-obs',()=>{if(!connectedPlayers.has(socket.id)&&!socket.data.isHost){socket.data.broadcastOBS=true;broadcastSync();}});
   handle('host-broadcast-publish',async p=>{
-    if(!['text','image'].includes(p.type)||!['area','overlay','full'].includes(p.mode))throw Error('Ungültiger Broadcast');
+    if(!['text','image'].includes(p.type))throw Error('Ungültiger Broadcast');
     const content=String(p.content||'').trim();
     if(!content||content.length>4000)throw Error('Inhalt fehlt oder ist zu lang');
     if(p.type==='image'){const u=new URL(content);if(!['https:','http:'].includes(u.protocol))throw Error('Nur HTTP(S)-Bildlinks erlaubt');}
-    const players=Array.isArray(p.players)?p.players.filter(id=>connectedPlayers.has(id)):[];
-    const targetTeams=Array.isArray(p.teams)?p.teams.filter(id=>teams.some(t=>t.id===id)):[];
-    if(!p.all&&!p.obs&&!players.length&&!targetTeams.length)throw Error('Bitte Zielgruppe wählen');
     broadcastSync();if(broadcasts.size>=20)throw Error('Maximal 20 aktive Broadcasts');
-    const id=crypto.randomUUID();broadcasts.set(id,{id,type:p.type,mode:p.mode,content,all:!!p.all,obs:!!p.obs,players,teams:targetTeams});broadcastSync();return {id};
+    const id=crypto.randomUUID();broadcasts.set(id,{id,type:p.type,content});broadcastSync();return {id};
   });
   handle('host-broadcast-remove',async p=>{broadcasts.delete(p.id);broadcastSync();return {};});
   handle('host-broadcast-clear',async()=>{broadcasts.clear();broadcastSync();return {};});
