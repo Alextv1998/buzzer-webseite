@@ -167,14 +167,14 @@ io.on('connection', (socket) => {
     if(!content||content.length>4000)throw Error('Inhalt fehlt oder ist zu lang');
     if(p.type==='image'){const u=new URL(content);if(!['https:','http:'].includes(u.protocol))throw Error('Nur HTTP(S)-Bildlinks erlaubt');}
     broadcastSync();if(broadcasts.size>=20)throw Error('Maximal 20 aktive Broadcasts');
-    const id=crypto.randomUUID();broadcasts.set(id,{id,type:p.type,content});broadcastSync();return {id};
+    const id=crypto.randomUUID();broadcasts.set(id,{id,type:p.type,content,x:10,y:30,w:80,h:40,font:10,transparent:true});broadcastSync();return {id};
   });
   handle('host-broadcast-scene',async p=>{
     if(!Array.isArray(p.items)||p.items.length>20)throw Error('Maximal 20 Elemente');
     const num=(v,d,min,max)=>Number.isFinite(Number(v))?Math.max(min,Math.min(max,Number(v))):d;
     const color=(v,d)=>/^#[0-9a-f]{6}$/i.test(v||'')?v:d;
     const items=p.items.map(b=>{if(!['text','image'].includes(b.type))throw Error('Ungültiger Typ');const content=String(b.content||'').trim();if(!content||content.length>4000)throw Error('Inhalt fehlt oder ist zu lang');if(b.type==='image'&&!['http:','https:'].includes(new URL(content).protocol))throw Error('Ungültiger Bildlink');return {id:crypto.randomUUID(),type:b.type,content,x:num(b.x,10,0,100),y:num(b.y,10,0,100),w:num(b.w,80,2,100),h:num(b.h,20,2,100),font:num(b.font,5,1,25),color:color(b.color,'#ffffff'),bg:color(b.bg,'#222c3c'),transparent:!!b.transparent,visible:b.visible!==false};});
-    broadcastSync();broadcasts.clear();for(const b of items)broadcasts.set(b.id,b);broadcastSync();return {};
+    broadcastSync();broadcasts.clear();for(const b of items)broadcasts.set(b.id,b);broadcastSync();return {count:items.filter(b=>b.visible).length};
   });
   handle('host-broadcast-status',async()=>({receivers:[...io.sockets.sockets.values()].filter(s=>s.data.broadcastOBS).length,items:[...broadcasts.values()]}));
   handle('host-broadcast-remove',async p=>{broadcasts.delete(p.id);broadcastSync();return {};});
