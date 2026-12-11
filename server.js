@@ -132,7 +132,10 @@ function broadcastSync(){
     if(sock.data.isHost) sock.emit('broadcast-status',{receivers:receivers.length});
   }
 }
+function stageSettings(){const x=profiles.active().settings?.stage||{};return {style:['podium','cards','list'].includes(x.style)?x.style:'podium',arrangement:x.arrangement==='teams'?'teams':'individual'};}
+function stageSync(){const state=publicState();const data={settings:stageSettings(),showName:state.showName,showColor:state.showColor,game:state.currentGameName,players:state.players.map(({id,name,score,teamId,avatar,tribuneVisible})=>({id,name,score,teamId,avatar:tribuneVisible?avatar:''})),teams:state.teams.map(({id,name,color,score})=>({id,name,color,score})),buzzes:state.buzzes.map(({socketId})=>socketId)};for(const sock of io.sockets.sockets.values())if(sock.data.stageOBS)sock.emit('stage-state',data);}
 function broadcastState() {
+  stageSync();
   broadcastSync();
   const state=publicState(); for(const socket of io.sockets.sockets.values()) socket.emit('state',{...state,metrics:metricState(socket.data.isHost,socket.id),scoreHistory:socket.data.isHost?scoreHistory.slice(-15).reverse():[]});
 }
@@ -160,6 +163,9 @@ io.on('connection', (socket) => {
   });
 
   const handle=(event,fn)=>socket.on(event,async(payload,ack)=>{if(typeof ack!== 'function')return;try{if(event.startsWith('host-')&&!socket.data.isHost)throw Error('Keine Host-Berechtigung');ack({ok:true,...await fn(payload||{})});}catch(e){ack({ok:false,error:e.message});}});
+  socket.on('stage-obs',()=>{if(!connectedPlayers.has(socket.id)&&!socket.data.isHost){socket.data.stageOBS=true;stageSync();}});
+  handle('host-stage-get',async()=>({settings:stageSettings()}));
+  handle('host-stage-save',async p=>{if(!['podium','cards','list'].includes(p.style)||!['individual','teams'].includes(p.arrangement))throw Error('Ungültige Bühneneinstellung');const id=profiles.active().id;await profiles.change(d=>{const profile=d.profiles.find(x=>x.id===id);profile.settings ||= {};profile.settings.stage={style:p.style,arrangement:p.arrangement};});stageSync();return {settings:stageSettings()};});
   socket.on('broadcast-obs',()=>{if(!connectedPlayers.has(socket.id)&&!socket.data.isHost){socket.data.broadcastOBS=true;broadcastSync();}});
   handle('host-broadcast-publish',async p=>{
     if(!['text','image'].includes(p.type))throw Error('Ungültiger Broadcast');
