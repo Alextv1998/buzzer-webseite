@@ -346,7 +346,7 @@ html.quiz-orange,body.quiz-orange{background-color:#39291d!important;} #playerVi
 
       <div id="dashboard" class="dashboard">
         <section class="dash-card" data-card="broadcast" data-size="wide"><div class="dash-head"><h3>Automatische Showbühne</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div>
-<div class="controls"><label>Darstellung <select id="stageStyle"><option value="podium">Quizpodien</option><option value="cards">Spielerkarten</option><option value="list">Spielerleiste</option></select></label><label>Anordnung <select id="stageArrangement"><option value="individual">Einzelspieler</option><option value="teams">Nach Teams</option></select></label><button id="stageSave">Speichern</button><button id="stageLoad">Einstellungen laden</button></div><div id="stageStatus" class="small"></div>
+<div class="controls"><label>Darstellung <select id="stageStyle"><option value="podium">Quizpodien</option><option value="cards">Spielerkarten</option><option value="list">Spielerleiste</option></select></label><label>Anordnung <select id="stageArrangement"><option value="individual">Einzelspieler</option><option value="teams">Nach Teams</option></select></label><button id="stageSave">Speichern</button><button id="stageLoad">Einstellungen laden</button><button id="stageDesign">Layout &amp; Design öffnen</button></div><div id="stageStatus" class="small"></div>
 <div class="controls"><a href="/broadcast.html" target="_blank" rel="noopener">Showbühne öffnen</a><button id="stageCopy">URL kopieren</button><a href="/broadcast.html?module=players" target="_blank" rel="noopener">Spielermodul öffnen</a><button id="playersCopy">URL kopieren</button></div><div class="controls"><a href="/broadcast.html?demo=1" target="_blank" rel="noopener">Testbühne öffnen</a></div><p class="small">Live-Ausgabe aktualisiert sich automatisch. Empfohlene OBS-Größe: 1280 × 720.</p></section>
         <section class="dash-card" data-card="round" data-size="medium">
           <div class="dash-head"><h3>🎮 Rundensteuerung</h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
@@ -703,6 +703,8 @@ html.quiz-orange,body.quiz-orange{background-color:#39291d!important;} #playerVi
       const cloneBody = [...clone.children].filter(c => !c.classList.contains('dash-head'));
       cloneBody.forEach(c => c.remove());
       [...source.children].filter(c => !c.classList.contains('dash-head')).forEach(c => clone.appendChild(c.cloneNode(true)));
+      const originalFields=source.querySelectorAll('input,select,textarea'), copiedFields=clone.querySelectorAll('input,select,textarea');
+      originalFields.forEach((f,i)=>{if(copiedFields[i]){copiedFields[i].value=f.value;if(f.type==='checkbox'||f.type==='radio')copiedFields[i].checked=f.checked;}});
       prepareMirrorIds(clone);
     }
 
@@ -1568,8 +1570,14 @@ let drawingZoom=null, liveDrawings=new Map();
     window.addEventListener('resize', () => { const b=$('dashboard'); if(b){ b.querySelectorAll('.dash-card').forEach(clampCard); updateDashboardHeight(); saveDashboardLayout(); } });
     window.addEventListener('pagehide', () => { if(dashboardInitialized) saveDashboardLayout(); });
 
-    async function stageLoad(){try{const r=await rpc('host-stage-get');$('stageStyle').value=r.settings.style;$('stageArrangement').value=r.settings.arrangement;$('stageStatus').textContent='Einstellungen geladen';syncAllMirrors();}catch(e){$('stageStatus').textContent=e.message;}}
-    $('stageLoad').onclick=stageLoad;$('stageSave').onclick=async()=>{try{await rpc('host-stage-save',{style:$('stageStyle').value,arrangement:$('stageArrangement').value});$('stageStatus').textContent='Gespeichert – OBS aktualisiert';syncAllMirrors();}catch(e){$('stageStatus').textContent=e.message;}};
+    let stageConfig={},stageTemplates={},stageQueue=Promise.resolve(),stageLoading=0;
+    function stageApply(r){stageConfig=r.settings; $('stageStyle').value=stageConfig.style;$('stageArrangement').value=stageConfig.arrangement;if(r.templates)stageTemplates=r.templates;syncAllMirrors();}
+    async function stageLoad(){const n=++stageLoading;try{await stageQueue;const r=await rpc('host-stage-get');if(n!==stageLoading)return;stageApply(r);$('stageStatus').textContent='Einstellungen geladen';}catch(e){$('stageStatus').textContent=e.message;}}
+    function stageSaveConfig(config){const payload={...config};stageQueue=stageQueue.catch(()=>{}).then(async()=>{try{const r=await rpc('host-stage-save',payload);stageApply(r);$('stageStatus').textContent='Gespeichert – OBS aktualisiert';return r;}catch(e){$('stageStatus').textContent=e.message;throw e;}});stageQueue.catch(()=>{});return stageQueue;}
+    function stageSaveControls(){return stageSaveConfig({...stageConfig,style:$('stageStyle').value,arrangement:$('stageArrangement').value});}
+    $('stageLoad').onclick=stageLoad;$('stageSave').onclick=stageSaveControls;$('stageStyle').onchange=stageSaveControls;$('stageArrangement').onchange=stageSaveControls;
+    $('stageDesign').onclick=()=>open('/stage-design.html','showlex-design');
+    window.addEventListener('message',async e=>{if(e.origin!==location.origin||!e.source||e.data?.channel!=='stage-design')return;const reply=(data)=>e.source.postMessage({channel:'stage-host',id:e.data.id,...data},location.origin);try{if(role!=='host')throw Error('Host-Anmeldung erforderlich');if(e.data.action==='get'){await stageQueue;reply(await rpc('host-stage-get'));}else if(e.data.action==='save'){reply(await stageSaveConfig(e.data.settings));}else if(e.data.action==='template'){reply(await rpc('host-stage-template',e.data.payload));}}catch(err){reply({error:err.message});}});
     async function stageCopy(path){const url=new URL(path,location.origin).href;try{await navigator.clipboard.writeText(url);$('stageStatus').textContent='URL kopiert';}catch{ $('stageStatus').textContent=url; }syncAllMirrors();}
     $('stageCopy').onclick=()=>stageCopy('/broadcast.html');$('playersCopy').onclick=()=>stageCopy('/broadcast.html?module=players');socket.on('host-auth-result',r=>{if(r.ok)stageLoad();});
     let stageProfileName=null;socket.on('state',s=>{if(role==='host'&&stageProfileName!==s.showName){stageProfileName=s.showName;stageLoad();}});

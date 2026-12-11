@@ -132,7 +132,8 @@ function broadcastSync(){
     if(sock.data.isHost) sock.emit('broadcast-status',{receivers:receivers.length});
   }
 }
-function stageSettings(){const x=profiles.active().settings?.stage||{};return {style:['podium','cards','list'].includes(x.style)?x.style:'podium',arrangement:x.arrangement==='teams'?'teams':'individual'};}
+function normalizeStage(x={}){const color=(v,d)=>/^#[0-9a-f]{6}$/i.test(v||'')?v:d;const num=(v,d,min,max)=>Number.isFinite(Number(v))&&v!==undefined?Math.max(min,Math.min(max,Number(v))):d;const rect=(v,d)=>{v=v||{};const w=num(v.w,d.w,10,100),h=num(v.h,d.h,8,100);return {x:num(v.x,d.x,0,100-w),y:num(v.y,d.y,0,100-h),w,h};};return {style:['podium','cards','list'].includes(x.style)?x.style:'podium',arrangement:x.arrangement==='teams'?'teams':'individual',background:['transparent','solid','studio','image'].includes(x.background)?x.background:'transparent',bg:color(x.bg,'#111827'),accent:color(x.accent,'#f97316'),card:color(x.card,'#172337'),text:color(x.text,'#ffffff'),image:/^https?:\/\//i.test(x.image||'')?String(x.image).slice(0,2000):'',font:['system-ui','Arial','Georgia','monospace'].includes(x.font)?x.font:'system-ui',opacity:num(x.opacity,100,10,100),radius:num(x.radius,12,0,40),border:num(x.border,2,0,10),shadow:num(x.shadow,8,0,30),title:rect(x.title,{x:3,y:3,w:94,h:17}),players:rect(x.players,{x:3,y:23,w:94,h:74})};}
+function stageSettings(){return normalizeStage(profiles.active().settings?.stage);}
 function stageSync(){const state=publicState();const data={settings:stageSettings(),showName:state.showName,showColor:state.showColor,game:state.currentGameName,players:state.players.map(({id,name,score,teamId,avatar,tribuneVisible})=>({id,name,score,teamId,avatar:tribuneVisible?avatar:''})),teams:state.teams.map(({id,name,color,score})=>({id,name,color,score})),buzzes:state.buzzes.map(({socketId})=>socketId)};for(const sock of io.sockets.sockets.values())if(sock.data.stageOBS)sock.emit('stage-state',data);}
 function broadcastState() {
   stageSync();
@@ -164,8 +165,9 @@ io.on('connection', (socket) => {
 
   const handle=(event,fn)=>socket.on(event,async(payload,ack)=>{if(typeof ack!== 'function')return;try{if(event.startsWith('host-')&&!socket.data.isHost)throw Error('Keine Host-Berechtigung');ack({ok:true,...await fn(payload||{})});}catch(e){ack({ok:false,error:e.message});}});
   socket.on('stage-obs',()=>{if(!connectedPlayers.has(socket.id)&&!socket.data.isHost){socket.data.stageOBS=true;stageSync();}});
-  handle('host-stage-get',async()=>({settings:stageSettings()}));
-  handle('host-stage-save',async p=>{if(!['podium','cards','list'].includes(p.style)||!['individual','teams'].includes(p.arrangement))throw Error('Ungültige Bühneneinstellung');const id=profiles.active().id;await profiles.change(d=>{const profile=d.profiles.find(x=>x.id===id);profile.settings ||= {};profile.settings.stage={style:p.style,arrangement:p.arrangement};});stageSync();return {settings:stageSettings()};});
+  handle('host-stage-get',async()=>({settings:stageSettings(),templates:profiles.data.stageTemplates||{}}));
+  handle('host-stage-template',async p=>{const name=String(p.name||'').trim().slice(0,60);if(!name||['__proto__','constructor','prototype'].includes(name))throw Error('Ungültiger Name');await profiles.change(d=>{d.stageTemplates ||= {};if(p.remove)delete d.stageTemplates[name];else {if(Object.keys(d.stageTemplates).length>=50&&!Object.hasOwn(d.stageTemplates,name))throw Error('Maximal 50 Vorlagen');d.stageTemplates[name]=normalizeStage(p.settings);}});return {templates:profiles.data.stageTemplates};});
+  handle('host-stage-save',async p=>{if(!['podium','cards','list'].includes(p.style)||!['individual','teams'].includes(p.arrangement))throw Error('Ungültige Bühneneinstellung');const id=profiles.active().id;await profiles.change(d=>{const profile=d.profiles.find(x=>x.id===id);profile.settings ||= {};profile.settings.stage=normalizeStage(p);});stageSync();return {settings:stageSettings()};});
   socket.on('broadcast-obs',()=>{if(!connectedPlayers.has(socket.id)&&!socket.data.isHost){socket.data.broadcastOBS=true;broadcastSync();}});
   handle('host-broadcast-publish',async p=>{
     if(!['text','image'].includes(p.type))throw Error('Ungültiger Broadcast');
