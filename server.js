@@ -169,6 +169,14 @@ io.on('connection', (socket) => {
     broadcastSync();if(broadcasts.size>=20)throw Error('Maximal 20 aktive Broadcasts');
     const id=crypto.randomUUID();broadcasts.set(id,{id,type:p.type,content});broadcastSync();return {id};
   });
+  handle('host-broadcast-scene',async p=>{
+    if(!Array.isArray(p.items)||p.items.length>20)throw Error('Maximal 20 Elemente');
+    const num=(v,d,min,max)=>Number.isFinite(Number(v))?Math.max(min,Math.min(max,Number(v))):d;
+    const color=(v,d)=>/^#[0-9a-f]{6}$/i.test(v||'')?v:d;
+    const items=p.items.map(b=>{if(!['text','image'].includes(b.type))throw Error('Ungültiger Typ');const content=String(b.content||'').trim();if(!content||content.length>4000)throw Error('Inhalt fehlt oder ist zu lang');if(b.type==='image'&&!['http:','https:'].includes(new URL(content).protocol))throw Error('Ungültiger Bildlink');return {id:crypto.randomUUID(),type:b.type,content,x:num(b.x,10,0,100),y:num(b.y,10,0,100),w:num(b.w,80,2,100),h:num(b.h,20,2,100),font:num(b.font,5,1,25),color:color(b.color,'#ffffff'),bg:color(b.bg,'#222c3c'),transparent:!!b.transparent,visible:b.visible!==false};});
+    broadcastSync();broadcasts.clear();for(const b of items)broadcasts.set(b.id,b);broadcastSync();return {};
+  });
+  handle('host-broadcast-status',async()=>({receivers:[...io.sockets.sockets.values()].filter(s=>s.data.broadcastOBS).length,items:[...broadcasts.values()]}));
   handle('host-broadcast-remove',async p=>{broadcasts.delete(p.id);broadcastSync();return {};});
   handle('host-broadcast-clear',async()=>{broadcasts.clear();broadcastSync();return {};});
   handle('host-quiz-open',async p=>{if(quiz?.open&&p.replaceId!==quiz.id)throw Error('Bitte aktuelle Aufgabe schließen');if(!modes.has(p.mode))throw Error('Unbekannter Modus');const options=Array.isArray(p.options)?p.options.map(x=>String(x).trim().slice(0,200)).filter(Boolean):[];if(['single','multiple'].includes(p.mode)&&(options.length<2||options.length>8))throw Error('2–8 Antwortmöglichkeiten erforderlich');const eligible=[...connectedPlayers.values()].filter(x=>!Array.isArray(p.targets)||p.targets.includes(x.id)).map(x=>x.id);const q={id:crypto.randomUUID(),mode:p.mode,question:String(p.question||'').slice(0,2000),options,open:true,range:p.mode==='number'&&!!p.range,rangeRule:['exact','inside','overlap'].includes(p.rangeRule)?p.rangeRule:'exact',resolution:'manual',allowChange:!!p.allowChange,eligible,allPlayers:!Array.isArray(p.targets),answers:new Map(),key:null,points:{right:Number(p.right),wrong:Number(p.wrong)},scoring:['multiple','drawing'].includes(p.mode)&&p.scoring==='partial'?'partial':'all',revealed:false};if(!Object.values(q.points).every(x=>Number.isFinite(x)&&Math.abs(x)<=100000))throw Error('Ungültige Punkte');if(p.key!==null&&p.key!==undefined&&['single','multiple','number','text'].includes(q.mode))q.key=normalizeAnswer(q,p.key);q.estimate=estimateConfig(q,p.estimate);configureBalance(q.estimate);quiz=q;quizBroadcast();return {};});
