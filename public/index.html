@@ -274,7 +274,7 @@ html.quiz-wrong,body.quiz-wrong{background-color:#321f25!important;}
 button:disabled{opacity:.42!important;filter:grayscale(1)!important;cursor:not-allowed!important}
 html.quiz-orange,body.quiz-orange{background-color:#39291d!important;} #playerView.quiz-orange{background-color:#39291d!important;} #playerView.quiz-orange #quizPlayer{background-color:#423022!important;}
 </style>
-</head>
+<style>.bc-area:empty,.bc-layer:empty{display:none}.bc-item{white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;text-align:center;background:#202938;color:white;border-radius:8px;margin:6px 0;font-size:clamp(18px,3vw,32px)}.bc-item img{display:block;max-width:100%;max-height:70vh;object-fit:contain;margin:auto}.bc-layer{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;justify-content:center;align-items:center;pointer-events:none;gap:8px;padding:20px}.bc-layer .bc-item{width:min(90vw,1000px)}.bc-layer.bc-full{background:#171e2b;pointer-events:auto;overflow:auto;z-index:9001}.bc-layer.bc-full .bc-item{max-height:85vh}#bcTargets{display:flex;flex-wrap:wrap;gap:8px}#bcContent{width:100%;box-sizing:border-box}#bcActive>div{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:5px 0}</style></head>
 <body>
   <main class="wrap">
     <div class="brand-title">SHOWLEX</div><small id="brandVersion">Version wird geladen …</small><div id="activeShowName"></div>
@@ -314,7 +314,7 @@ html.quiz-orange,body.quiz-orange{background-color:#39291d!important;} #playerVi
       <div id="playerAnswerTimer" class="answer-timer-player hidden"><div class="small">Antwortzeit <span id="playerAnsweringName"></span></div><div id="playerAnswerTimerValue" class="timer-number">0.0 s</div></div>
       <div id="playerStatus" class="status closed">Warte auf den Host …</div>
       <div id="playerMessages"></div><div id="playerMetrics"></div>
-      <div id="quizPlayer" class="hidden"></div><button id="buzzer" class="buzzer" disabled>BUZZ!</button>
+      <div id="broadcastArea" class="bc-area"></div><div id="quizPlayer" class="hidden"></div><button id="buzzer" class="buzzer" disabled>BUZZ!</button>
       <div class="hint buzzer-hint">Klick auf den Buzzer oder drücke die <strong>Leertaste</strong>.</div>
       <p id="playerResult" class="status"></p>
       <div id="playerTribune" class="tribune-player-view hidden"><h3>🏟️ Tribüne</h3><div id="playerTribuneContent" class="tribune"></div></div>
@@ -345,6 +345,10 @@ html.quiz-orange,body.quiz-orange{background-color:#39291d!important;} #playerVi
       </div>
 
       <div id="dashboard" class="dashboard">
+        <section class="dash-card" data-card="broadcast" data-size="wide"><div class="dash-head"><h3>Broadcast-Studio</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div>
+        <div class="controls"><select id="bcType"><option value="text">Text</option><option value="image">Bildlink</option></select><select id="bcMode"><option value="area">Anzeigebereich</option><option value="overlay">Overlay</option><option value="full">Vollbild</option></select></div>
+        <textarea id="bcContent" rows="3" placeholder="Text oder direkter Bildlink"></textarea><div class="controls"><label><input type="checkbox" id="bcAll" checked> Alle Spieler</label><label><input type="checkbox" id="bcObs"> OBS</label></div><div id="bcTargets"></div>
+        <div class="controls"><button id="bcPreviewBtn">Vorschau</button><button id="bcPublish">Veröffentlichen</button><button id="bcClear">Alles ausblenden</button></div><div id="bcPreview" class="bc-area"></div><div id="bcStatus" class="small"></div><h4>Aktive Broadcasts</h4><div id="bcActive"></div><a href="/broadcast.html" target="_blank" rel="noopener">OBS-Browserquelle öffnen</a></section>
         <section class="dash-card" data-card="round" data-size="medium">
           <div class="dash-head"><h3>🎮 Rundensteuerung</h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
           <div class="controls"><button id="startRound" class="host-start">Runde starten</button><button id="closeRound" class="host-close">Buzzer sperren</button><button id="resetRound" class="host-reset">Zurücksetzen</button></div>
@@ -445,7 +449,7 @@ html.quiz-orange,body.quiz-orange{background-color:#39291d!important;} #playerVi
     </section>
   </main>
 
-  <script src="/socket.io/socket.io.js"></script>
+  <div id="bcOverlay" class="bc-layer"></div><div id="bcFull" class="bc-layer bc-full"></div><script src="/socket.io/socket.io.js"></script>
   <script>
     const socket = io();
     let role = null;
@@ -1564,6 +1568,15 @@ let drawingZoom=null, liveDrawings=new Map();
   
     window.addEventListener('resize', () => { const b=$('dashboard'); if(b){ b.querySelectorAll('.dash-card').forEach(clampCard); updateDashboardHeight(); saveDashboardLayout(); } });
     window.addEventListener('pagehide', () => { if(dashboardInitialized) saveDashboardLayout(); });
+
+    let bcItems=[];
+    function bcNode(b){const el=document.createElement('div');el.className='bc-item';if(b.type==='image'){const img=document.createElement('img');img.alt='Broadcast-Bild';try{const u=new URL(b.content);if(!['http:','https:'].includes(u.protocol))throw Error();img.src=u.href;el.append(img);}catch{el.textContent='Ungültiger Bildlink';}}else el.textContent=b.content;return el;}
+    function bcRender(){for(const [id,mode] of [['broadcastArea','area'],['bcOverlay','overlay'],['bcFull','full']]){const root=$(id);if(root)root.replaceChildren(...(role==='player'&&!playerView.classList.contains('hidden')?bcItems.filter(b=>b.mode===mode).map(bcNode):[]));}if(role==='host'){const root=$('bcActive');root.replaceChildren(...bcItems.map(b=>{const row=document.createElement('div');const text=document.createElement('span');text.textContent=b.mode+' · '+b.content.slice(0,70);const btn=document.createElement('button');btn.textContent='Ausblenden';btn.onclick=()=>bcCall('host-broadcast-remove',{id:b.id});row.append(text,btn);return row;}));}}
+    function bcTargets(){const root=$('bcTargets');const old=new Set([...root.querySelectorAll('input:checked')].map(x=>x.value));const entries=[...state.players.map(p=>['p:'+p.id,p.name]),...state.teams.map(t=>['t:'+t.id,'Team: '+t.name])];if(JSON.stringify(entries)===root.dataset.entries)return;root.dataset.entries=JSON.stringify(entries);root.replaceChildren(...entries.map(([value,name])=>{const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.value=value;c.checked=old.has(value);l.append(c,document.createTextNode(' '+name));return l;}));}
+    function bcDraft(){const targets=[...$('bcTargets').querySelectorAll('input:checked')].map(x=>x.value);return {type:$('bcType').value,mode:$('bcMode').value,content:$('bcContent').value,all:$('bcAll').checked,obs:$('bcObs').checked,players:targets.filter(x=>x.startsWith('p:')).map(x=>x.slice(2)),teams:targets.filter(x=>x.startsWith('t:')).map(x=>x.slice(2))};}
+    async function bcCall(event,p={}){try{await rpc(event,p);$('bcStatus').textContent='Erfolgreich';}catch(e){$('bcStatus').textContent=e.message;}}
+    $('bcPreviewBtn').onclick=()=>$('bcPreview').replaceChildren(bcNode(bcDraft()));$('bcPublish').onclick=()=>bcCall('host-broadcast-publish',bcDraft());$('bcClear').onclick=()=>bcCall('host-broadcast-clear');
+    socket.on('broadcast-items',items=>{bcItems=items;bcRender();});socket.on('state',()=>{if(role==='host')bcTargets();bcRender();});socket.on('disconnect',()=>{bcItems=[];bcRender();});document.querySelectorAll('.back').forEach(b=>b.addEventListener('click',()=>{bcRender();}));
 </script>
 </body>
 </html>
