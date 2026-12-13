@@ -1,6 +1,6 @@
 {
   "name": "showlex",
-  "version": "1.3.26",
+  "version": "1.3.27",
   "description": "Einfache Online-Buzzer-Webseite mit Live-Reihenfolge und Reaktionszeiten",
   "main": "server.js",
   "scripts": {
