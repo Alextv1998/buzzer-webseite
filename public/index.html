@@ -291,7 +291,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
 .dash-card[data-card=players] tbody td{padding:0;border:0;min-width:0;flex:0 0 auto}.dash-card[data-card=players] tbody td:first-child{flex:1 1 160px}.dash-card[data-card=players] tbody td:nth-child(2){flex:0 1 120px}.dash-card[data-card=players] tbody td:nth-child(3){font-size:22px;min-width:35px;text-align:center}.dash-card[data-card=players] tbody td:nth-child(5) input{width:75px!important}.dash-card[data-card=players] tbody td:nth-child(2) select{width:100%!important}.dash-card[data-card=players] .player-actions,.dash-card[data-card=players] .avatar-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.dash-card[data-card=players] .name-input{flex:1 1 85px;width:85px!important}.dash-card[data-card=players] input[type=color]{width:34px!important;flex:none}.dash-card[data-card=players] tbody button,.dash-card[data-card=players] .avatar-controls label{min-width:36px;min-height:var(--panel-button);padding:6px 9px;font-size:var(--panel-font);display:inline-flex;align-items:center;justify-content:center}.dash-card[data-card=players] tbody td:nth-child(4){margin-left:0}.dash-card[data-card=players] tbody td:nth-child(6){flex:0 1 auto}
 .quiz-live-inactive:not(.panel-hidden):not(.workspace-off){display:block!important}.panel-design-dialog{background:#202938;color:white;border:1px solid #596579;border-radius:12px;padding:20px;width:min(420px,90vw)}.panel-design-dialog label{display:grid;gap:8px;margin:12px 0}.panel-design-dialog button{margin:5px;padding:9px}
 </style><style>.quick-line{display:flex;align-items:center;flex-wrap:wrap;gap:var(--panel-gap,12px);padding:10px 0;border-bottom:1px solid #39465a}.quick-line strong{flex:1 1 90px;overflow-wrap:anywhere}.quick-line input{width:75px;min-width:0}.quick-line button{min-height:36px}.dash-card[data-card=players] thead{display:none!important}.dash-card[data-card=players] tbody td:not(:empty):before{display:block;font-size:12px;color:#aab5c5;margin-bottom:5px}.dash-card[data-card=players] tbody td:nth-child(1):before{content:'Spieler / Nickname'}.dash-card[data-card=players] tbody td:nth-child(2):before{content:'Team'}.dash-card[data-card=players] tbody td:nth-child(3):before{content:'Punkte'}.dash-card[data-card=players] tbody td:nth-child(4):before{content:'Ändern'}.dash-card[data-card=players] tbody td:nth-child(5):before{content:'Setzen'}.dash-card[data-card=players] tbody td:nth-child(6):before{content:'Avatar / Tribüne'}.dash-card[data-card=players] tbody td:nth-child(7):before{content:'Buzzer'}.dash-card[data-card=players] tbody td:nth-child(8):before{content:'Aktion'}</style><style>.buzz-lock-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:var(--panel-gap,12px);margin:10px 0 14px}.buzz-lock-grid button{width:100%;min-width:0;min-height:36px;padding:8px 12px;white-space:normal;overflow-wrap:anywhere;color:white}.buzz-lock-grid .lock-on{background:#a32e35}.buzz-lock-grid .lock-off{background:#237a45}</style>
-</head>
+<style>.floating-tool{position:fixed;z-index:2000;right:24px;bottom:85px;width:420px;height:480px;max-width:95vw;max-height:85vh;min-width:260px;min-height:180px;background:#202938;border:1px solid #64748b;border-radius:12px;box-shadow:0 12px 40px #0008;resize:both;overflow:hidden;padding:12px;box-sizing:border-box;--panel-gap:12px}.floating-tool[hidden]{display:none!important}.floating-tool header{display:flex;justify-content:space-between;align-items:center;cursor:move;touch-action:none;font-weight:bold;padding-bottom:8px}.float-body{height:calc(100% - 45px);overflow:auto}.float-launch{position:fixed;bottom:18px;right:20px;display:flex;gap:12px;z-index:2001}.float-launch button{border-radius:50px;min-width:48px;min-height:48px}.currency-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.currency-box{background:#151e2c;border-radius:8px;padding:8px;text-align:center}.currency-controls{display:flex;justify-content:center;gap:6px;margin-top:8px}.currency-controls button{padding:7px;min-width:32px}.currency-row{margin-bottom:12px}#playerTable tr td.all-currencies{grid-column:1/-1!important}#playerTable tr td.all-currencies:before{content:none!important}#playerTable tr td:nth-child(4),#playerTable tr td:nth-child(5),#playerTable tr td:nth-child(6){grid-column:span 4!important}#playerTable tr td:nth-child(4):before{content:'Avatar / Tribüne'}#playerTable tr td:nth-child(5):before{content:'Buzzer'}#playerTable tr td:nth-child(6):before{content:'Aktion'}</style></head>
 <body>
   <main class="wrap">
     <div class="brand-title">SHOWLEX</div><small id="brandVersion">Version wird geladen …</small><div id="activeShowName"></div>
@@ -398,13 +398,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
           <div class="controls" style="margin-top:10px"><button id="restartAnswerTimer" class="small-button">⏱️ Zeit neu starten</button><button id="nextAnswerTimer" class="small-button">❌ Falsch → Nächster Spieler</button><button id="resetAnswerTimer" class="small-button">Timer zurücksetzen</button></div>
         </section>
 
-        <section class="dash-card" data-card="soundboard" data-size="large">
-          <div class="dash-head"><h3>🔊 Soundboard</h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
-          <label class="message-target"><input id="soundSharePlayers" type="checkbox"><span class="target-stack"><strong>Auch bei Spielern abspielen</strong><span class="small">Ohne Haken hörst nur du den Sound.</span></span></label>
-          <div class="soundboard-grid">
-            <button data-sound="correct">✅ Richtige Antwort</button><button data-sound="wrong">❌ Falsche Antwort</button><button data-sound="nextQuestion">❓ Nächste Fragerunde</button><button data-sound="nextMainRound">🎵 Nächste Hauptrunde</button><button data-sound="countdown5">5️⃣ Countdown 5 Sek.</button><button data-sound="timeup">⏰ Zeit!</button><button data-sound="buzzer">🔴 Buzzer</button>
-          </div>
-        </section>
+        
 
         <section class="dash-card" data-card="tribune" data-size="wide">
           <div class="dash-head"><h3>🏟️ Team-Tribüne</h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
@@ -431,14 +425,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
           <div class="controls"><button id="metricNew">Neue Wertung</button><button id="metricUndo">Letzte Änderung rückgängig</button><button id="saveTeamSetup">Teamaufstellung als Vorlage speichern</button></div>
           <div id="metricList"></div><div id="metricHistory" class="small"></div>
         </section>
-        <section class="dash-card" data-card="messages" data-size="large">
-          <div class="dash-head"><h3>✉️ Nachrichten</h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
-          <div id="chatPermissions"></div><div id="hostChatLog" style="max-height:220px;overflow:auto"></div><button id="chatClear">Chatverlauf löschen</button><div class="small">Wähle einzelne Spieler, ganze Teams oder alle Spieler aus.</div>
-          <label class="message-target" style="margin-top:10px"><input id="messageAllPlayers" type="checkbox"> <strong>Alle Spieler</strong></label>
-          <div id="messageTargets" class="message-targets"></div>
-          <textarea id="hostMessage" maxlength="500" placeholder="Nachricht eingeben …"></textarea>
-          <div class="controls" style="margin-top:10px"><button id="sendHostMessage" class="host-start">Nachricht senden</button><span id="messageSendStatus" class="small">Noch nichts gesendet.</span></div>
-        </section>
+        
 
 
         
@@ -456,9 +443,22 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
 
 
 <section class="dash-card" data-card="library" data-size="large"><div class="dash-head"><h3>📚 Spielebibliothek</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div><div id="gameLibrary"></div></section>
-<section class="dash-card" data-card="monitor" data-size="large"><div class="dash-head"><h3>💬 Chat-Monitor</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div><select id="monitorFilter"><option value="">Alle</option><option value="private">Privat</option><option value="team">Team</option><option value="all">Öffentlich</option></select><button id="monitorClear">Leeren</button><div id="monitorLog"></div></section>
+
       </div>
-      <button class="back">Zurück</button>
+      <section id="float-chat" class="floating-tool" hidden><header>💬 Chat<button type="button" data-min="chat">−</button></header><div class="float-body">
+          
+          <div id="chatPermissions"></div><div id="hostChatLog" style="max-height:220px;overflow:auto"></div><button id="chatClear">Chatverlauf löschen</button><div class="small">Wähle einzelne Spieler, ganze Teams oder alle Spieler aus.</div>
+          <label class="message-target" style="margin-top:10px"><input id="messageAllPlayers" type="checkbox"> <strong>Alle Spieler</strong></label>
+          <div id="messageTargets" class="message-targets"></div>
+          <textarea id="hostMessage" maxlength="500" placeholder="Nachricht eingeben …"></textarea>
+          <div class="controls" style="margin-top:10px"><button id="sendHostMessage" class="host-start">Nachricht senden</button><span id="messageSendStatus" class="small">Noch nichts gesendet.</span></div>
+        <details open><summary>Chat-Monitor</summary><select id="monitorFilter"><option value="">Alle</option><option value="private">Privat</option><option value="team">Team</option><option value="all">Öffentlich</option></select><button id="monitorClear">Leeren</button><div id="monitorLog"></div></details></div></section><section id="float-sound" class="floating-tool" hidden><header>🔊 Soundboard<button type="button" data-min="sound">−</button></header><div class="float-body">
+          
+          <label class="message-target"><input id="soundSharePlayers" type="checkbox"><span class="target-stack"><strong>Auch bei Spielern abspielen</strong><span class="small">Ohne Haken hörst nur du den Sound.</span></span></label>
+          <div class="soundboard-grid">
+            <button data-sound="correct">✅ Richtige Antwort</button><button data-sound="wrong">❌ Falsche Antwort</button><button data-sound="nextQuestion">❓ Nächste Fragerunde</button><button data-sound="nextMainRound">🎵 Nächste Hauptrunde</button><button data-sound="countdown5">5️⃣ Countdown 5 Sek.</button><button data-sound="timeup">⏰ Zeit!</button><button data-sound="buzzer">🔴 Buzzer</button>
+          </div>
+        </div></section><div class="float-launch"><button id="float-sound-btn">🔊</button><button id="float-chat-btn">💬 <span id="float-unread"></span></button></div><button class="back">Zurück</button>
     </section>
   </main>
 
@@ -614,7 +614,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
       workspaceTabs.forEach(t=>{ const b=document.createElement('button'); b.type='button'; b.className='workspace-tab'+(t.id===activeWorkspaceId?' active':''); b.textContent=t.name; b.onclick=()=>switchWorkspace(t.id); wrap.appendChild(b); });
     }
     function switchWorkspace(id){
-      if(!workspaceTabs.some(t=>t.id===id)) return; activeWorkspaceId=id; saveWorkspaceConfig(); renderWorkspaceTabs();
+      if(!workspaceTabs.some(t=>t.id===id)) return; activeWorkspaceId=id; layoutLocked=!!workspaceTabs.find(t=>t.id===id)?.locked; applyLayoutLock(); saveWorkspaceConfig(); renderWorkspaceTabs();
       document.querySelectorAll('#dashboard .dash-card').forEach(c=>c.classList.toggle('workspace-off',(c.dataset.tabId||workspaceTabs[0].id)!==id));
       refreshHiddenPanelSelect(); updateDashboardHeight();
     }
@@ -739,7 +739,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
     }
     function initDashboardLayout() {
       if(dashboardInitialized) return; const board=$('dashboard'); if(!board) return; dashboardInitialized=true; loadWorkspaceConfig(); installBoardGrip();
-      const unifiedState=readLayoutState(); if(unifiedState && typeof unifiedState.locked==='boolean') layoutLocked=unifiedState.locked;
+      const unifiedState=readLayoutState(); for(const t of workspaceTabs)if(typeof t.locked!=="boolean")t.locked=!!unifiedState?.locked;
       let saved=readLayoutState()?.panels || {};
       if(!saved || typeof saved!=='object' || Array.isArray(saved)){ saved={}; }
       if(!Object.keys(saved).length && profileId==='musiklex'){ try{saved=JSON.parse(localStorage.getItem('buzzer-dashboard-layout-v3')||'{}');}catch(_){saved={};} }
@@ -1014,9 +1014,9 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
     $('startRound').onclick = () => { ensureAudio(); socket.emit('host-start'); };
     $('closeRound').onclick = () => socket.emit('host-close');
     $('resetRound').onclick = () => socket.emit('host-reset');
-    $('toggleLayoutLock').onclick = () => { layoutLocked = !layoutLocked; localStorage.setItem('buzzer-layout-locked', layoutLocked ? '1' : '0'); applyLayoutLock(); saveDashboardLayout(); };
+    $('toggleLayoutLock').onclick = () => { layoutLocked = !layoutLocked; workspaceTabs.find(t=>t.id===activeWorkspaceId).locked=layoutLocked; localStorage.setItem('buzzer-layout-locked', layoutLocked ? '1' : '0'); applyLayoutLock(); saveDashboardLayout(); };
     $('resetLayout').onclick = () => profileAction('reset',profileId);
-    $('addWorkspace').onclick=()=>{ const name=(prompt('Name des neuen Tabs:','NEUER TAB')||'').trim(); if(!name) return; const id='tab-'+Date.now(); workspaceTabs.push({id,name:name.slice(0,30)}); activeWorkspaceId=id; saveWorkspaceConfig(); renderWorkspaceTabs(); switchWorkspace(id); };
+    $('addWorkspace').onclick=()=>{ const name=(prompt('Name des neuen Tabs:','NEUER TAB')||'').trim(); if(!name) return; const id='tab-'+Date.now(); workspaceTabs.push({id,name:name.slice(0,30)}); activeWorkspaceId=id; layoutLocked=!!workspaceTabs.find(t=>t.id===id)?.locked; applyLayoutLock(); saveWorkspaceConfig(); renderWorkspaceTabs(); switchWorkspace(id); };
     $('duplicateWorkspace').onclick=()=>{if(layoutLocked)return;if(workspaceTabs.length>=20)return alert('Maximal 20 Tabs');const t=workspaceTabs.find(x=>x.id===activeWorkspaceId);if(!t)return;const name=prompt('Name der Kopie:',t.name+' Kopie');if(!name?.trim())return;const id='tab-'+Date.now();const cards=[...$('dashboard').querySelectorAll('.dash-card')].filter(c=>c.dataset.tabId===t.id&&!c.classList.contains('panel-hidden'));workspaceTabs.splice(workspaceTabs.indexOf(t)+1,0,{...t,id,name:name.trim().slice(0,30)});for(const source of cards){const clone=source.cloneNode(true);clone.dataset.instance='copy-'+Date.now()+'-'+(++mirrorCounter);clone.dataset.tabId=id;clone.dataset.origin=source.dataset.origin||source.dataset.card;clone.classList.remove('workspace-off','dragging');clone.querySelectorAll('.panel-action,.panel-resize-grip').forEach(x=>x.remove());rewriteMirrorIds(clone,clone.dataset.origin);$('dashboard').append(clone);installPanelControls(clone);installCardInteraction(clone);syncMirrorPanel(clone);}switchWorkspace(id);saveDashboardLayout();};
     $('renameWorkspace').onclick=()=>{ const t=workspaceTabs.find(x=>x.id===activeWorkspaceId); if(!t)return; const name=(prompt('Neuer Tab-Name:',t.name)||'').trim(); if(!name)return; t.name=name.slice(0,30); saveWorkspaceConfig(); renderWorkspaceTabs(); };
     $('deleteWorkspace').onclick=()=>{ if(workspaceTabs.length<=1){alert('Mindestens ein Tab muss bleiben.');return;} const t=workspaceTabs.find(x=>x.id===activeWorkspaceId); if(!confirm(`Tab „${t?.name||''}“ löschen? Panels darin werden in den ersten Tab verschoben.`))return; const fallback=workspaceTabs.find(x=>x.id!==activeWorkspaceId); document.querySelectorAll('#dashboard .dash-card').forEach(c=>{if(c.dataset.tabId===activeWorkspaceId)c.dataset.tabId=fallback.id;}); workspaceTabs=workspaceTabs.filter(x=>x.id!==activeWorkspaceId); activeWorkspaceId=fallback.id; saveDashboardLayout(); renderWorkspaceTabs(); switchWorkspace(activeWorkspaceId); };
@@ -1458,7 +1458,7 @@ let drawingZoom=null, liveDrawings=new Map();
           : '<tr><td colspan="4" class="small">Noch keine Teams angelegt.</td></tr>';
 
         $('individualBuzzLocks').innerHTML=state.players.map(p=>`<button class="${p.buzzerLocked?'lock-on':'lock-off'}" aria-pressed="${p.buzzerLocked}" title="${p.buzzerLocked?'Gesperrt – freigeben':'Freigegeben – sperren'}" onclick="setPlayerBuzzerLock('${jsSafe(p.id)}',${!p.buzzerLocked})">${escapeHtml(p.name)}</button>`).join('')||'Noch niemand verbunden.';
-        if(!$('quickPoints').contains(document.activeElement)||!document.activeElement.matches('input')) $('quickPoints').innerHTML=state.players.map(p=>`<div class="quick-line"><strong>${escapeHtml(p.name)}</strong><b>${formatNumber(p.score)}</b><button class="lock-off" onclick="quickScore('${jsSafe(p.id)}',1)">+1</button><button class="lock-on" onclick="quickScore('${jsSafe(p.id)}',-1)">−1</button><input type="number" step="1" id="quick-score-${cssSafe(p.id)}" value="${p.score}" aria-label="Punktestand"><button onclick="quickSet('${jsSafe(p.id)}')">Setzen</button></div>`).join('')||'Noch niemand verbunden.';
+        $('quickPoints').innerHTML=state.players.map(p=>`<div class="currency-row"><strong>${escapeHtml(p.name)}</strong><div class="currency-grid">${currencyCards(p)}</div></div>`).join('')||'Noch niemand verbunden.';
         $('playerTable').innerHTML = state.players.length
           ? state.players.map(p => `
             <tr>
@@ -1474,19 +1474,7 @@ let drawingZoom=null, liveDrawings=new Map();
                   ${state.teams.map(team => `<option value="${escapeAttribute(team.id)}" ${p.teamId === team.id ? 'selected' : ''}>${escapeHtml(team.name)}</option>`).join('')}
                 </select>
               </td>
-              <td class="score">${formatNumber(p.score)}</td>
-              <td>
-                <div class="player-actions">
-                  <button class="small-button score-button" onclick="changeScore('${jsSafe(p.id)}', 1)">+${formatNumber(state.pointValue)}</button>
-                  <button class="small-button score-button" onclick="changeScore('${jsSafe(p.id)}', -1)">−${formatNumber(state.pointValue)}</button>
-                </div>
-              </td>
-              <td>
-                <div class="player-actions">
-                  <input class="inline-input" id="score-${cssSafe(p.id)}" type="number" step="1" value="${p.score}">
-                  <button class="small-button" onclick="setScore('${jsSafe(p.id)}')">Setzen</button>
-                </div>
-              </td>
+              <td class="all-currencies"><div class="currency-grid">${currencyCards(p)}</div></td>
               <td><div class="avatar-controls"><label class="small-button" style="cursor:pointer">${p.avatar ? '🖼️' : '🖼️'}<input class="hidden" type="file" accept="image/*" onchange="uploadAvatar('${jsSafe(p.id)}', this)"></label>${p.avatar ? `<button class="small-button" onclick="clearAvatar('${jsSafe(p.id)}')">Entfernen</button>` : ''}<button class="small-button ${p.tribuneVisible === false ? 'lock-on' : 'lock-off'}" onclick="setTribuneVisible('${jsSafe(p.id)}', ${p.tribuneVisible === false ? 'true' : 'false'})">${p.tribuneVisible === false ? '🙈' : '👁️'}</button></div></td>
               <td><button class="small-button ${p.buzzerLocked ? 'lock-on' : 'lock-off'}" onclick="setPlayerBuzzerLock('${jsSafe(p.id)}', ${p.buzzerLocked ? 'false' : 'true'})">${p.buzzerLocked ? '🔒' : '🔓'}</button></td>
               <td><button class="small-button kick-button" onclick="kickPlayer('${jsSafe(p.id)}','${jsSafe(p.name)}')" title="Kicken">🚪</button></td>
@@ -1520,6 +1508,8 @@ let drawingZoom=null, liveDrawings=new Map();
     }
 
     function unlockAllBuzzers(){state.players.filter(p=>p.buzzerLocked).forEach(p=>setPlayerBuzzerLock(p.id,false));}
+    function currencyCards(p){const rows=[{id:'',name:'Rundenpunkte',color:'#f97316',step:state.pointValue||1,value:p.score,target:p.id},...(state.metrics||[]).flatMap(m=>{const v=m.values.find(v=>v.id===(m.scope==='team'?p.teamId:p.id));return v?[{...m,value:v.value,target:v.id}]:[]})];return rows.map(m=>`<div class="currency-box"><strong style="color:${escapeAttribute(m.color)}">${escapeHtml(m.name)}</strong><div class="currency-controls"><button onclick="currencyAction('${jsSafe(m.id)}','${jsSafe(m.target)}','subtract',${m.value})">−${m.step}</button><button title="Wert setzen" onclick="currencyAction('${jsSafe(m.id)}','${jsSafe(m.target)}','set',${m.value})">${formatNumber(m.value)}</button><button onclick="currencyAction('${jsSafe(m.id)}','${jsSafe(m.target)}','add',${m.value})">+${m.step}</button></div></div>`).join('');}
+    function currencyAction(id,target,action,value){if(action==='set'){const n=prompt('Neuer Wert',value);if(n===null||!n.trim()||!Number.isFinite(Number(n)))return;value=Number(n);}if(id)return metricCall('host-metric-value',{id,target,action,value});if(action==='set')socket.emit('host-set-score',{id:target,score:value});else socket.emit('host-change-score',{id:target,direction:action==='add'?1:-1});}
     function quickScore(id,delta){const p=state.players.find(p=>p.id===id);if(p)socket.emit('host-set-score',{id,score:Number(p.score)+delta});}
     function quickSet(id){const input=$('quick-score-'+cssSafe(id));if(input&&input.value.trim()!=='')socket.emit('host-set-score',{id,score:input.value});}
     function renamePlayer(id) {
@@ -1650,6 +1640,10 @@ let drawingZoom=null, liveDrawings=new Map();
 
 let chatRows=[],chatUnread=0;function chatPaint(){const host=role==='host',box=$(host?'hostChatLog':'playerChatLog');if(!box)return;box.replaceChildren();for(const m of chatRows){const row=document.createElement('div');row.textContent=new Date(m.sentAt).toLocaleTimeString('de-AT')+' · '+m.from+' → '+m.to+': '+m.message;box.append(row);}box.scrollTop=box.scrollHeight;if(host){const r=$('chatPermissions');r.replaceChildren();for(const [k,label] of [['all','Öffentlicher Chat'],['team','Teamchat'],['private','Private Spielernachrichten']]){const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=!!state.chat?.[k];c.onchange=()=>socket.emit('host-chat-config',{...state.chat,[k]:c.checked},res=>{if(!res.ok)alert(res.error)});l.append(c,label);r.append(l,document.createElement('br'));}}else if(role==='player'){const sel=$('chatTarget'),old=sel.value;sel.replaceChildren(new Option('Host','host'));if(state.chat?.all)sel.add(new Option('Alle','all'));if(state.chat?.team&&state.players.find(p=>p.id===socket.id)?.teamId)sel.add(new Option('Mein Team','team'));if(state.chat?.private)for(const p of state.players.filter(p=>p.id!==socket.id))sel.add(new Option(p.name,p.id));if([...sel.options].some(o=>o.value===old))sel.value=old;}}
 socket.on('chat-message',m=>{chatRows.push(m);if(chatRows.length>200)chatRows.shift();if(role==='player'&&!$('playerChat').open)$('chatUnread').textContent='('+ ++chatUnread +')';chatPaint();});$('playerChat').ontoggle=()=>{if($('playerChat').open){chatUnread=0;$('chatUnread').textContent='';}};$('chatSend').onclick=()=>socket.emit('chat-send',{target:$('chatTarget').value,message:$('chatText').value},r=>{ $('chatError').textContent=r.ok?'':r.error;if(r.ok)$('chatText').value='';});$('chatClear').onclick=()=>{chatRows=[];chatPaint();};socket.on('state',()=>chatPaint());
+
+
+let floatUnread=0;for(const k of ['chat','sound']){const el=$('float-'+k),btn=$('float-'+k+'-btn'),key=()=>`showlex-float-${profileId}-${k}`;const save=()=>{if(!el.hidden){const r=el.getBoundingClientRect();localStorage.setItem(key(),JSON.stringify({x:r.x,y:r.y,w:r.width,h:r.height}));}};btn.onclick=()=>{el.hidden=!el.hidden;if(!el.hidden){try{const r=JSON.parse(localStorage.getItem(key()));if(r){el.style.width=Math.min(r.w,innerWidth-12)+'px';el.style.height=Math.min(r.h,innerHeight-12)+'px';el.style.left=Math.max(0,Math.min(r.x,innerWidth-el.offsetWidth))+'px';el.style.top=Math.max(0,Math.min(r.y,innerHeight-el.offsetHeight))+'px';el.style.right='auto';el.style.bottom='auto';}}catch(_){}if(k==='chat'){floatUnread=0;$('float-unread').textContent='';}}};el.querySelector('[data-min]').onclick=()=>{save();el.hidden=true;};el.querySelector('header').onpointerdown=e=>{if(e.target.closest('button'))return;const r=el.getBoundingClientRect(),x=e.clientX,y=e.clientY;el.style.right=el.style.bottom='auto';el.style.zIndex='2002';for(const other of document.querySelectorAll('.floating-tool'))if(other!==el)other.style.zIndex='2000';const move=v=>{el.style.left=Math.max(0,Math.min(innerWidth-el.offsetWidth,r.x+v.clientX-x))+'px';el.style.top=Math.max(0,Math.min(innerHeight-el.offsetHeight,r.y+v.clientY-y))+'px';};const end=()=>{window.removeEventListener('pointermove',move);save();};window.addEventListener('pointermove',move);window.addEventListener('pointerup',end,{once:true});};new ResizeObserver(save).observe(el);}
+socket.on('chat-monitor',()=>{if(role==='host'&&$('float-chat').hidden)$('float-unread').textContent=String(++floatUnread);});
 
 let libraryGames=[],libraryUsed=new Set(),libraryProfile=null,monitorRows=[];
 function paintMonitor(){const box=$('monitorLog');if(!box)return;box.replaceChildren();for(const m of monitorRows.filter(m=>!$('monitorFilter').value||m.kind===$('monitorFilter').value)){qel('p',new Date(m.sentAt).toLocaleTimeString('de-AT')+' · '+m.from+' → '+m.to+': '+m.message,box);}}
