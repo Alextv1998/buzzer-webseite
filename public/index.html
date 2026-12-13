@@ -365,7 +365,11 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
         <section class="dash-card" data-card="round" data-size="medium">
           <div class="dash-head"><h3>🔴 Buzzersteuerung</h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
           <div class="controls"><button id="startRound" class="host-start">Runde starten</button><button id="closeRound" class="host-close">Buzzer sperren</button><button id="resetRound" class="host-reset">Zurücksetzen</button></div>
-          <div id="hostStatus" class="status closed">Runde ist geschlossen</div><h4>Individuelle Spielersperren</h4><div id="individualBuzzLocks"></div><button onclick="unlockAllBuzzers()">Alle Spieler entsperren</button>
+          <div id="hostStatus" class="status closed">Runde ist geschlossen</div><h4>Buzz-Reihenfolge</h4><div class="desktop-table"><table><thead><tr><th>Platz</th><th>Spieler</th><th>Zeit</th><th>Abstand zu #1</th></tr></thead><tbody id="buzzTable"></tbody></table></div>
+          <p class="small">Die Zeit wird serverseitig gemessen und in Sekunden angezeigt.</p>
+        <h4>Zu früh gebuzzert</h4>
+          <div class="desktop-table"><table><thead><tr><th>Spieler</th><th>Status</th></tr></thead><tbody id="earlyBuzzTable"></tbody></table></div>
+        <div class="controls"><button id="wrongBuzz" class="host-reset" disabled>Antwort falsch</button><button id="wrongBuzzDelay" class="host-close" disabled>Antwort falsch &amp; Delay</button></div><div id="buzzDelayStatus" class="small"></div><h4>Individuelle Spielersperren</h4><div id="individualBuzzLocks"></div><button onclick="unlockAllBuzzers()">Alle Spieler entsperren</button>
         </section>
 
         <section class="dash-card" data-card="settings" data-size="medium">
@@ -408,18 +412,18 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
         </section>
 
         <section class="dash-card" data-card="teamboard" data-size="large">
-          <div class="dash-head"><h3>🏆 Team-Anzeige</h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
+          <div class="dash-head"><h3>🏳️ Team-Anzeige</h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
           <div id="teamBoard" class="team-board"></div>
         </section>
 
         
 
         <section class="dash-card" data-card="players" data-size="wide">
-          <div class="dash-head"><h3>🧑 Spieler <span class="small">(<span id="playerCount">0</span>)</span></h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
+          <div class="dash-head"><h3>👥 Spieler <span class="small">(<span id="playerCount">0</span>)</span></h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
           <div class="desktop-table"><table><tbody id="playerTable"></tbody></table></div>
         </section>
 
-        <section class="dash-card" data-card="quickpoints" data-size="medium"><div class="dash-head"><h3>Punkte</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div><div id="quickPoints"></div></section><section class="dash-card" data-card="quizanswers" data-size="wide"><div class="dash-head"><h3>📝 Antwortsystem</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div><button id="quizNew">Neue Aufgabe</button><button id="queueNew">Aufgabe vorbereiten</button><details open class="task-stage"><summary>Vorbereitete Aufgaben <span id="queueCount"></span></summary><div id="taskQueue"></div><button id="queueNext">Nächste Aufgabe starten</button></details><details class="task-stage"><summary>OBS – Antwortdarstellung</summary><div class="controls"><label>Antwortsichtbarkeit dieser Aufgabe <select id="stageQuizVisibility"><option value="immediate">Sofort</option><option value="closed">Nach Antwortschluss</option><option value="reveal">Bei Auflösung</option></select></label><label>Auflösung <select id="stageQuizMode"><option value="all">Gleichzeitig</option><option value="step">Schrittweise</option><option value="manual">Manuell</option></select></label><button id="stageQuizApply">Für Aufgabe übernehmen</button><button id="stageQuizNext">Nächste Antwort</button><label id="stageDelayLabel">Intervall (Sek.) <input id="stageQuizDelay" type="number" min="1" max="30" value="2"></label><label><input id="stageLiveDrawing" type="checkbox"> Live-Zeichnungen</label></div><div id="taskStageStatus" class="small"></div></details><div id="quizHost"></div></section><section class="dash-card" data-card="quizlive" data-size="wide"><div class="dash-head"><h3>🎨 Handschrift – Live-Vorschau</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div><div id="quizLiveDrawings"></div></section>
+        <section class="dash-card" data-card="quickpoints" data-size="medium"><div class="dash-head"><h3>🔢 Punkte</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div><div id="quickPoints"></div></section><section class="dash-card" data-card="quizanswers" data-size="wide"><div class="dash-head"><h3>📝 Antwortsystem</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div><button id="quizNew">Neue Aufgabe</button><button id="queueNew">Aufgabe vorbereiten</button><details open class="task-stage"><summary>Vorbereitete Aufgaben <span id="queueCount"></span></summary><div id="taskQueue"></div><button id="queueNext">Nächste Aufgabe starten</button></details><details class="task-stage"><summary>OBS – Antwortdarstellung</summary><div class="controls"><label>Antwortsichtbarkeit dieser Aufgabe <select id="stageQuizVisibility"><option value="immediate">Sofort</option><option value="closed">Nach Antwortschluss</option><option value="reveal">Bei Auflösung</option></select></label><label>Auflösung <select id="stageQuizMode"><option value="all">Gleichzeitig</option><option value="step">Schrittweise</option><option value="manual">Manuell</option></select></label><button id="stageQuizApply">Für Aufgabe übernehmen</button><button id="stageQuizNext">Nächste Antwort</button><label id="stageDelayLabel">Intervall (Sek.) <input id="stageQuizDelay" type="number" min="1" max="30" value="2"></label><label><input id="stageLiveDrawing" type="checkbox"> Live-Zeichnungen</label></div><div id="taskStageStatus" class="small"></div></details><div id="quizHost"></div></section><section class="dash-card" data-card="quizlive" data-size="wide"><div class="dash-head"><h3>🎨 Handschrift – Live-Vorschau</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div><div id="quizLiveDrawings"></div></section>
         <section class="dash-card" data-card="metrics" data-size="wide">
           <div class="dash-head"><h3>🏆 Wertungen</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div>
           <p class="small">Normale Punkte bleiben im Spielerpanel. Zusätzliche Wertungen werden pro Show gespeichert; aktuelle Werte gelten für die Sitzung.</p>
@@ -427,7 +431,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
           <div id="metricList"></div><div id="metricHistory" class="small"></div>
         </section>
         <section class="dash-card" data-card="messages" data-size="large">
-          <div class="dash-head"><h3>💬 Nachrichten</h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
+          <div class="dash-head"><h3>✉️ Nachrichten</h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
           <div id="chatPermissions"></div><div id="hostChatLog" style="max-height:220px;overflow:auto"></div><button id="chatClear">Chatverlauf löschen</button><div class="small">Wähle einzelne Spieler, ganze Teams oder alle Spieler aus.</div>
           <label class="message-target" style="margin-top:10px"><input id="messageAllPlayers" type="checkbox"> <strong>Alle Spieler</strong></label>
           <div id="messageTargets" class="message-targets"></div>
@@ -439,7 +443,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
         
 
         <section class="dash-card" data-card="gameinfo" data-size="large">
-          <div class="dash-head"><h3>🎵 Aktuelles Spiel</h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
+          <div class="dash-head"><h3>🎮 Aktuelles Spiel</h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
           <div class="controls"><select id="libraryGamePicker"></select><button id="libraryGameActivate">Übernehmen</button></div><label for="currentGameName">Spielname</label>
           <input id="currentGameName" maxlength="80" placeholder="z. B. Verdammt, wann kommt er!">
           <label for="currentGameRules" style="display:block;margin-top:10px">Regeln / Hinweis</label>
@@ -449,15 +453,9 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
 
         
 
-        <section class="dash-card" data-card="buzzes" data-size="large">
-          <div class="dash-head"><h3>🔴 Buzzerübersicht</h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
-          <div class="desktop-table"><table><thead><tr><th>Platz</th><th>Spieler</th><th>Zeit</th><th>Abstand zu #1</th></tr></thead><tbody id="buzzTable"></tbody></table></div>
-          <p class="small">Die Zeit wird serverseitig gemessen und in Sekunden angezeigt.</p>
-        <h4>Zu früh gebuzzert</h4>
-          <div class="desktop-table"><table><thead><tr><th>Spieler</th><th>Status</th></tr></thead><tbody id="earlyBuzzTable"></tbody></table></div>
-        </section>
-<section class="dash-card" data-card="library" data-size="large"><div class="dash-head"><h3>Spielebibliothek</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div><div id="gameLibrary"></div></section>
-<section class="dash-card" data-card="monitor" data-size="large"><div class="dash-head"><h3>Chat-Monitor</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div><select id="monitorFilter"><option value="">Alle</option><option value="private">Privat</option><option value="team">Team</option><option value="all">Öffentlich</option></select><button id="monitorClear">Leeren</button><div id="monitorLog"></div></section>
+
+<section class="dash-card" data-card="library" data-size="large"><div class="dash-head"><h3>📚 Spielebibliothek</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div><div id="gameLibrary"></div></section>
+<section class="dash-card" data-card="monitor" data-size="large"><div class="dash-head"><h3>💬 Chat-Monitor</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div><select id="monitorFilter"><option value="">Alle</option><option value="private">Privat</option><option value="team">Team</option><option value="all">Öffentlich</option></select><button id="monitorClear">Leeren</button><div id="monitorLog"></div></section>
       </div>
       <button class="back">Zurück</button>
     </section>
@@ -744,6 +742,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
       let saved=readLayoutState()?.panels || {};
       if(!saved || typeof saved!=='object' || Array.isArray(saved)){ saved={}; }
       if(!Object.keys(saved).length && profileId==='musiklex'){ try{saved=JSON.parse(localStorage.getItem('buzzer-dashboard-layout-v3')||'{}');}catch(_){saved={};} }
+      saved={...saved}; if(!saved.round&&saved.buzzes)saved.round={...saved.buzzes}; for(const [k,v] of Object.entries(saved)){if(v?.origin==='buzzes')saved[k]={...v,origin:'round'};} delete saved.buzzes;
       const originals=[...board.querySelectorAll('.dash-card')]; originals.forEach(c=>{ c.dataset.instance=c.dataset.instance||c.dataset.card; c.dataset.tabId=saved[c.dataset.instance]?.tabId||workspaceTabs[0].id; installPanelControls(c); installCardInteraction(c); });
       Object.entries(saved).filter(([k,v])=>v&&v.origin).forEach(([instance,item])=>{ const src=originals.find(c=>c.dataset.card===item.origin); if(!src) return; const clone=src.cloneNode(true); clone.dataset.instance=instance; clone.dataset.origin=item.origin; clone.dataset.tabId=item.tabId||workspaceTabs[0].id; clone.querySelectorAll('.panel-action').forEach(x=>x.remove()); const h=clone.querySelector('.dash-head h3'); if(h) h.insertAdjacentHTML('beforeend',' <span class="mirror-panel-badge">Kopie</span>'); rewriteMirrorIds(clone,item.origin); board.appendChild(clone); installPanelControls(clone); installCardInteraction(clone); });
       board.querySelectorAll('.dash-card').forEach(card=>{ const item=saved[card.dataset.instance]; if(item){ applyPanelDesign(card,item.design||{}); const sw=Math.max(260,Number(item.width)||0); const sh=Math.max(150,Number(item.height)||0); if(sw>0){ card.style.width=sw+'px'; card.dataset.savedWidth=String(sw); } if(sh>0){ card.style.height=sh+'px'; card.dataset.savedHeight=String(sh); } card.style.left=Math.max(0,Number(item.x)||0)+'px'; card.style.top=Math.max(0,Number(item.y)||0)+'px'; if(Number(item.expandedHeight)>0) card.dataset.expandedHeight=String(Number(item.expandedHeight)); if(item.collapsed)setPanelCollapsed(card,true,false); if(item.hidden)setPanelHidden(card,true,false); } });
@@ -1009,6 +1008,8 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
       buzz();
     });
 
+    $('wrongBuzz').onclick=()=>{ensureAudio();socket.emit('host-wrong-buzz',{delay:false});};
+    $('wrongBuzzDelay').onclick=()=>{ensureAudio();socket.emit('host-wrong-buzz',{delay:true});};
     $('startRound').onclick = () => { ensureAudio(); socket.emit('host-start'); };
     $('closeRound').onclick = () => socket.emit('host-close');
     $('resetRound').onclick = () => socket.emit('host-reset');
@@ -1404,6 +1405,8 @@ let drawingZoom=null, liveDrawings=new Map();
         renderMessageTargets();
         $('closeRound').disabled = !state.roundOpen;
         $('hostStatus').textContent = state.roundOpen ? 'Runde läuft – Buzzer offen' : 'Runde ist geschlossen';
+        $('wrongBuzz').disabled=$('wrongBuzzDelay').disabled=!state.buzzes.length||!!state.buzzDelayUntil;
+        $('buzzDelayStatus').textContent=state.buzzDelayUntil?'Automatische Freigabe läuft (3–5 Sekunden)':'';
         $('hostStatus').className = state.roundOpen ? 'status open' : 'status closed';
         $('playerCount').textContent = state.players.length;
         $('pointValue').value = state.pointValue;
