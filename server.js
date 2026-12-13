@@ -332,7 +332,6 @@ const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(!a||
     const first=connectedPlayers.get(buzzes[0].socketId);
     if(first)first.buzzerLocked=true;
     buzzes=[]; answerTimerStartedAt=null; answerTimerBuzzSocketId='';
-    socket.emit('soundboard-play',{sound:'wrong'});
     if(delay){
       roundOpen=false; roundStart=Date.now();
       const ms=3000+Math.floor(Math.random()*2001);buzzDelayUntil=Date.now()+ms;
