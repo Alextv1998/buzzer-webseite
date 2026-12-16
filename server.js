@@ -228,7 +228,7 @@ function normalizeDeck(p){
  if(!d.name||!['manual','quiz-open','quiz-close','first-buzz','timer-end'].includes(d.trigger)||d.scope==='game'&&!d.game)throw Error('Name, Auslöser bzw. Spiel fehlt');
  if(p.condition?.variable){const variable=validVariable(p.condition.variable),op=p.condition.op,value=Number(p.condition.value);if(!['eq','ne','gt','gte','lt','lte'].includes(op)||!Number.isFinite(value))throw Error('Ungültige Bedingung');d.condition={variable,op,value};}
  if(!Array.isArray(p.steps)||!p.steps.length||p.steps.length>20)throw Error('1 bis 20 Aktionen erforderlich');
- d.steps=p.steps.map(x=>{const action=x.action;if(!['delay','timer-start','timer-pause','timer-reset','buzzer-start','buzzer-close','sound','media-play','media-pause','score-add','variable-set','variable-add','quiz-close','wander-next'].includes(action))throw Error('Unbekannte Aktion');const value=Number(x.value||0),arg=String(x.arg||'').slice(0,150);if(!Number.isFinite(value)||Math.abs(value)>1000000||action==='delay'&&(value<0||value>60))throw Error('Ungültiger Aktionswert');if(action.startsWith('variable-'))validVariable(arg);return {action,value,arg};});
+ d.steps=p.steps.map(x=>{const action=x.action;if(!['delay','timer-start','timer-pause','timer-reset','buzzer-start','buzzer-close','sound','media-play','media-pause','score-add','score-subtract','score-set','variable-set','variable-add','quiz-close','wander-next'].includes(action))throw Error('Unbekannte Aktion');const value=Number(x.value||0),arg=String(x.arg||'').slice(0,150);if(!Number.isFinite(value)||Math.abs(value)>1000000||action==='delay'&&(value<0||value>60))throw Error('Ungültiger Aktionswert');if(action.startsWith('variable-'))validVariable(arg);return {action,value,arg};});
  return d;
 }
 function deckCondition(d){if(!d.condition)return true;const {variable,op,value}=d.condition,n=Object.hasOwn(automationVariables,variable)?automationVariables[variable]:0;return {eq:n===value,ne:n!==value,gt:n>value,gte:n>=value,lt:n<value,lte:n<=value}[op];}
@@ -240,9 +240,9 @@ async function automationStep(x,context){
  if(a==='media-play'){mediaStart(x.arg);return;}if(a==='media-pause'){mediaAction({action:'pause'});return;}
  if(a==='sound'){if(!['correct','wrong','nextQuestion','nextMainRound','countdown5','timeup','buzzer'].includes(x.arg))throw Error('Ungültiger Sound');for(const sock of io.sockets.sockets.values())if(sock.data.isHost)sock.emit('soundboard-play',{sound:x.arg});return;}
  if(a.startsWith('variable-')){const name=validVariable(x.arg);if(!Object.hasOwn(automationVariables,name)&&Object.keys(automationVariables).length>=100)throw Error('Zu viele Variablen');const n=(a==='variable-add'?(automationVariables[name]||0):0)+x.value;if(!Number.isFinite(n))throw Error('Variable außerhalb des Wertebereichs');automationVariables[name]=n;automationBroadcast();return;}
- if(a==='score-add'){
+ if(['score-add','score-subtract','score-set'].includes(a)){
   const id=x.arg==='first'?context.player||buzzes[0]?.socketId:x.arg;const players=id==='all'?[...connectedPlayers.values()]:[connectedPlayers.get(id)].filter(Boolean);
-  if(!players.length)throw Error('Wertungsziel fehlt');for(const p of players)p.score=Math.max(-999999,Math.min(999999,p.score+x.value));broadcastState();return;
+  if(!players.length)throw Error('Wertungsziel fehlt');for(const p of players)p.score=Math.max(-999999,Math.min(999999,a==='score-set'?x.value:p.score+(a==='score-subtract'?-Math.abs(x.value):x.value)));broadcastState();return;
  }
  if(a==='wander-next'){if(!quiz?.open||!quiz.wander||buzzes.length)throw Error('Keine aufdeckbare Frage');const w=quiz.wander;w.count=Math.min(w.words.length,w.count+1);quiz.question=w.words.slice(0,w.count).join(' ');quizBroadcast();return;}
  if(a==='quiz-close'){if(!quiz?.open||quiz.wander||quiz.hidden||quiz.mode==='multi')throw Error('Keine normale offene Aufgabe');quiz.open=false;quiz.liveDrawings?.clear();roundOpen=false;cancelBuzzDelay();broadcastState();quizBroadcast();return;}
@@ -375,7 +375,7 @@ function specialBuzzResult(action){
  if(!quiz?.open||(!quiz.wander&&!quiz.hidden))throw Error('Keine spezielle Buzzerrunde');
  const q=quiz,first=buzzes[0],player=first&&connectedPlayers.get(first.socketId);
  if(action==='wrong'||action==='right'){if(!player)throw Error('Niemand hat gebuzzert');}
- if(action==='wrong'){player.buzzerLocked=true;leaderAward(q);buzzes=[];answerTimerStartedAt=null;answerTimerBuzzSocketId='';roundOpen=q.eligible.some(id=>!connectedPlayers.get(id)?.buzzerLocked);roundStart=Date.now();if(roundOpen){broadcastState();quizBroadcast();specialBroadcast();return {};}}
+ if(action==='wrong'){player.buzzerLocked=true;leaderAward(q);buzzes=[];answerTimerStartedAt=null;answerTimerBuzzSocketId='';roundOpen=q.eligible.some(id=>!connectedPlayers.get(id)?.buzzerLocked);roundStart=Date.now();broadcastState();quizBroadcast();specialBroadcast();return {};}
  else if(action==='right'){player.score+=q.hidden?q.hidden.removed:1;}
  else if(action!=='end')throw Error('Unbekannte Aktion');
  if(action!=='right')leaderAward(q);
