@@ -1,0 +1,14 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SHOWLEX Medien – OBS</title><style>
+html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden}#media{width:100%;height:100%;object-fit:contain;display:block}#media[hidden]{display:none}#debug{position:fixed;bottom:0;left:0;color:white;background:#202938;font:16px system-ui;padding:8px}#debug[hidden]{display:none}
+</style></head><body><main id="box"></main><div id="debug" hidden></div><script src="/socket.io/socket.io.js"></script><script>
+const sock=io(),box=document.getElementById('box'),debug=document.getElementById('debug'),params=new URLSearchParams(location.search);debug.hidden=!params.has('debug');let current=null,node=null;
+function status(s){debug.textContent=s}
+function apply(m){const changed=!current||!m||current.id!==m.id||current.url!==m.url;const previous=current;current=m;if(!m){if(node?.pause)node.pause();box.replaceChildren();node=null;status('Kein Medium');return;}
+ if(changed){if(node?.pause)node.pause();box.replaceChildren();node=document.createElement(m.type==='image'?'img':m.type);node.id='media';node.src=m.url;node.autoplay=false;node.playsInline=true;node.controls=false;box.append(node);if(node.tagName!=='IMG'){node.preload='auto';node.addEventListener('loadedmetadata',()=>sync(true));node.addEventListener('error',()=>status('Medium konnte nicht geladen werden'));}}
+ sync(changed||!previous||!m.playing||Math.abs((previous.position+(previous.playing?(Date.now()-previous.serverNow)/1000:0))-m.position)>1.5);
+}
+function sync(force=false){if(!current||!node)return;const m=current;if(node.tagName==='IMG'){node.hidden=!m.playing;status(m.name);return;}node.volume=m.volume;node.hidden=m.type==='video'&&!m.playing&&m.position===m.start;if(node.readyState>=1&&(force||Math.abs(node.currentTime-m.position)>1.5)){try{if(Number.isFinite(node.duration))node.currentTime=Math.max(0,Math.min(node.duration,m.position));else node.currentTime=m.position;}catch{}}
+ if(m.playing){node.play().then(()=>status('Spielt: '+m.name)).catch(()=>status('Autoplay blockiert – in OBS Browserquelle interagieren'));}else{node.pause();status('Pausiert: '+m.name);}
+}
+sock.on('connect',()=>{sock.emit('media-obs');status('Verbunden')});sock.on('media-state',apply);sock.on('disconnect',()=>status('Wiederverbinden …'));document.body.addEventListener('click',()=>sync(true));
+</script></body></html>
