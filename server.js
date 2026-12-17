@@ -56,7 +56,7 @@ function attachPlayer(socket,id,token){
  const prev=playerSockets.get(id);
  if(prev&&prev!==socket){prev.emit('session-replaced');prev.leave(id);delete prev.data.playerId;prev.disconnect(true);}
  playerSockets.set(id,socket);socket.data.playerId=id;socket.join(id);
- const p=connectedPlayers.get(id);p.online=true;delete p.offlineSince;
+ const p=connectedPlayers.get(id);p.online=true;delete p.offlineSince;delete socket.data.lastQuizSignature;
  socket.emit('player-session',{id,name:p.name,token});broadcastState();quizBroadcast();sendSpecial(socket);sendTimer(socket);
 }
 function issueHost(socket,token){
@@ -183,14 +183,19 @@ function broadcastState() {
   journalScoreChanges();captureStats();signalDeck();
   snapshotSoon();stageSync();
   broadcastSync();
-  const state=publicState(); for(const socket of io.sockets.sockets.values()) socket.emit('state',{...state,chat:chatConfig(),metrics:metricState(socket.data.isHost,playerId(socket)),buzzDelayUntil:socket.data.isHost?buzzDelayUntil:undefined,scoreHistory:socket.data.isHost?scoreHistory.slice(-15).reverse():[]});
+  for(const socket of io.sockets.sockets.values())socket.emit('state',stateFor(socket));
 }
 
+function stateFor(socket){
+ const state=publicState(),host=socket.data.isHost,id=playerId(socket),settings=profiles.active().settings||{},vis=settings.roundVisibility||'all';
+ if(!host&&vis!=='all'){state.players=state.players.map(p=>({...p,score:vis==='own'&&p.id===id?p.score:null}));const team=connectedPlayers.get(id)?.teamId;state.teams=state.teams.map(t=>({...t,score:vis==='own'&&team===t.id?t.score:null}));}
+ return {...state,roundVisibility:vis,hideRanking:settings.hideRanking!==false,buzzerSound:settings.buzzerSound!==false,chat:chatConfig(),metrics:metricState(host,id),buzzDelayUntil:host?buzzDelayUntil:undefined,scoreHistory:host?scoreHistory.slice(-15).reverse():[]};
+}
 // Durable active-session checkpoint; tokens are stored only as SHA-256 hashes.
 const requestResults=new Map();let queueLocked=false, snapshotTimer=null, snapshotFlight=Promise.resolve(),snapshotInFlight=false,snapshotDirty=false;
 function sessionSnapshot(){
  const q=quiz?{...quiz,answers:[...quiz.answers],liveDrawings:[],stageShown:[...(quiz.stageShown||[])],multiAnswers:quiz.multiAnswers?[...quiz.multiAnswers]:undefined}:null;
- return {profile:profiles.active().id,savedAt:Date.now(),players:[...connectedPlayers],tokens:[...playerTokens],teams,nextTeamId,customValues:[...customValues],scoreHistory,balances:[...balances],balanceConfig,quiz:q,roundOpen,roundStart,buzzes,earlyBuzzes,pointValue,earlyBuzzPenaltySeconds,showPlayerBuzzDetails,currentGameName,currentGameRules,answerTimerEnabled,answerTimerSeconds,answerTimerStartedAt,answerTimerBuzzSocketId,showPlayerTribune,special:serializeSpecial(),generalTimer:{...generalTimer},automationVariables,statsRounds:[...statsRounds]};
+ return {profile:profiles.active().id,savedAt:Date.now(),players:[...connectedPlayers],tokens:[...playerTokens],teams,nextTeamId,customValues:[...customValues],scoreHistory,balances:[...balances],balanceConfig,quiz:q,roundOpen,roundStart,buzzes,earlyBuzzes,pointValue,earlyBuzzPenaltySeconds,showPlayerBuzzDetails,currentGameName,currentGameRules,answerTimerEnabled,answerTimerSeconds,answerTimerStartedAt,answerTimerBuzzSocketId,showPlayerTribune,special:serializeSpecial(),generalTimer:{...generalTimer},automationVariables,automationPolicies,automationUndo,extraTimers:[...extraTimers],statsRounds:[...statsRounds]};
 }
 function snapshotNow(){
  clearTimeout(snapshotTimer);snapshotTimer=null;
@@ -213,57 +218,191 @@ function restoreSession(){
  roundOpen=!!x.roundOpen;roundStart=x.roundStart??null;buzzes=x.buzzes||[];earlyBuzzes=x.earlyBuzzes||[];
  pointValue=x.pointValue??1;earlyBuzzPenaltySeconds=x.earlyBuzzPenaltySeconds??0;showPlayerBuzzDetails=!!x.showPlayerBuzzDetails;currentGameName=x.currentGameName||'';currentGameRules=x.currentGameRules||'';
  answerTimerEnabled=!!x.answerTimerEnabled;answerTimerSeconds=x.answerTimerSeconds||5;answerTimerStartedAt=x.answerTimerStartedAt??null;answerTimerBuzzSocketId=x.answerTimerBuzzSocketId||'';showPlayerTribune=!!x.showPlayerTribune;
- automationVariables=x.automationVariables||{};statsRounds=new Map(x.statsRounds||[]);automationSignal={quiz:quiz?.id||null,open:!!quiz?.open,buzz:buzzes[0]?buzzes[0].socketId+':'+buzzes[0].serverTimestamp:null};restoreSpecial(x.special);restoreTimer(x.generalTimer);
+ automationVariables=Object.assign(Object.create(null),x.automationVariables||{});automationPolicies=x.automationPolicies||{};automationUndo=x.automationUndo||[];restoreExtraTimers(x.extraTimers);statsRounds=new Map(x.statsRounds||[]);automationSignal={quiz:quiz?.id||null,open:!!quiz?.open,buzz:buzzes[0]?buzzes[0].socketId+':'+buzzes[0].serverTimestamp:null};restoreSpecial(x.special);restoreTimer(x.generalTimer);
  journalAdd('OK','Sicherung','Spielstand wiederhergestellt',{players:connectedPlayers.size});
  }catch(e){console.error('Spielstand konnte nicht vollständig geladen werden',e.message);journalAdd('FEHLER','Sicherung','Spielstand konnte nicht vollständig geladen werden');}
 }
-// Initial automation builder: a bounded visual sequence, with optional event and variable condition.
-// No arbitrary code execution; only enumerated server actions are accepted.
-let automationVariables={},automationRuns=new Map(),automationSignal={quiz:null,open:false,buzz:null},automationGeneration=0;
-function deckList(){return [...(profiles.data.globalDeck||[]),...(profiles.active().settings?.controlDeck||[])];}
-function validVariable(value){const s=String(value||'').trim();if(!/^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/.test(s)||['constructor','prototype'].includes(s))throw Error('Variable: Buchstaben, Ziffern, _ und - verwenden');return s;}
-function deckInContext(d){return d.scope!=='game'||d.game===currentGameName;}
+// Shared, schema-driven action catalog. No eval or arbitrary event invocation.
+const deckCatalog=require('./public/baukasten-katalog.json');
+const catalogActions=new Map(deckCatalog.actions.map(x=>[x.id,x]));
+const catalogTriggers=new Set(deckCatalog.triggers.map(x=>x.id));
+const automationHandlers=new Map();
+const {AsyncLocalStorage}=require('node:async_hooks');
+const automationContext=new AsyncLocalStorage();
+let automationVariables=Object.create(null),automationRuns=new Map(),automationSignal=null,automationGeneration=0;
+let automationPolicies={},automationUndo=[],earlyPenaltyStored=5,lastCorrectBuzz='',attemptRound=null,buzzAttempts=new Map();
+const deckList=()=>[...(profiles.data.globalDeck||[]),...(profiles.active().settings?.controlDeck||[])];
+const deckInContext=d=>d.scope!=='game'||d.game===currentGameName;
+const validVariable=value=>{const s=String(value||'').trim();if(!/^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/.test(s)||['constructor','prototype'].includes(s))throw Error('Variable: Buchstaben, Ziffern, _ und - verwenden');return s;};
+const compare=(a,op,b)=>({eq:a===b,ne:a!==b,gt:a>b,gte:a>=b,lt:a<b,lte:a<=b}[op]);
 function normalizeDeck(p){
- const d={id:p.id||crypto.randomUUID(),name:String(p.name||'').trim().slice(0,80),scope:['global','show','game'].includes(p.scope)?p.scope:'show',game:String(p.game||'').slice(0,80),trigger:p.trigger,enabled:p.enabled!==false,condition:null};
- if(!d.name||!['manual','quiz-open','quiz-close','first-buzz','timer-end'].includes(d.trigger)||d.scope==='game'&&!d.game)throw Error('Name, Auslöser bzw. Spiel fehlt');
- if(p.condition?.variable){const variable=validVariable(p.condition.variable),op=p.condition.op,value=Number(p.condition.value);if(!['eq','ne','gt','gte','lt','lte'].includes(op)||!Number.isFinite(value))throw Error('Ungültige Bedingung');d.condition={variable,op,value};}
- if(!Array.isArray(p.steps)||!p.steps.length||p.steps.length>20)throw Error('1 bis 20 Aktionen erforderlich');
- d.steps=p.steps.map(x=>{const action=x.action;if(!['delay','timer-start','timer-pause','timer-reset','buzzer-start','buzzer-close','sound','media-play','media-pause','score-add','score-subtract','score-set','variable-set','variable-add','quiz-close','wander-next'].includes(action))throw Error('Unbekannte Aktion');const value=Number(x.value||0),arg=String(x.arg||'').slice(0,150);if(!Number.isFinite(value)||Math.abs(value)>1000000||action==='delay'&&(value<0||value>60))throw Error('Ungültiger Aktionswert');if(action.startsWith('variable-'))validVariable(arg);return {action,value,arg};});
- return d;
+ const kind=p.kind==='rule'||(!p.kind&&p.trigger!=='manual')?'rule':'button';
+ const d={id:p.id||crypto.randomUUID(),kind,name:String(p.name||'').trim().slice(0,80),scope:['global','show','game'].includes(p.scope)?p.scope:'show',game:String(p.game||'').slice(0,80),trigger:kind==='rule'?p.trigger:'manual',enabled:p.enabled!==false,condition:null,logic:p.logic==='or'?'or':'and',color:/^#[0-9a-f]{6}$/i.test(p.color||'')?p.color:'#2563eb',icon:String(p.icon||'').slice(0,12),size:p.size==='large'?'large':'normal',hotkey:kind==='button'?String(p.hotkey||'').slice(0,1).toLowerCase():'',filterMetric:String(p.filterMetric||'').slice(0,100),filterTarget:String(p.filterTarget||'').slice(0,100),threshold:Number(p.threshold||0)};
+ if(!d.name||kind==='rule'&&!catalogTriggers.has(d.trigger)||d.scope==='game'&&!d.game||!Number.isFinite(d.threshold))throw Error('Name, Auslöser bzw. Spiel fehlt');
+ const conditions=p.conditions||(p.condition?.variable?[{source:'variable',variable:p.condition.variable,op:p.condition.op,value:p.condition.value}]:[]);
+ if(!Array.isArray(conditions)||conditions.length>10)throw Error('Maximal 10 Bedingungen');
+ d.conditions=conditions.map(c=>{const source=['variable','event-value','event-delta','event-time','event-count','score','players','buzz-count','quiz-open','buzzer-open'].includes(c.source)?c.source:'variable',op=c.op,value=Number(c.value);if(!['eq','ne','gt','gte','lt','lte'].includes(op)||!Number.isFinite(value))throw Error('Ungültige Bedingung');return {source,variable:source==='variable'?validVariable(c.variable):'',metric:String(c.metric||'').slice(0,100),target:String(c.target||'').slice(0,100),op,value};});
+ function steps(list,empty=false){if(!Array.isArray(list)||(!empty&&!list.length)||list.length>30)throw Error('1 bis 30 Aktionen erforderlich');return list.map(x=>{const spec=catalogActions.get(x.action);if(!spec||kind==='rule'&&spec.manual)throw Error('Aktion in diesem Baukasten nicht verfügbar');const y={action:x.action};for(const f of spec.fields){const v=x[f.key]??f.default??(f.type==='number'?0:'');if(f.type==='number'){const n=Number(v);if(!Number.isFinite(n)||Math.abs(n)>1e9)throw Error('Ungültiger Aktionswert');y[f.key]=n;}else y[f.key]=String(v).slice(0,2000);}if(x.action==='delay'&&(y.value<0||y.value>60))throw Error('Maximal 60 Sekunden Wartezeit');if(x.action.startsWith('variable-'))validVariable(y.arg);return y;});}
+ d.steps=steps(p.steps);d.elseSteps=steps(p.elseSteps||[],true);return d;
 }
-function deckCondition(d){if(!d.condition)return true;const {variable,op,value}=d.condition,n=Object.hasOwn(automationVariables,variable)?automationVariables[variable]:0;return {eq:n===value,ne:n!==value,gt:n>value,gte:n>=value,lt:n<value,lte:n<=value}[op];}
+function metricById(id){if(!id||id==='round')return {id:'round',name:'Rundenpunkte',scope:'player',start:profiles.active().settings?.roundStartPoints||0,min:-999999,max:999999,step:pointValue};const m=metrics().find(x=>x.id===id);if(!m)throw Error('Wertung fehlt – bitte bearbeiten');return m;}
+function scoreGet(m,id){return m.id==='round'?connectedPlayers.get(id)?.score:valueOf(m,id);}
+function scoreTargets(m,arg,ctx={}){
+ let ids=targets(m).map(x=>x.id);if(arg==='all')return ids;
+ if(arg==='event')arg=ctx.player||ctx.target;
+ if(arg==='first')arg=buzzes[0]?.socketId||ctx.player;
+ if(arg==='leader'||arg==='last'){let sorted=ids.sort((a,b)=>scoreGet(m,b)-scoreGet(m,a));if(arg==='last')sorted.reverse();return sorted.slice(0,1);}
+ if(arg==='random')return ids.length?[ids[crypto.randomInt(ids.length)]]:[];
+ if(typeof arg==='string'&&arg.startsWith('var:'))arg=automationVariables[arg.slice(4)];
+ if(m.scope==='team'&&connectedPlayers.has(arg))arg=connectedPlayers.get(arg).teamId;
+ if(m.scope==='player'&&getTeam(arg))return ids.filter(id=>connectedPlayers.get(id).teamId===arg);
+ return ids.includes(arg)?[arg]:[];
+}
+function oneTarget(m,arg,ctx){const ids=scoreTargets(m,arg,ctx);if(ids.length!==1)throw Error('Genau ein Ziel erforderlich');return ids[0];}
+function policy(m){if(!Object.hasOwn(automationPolicies,m.id))automationPolicies[m.id]={multiplier:1,blocked:false,protected:[]};return automationPolicies[m.id];}
+function scoreWrite(m,id,n,changes,{raw=false}={}){
+ const before=scoreGet(m,id);if(!Number.isFinite(before)||!Number.isFinite(n))throw Error('Ungültiger Punktestand');
+ const cfg=policy(m);if(!raw){if(cfg.blocked)throw Error('Wertung für Baukasten gesperrt');if(cfg.protected.includes(id)&&n<before)throw Error('Punktestand ist geschützt');}
+ const after=bounded(m,n);if(before===after)return;
+ if(m.id==='round')connectedPlayers.get(id).score=after;else setMetric(m,id,after,[]);
+ changes.push({metric:m.id,target:id,before,after});
+}
+function applyScores(items){
+ // Preflight every target so one invalid target cannot partially apply a transfer.
+ const changes=[];const pending=new Map();for(const [m,id,n] of items){const k=JSON.stringify([m.id,id]);if(pending.has(k))throw Error('Quelle und Ziel dürfen nicht identisch sein');const before=scoreGet(m,id);if(!Number.isFinite(before)||!Number.isFinite(n))throw Error('Ungültiger Wert');const cfg=policy(m);if(cfg.blocked||cfg.protected.includes(id)&&n<before)throw Error('Wertung gesperrt oder vor Verlust geschützt');pending.set(k,true);}
+ for(const [m,id,n] of items)scoreWrite(m,id,n,changes);if(changes.length){automationUndo.push(changes);if(automationUndo.length>100)automationUndo.shift();}broadcastState();
+}
+async function profileSetting(fn){const id=profiles.active().id;await profiles.change(d=>fn(d.profiles.find(p=>p.id===id).settings??={}));broadcastState();}
+function formulaValue(s,x,v){const tokens=String(s).match(/\d+(?:\.\d+)?|[xv()+*/-]/g)||[];if(tokens.join('')!==String(s).replace(/\s/g,'')||tokens.length>80)throw Error('Formel: nur Zahlen, x, v, + - * / und Klammern');let i=0;function atom(){const t=tokens[i++];if(t==='-')return -atom();if(t==='+')return atom();if(t==='('){const n=expr();if(tokens[i++]!==')')throw Error('Klammer fehlt');return n;}if(t==='x')return x;if(t==='v')return v;if(t===undefined||!/^\d/.test(t))throw Error('Ungültige Formel');return Number(t);}function product(){let n=atom();while(['*','/'].includes(tokens[i])){const op=tokens[i++],y=atom();n=op==='*'?n*y:n/y;}return n;}function expr(){let n=product();while(['+','-'].includes(tokens[i])){const op=tokens[i++],y=product();n=op==='+'?n+y:n-y;}return n;}const n=expr();if(i!==tokens.length||!Number.isFinite(n))throw Error('Ungültiges Formelergebnis');return n;}
+function deckCondition(d,ctx={}){
+ const list=d.conditions||(d.condition?[{source:'variable',...d.condition}]:[]);if(!list.length)return true;
+ const check=c=>{let n;try{switch(c.source){case 'event-value':n=ctx.value;break;case 'event-delta':n=ctx.delta;break;case 'event-time':n=ctx.timeMs===undefined?undefined:ctx.timeMs/1000;break;case 'event-count':n=ctx.count;break;case 'score':{const m=metricById(c.metric);n=scoreGet(m,oneTarget(m,c.target,ctx));break;}case 'players':n=[...connectedPlayers.values()].filter(p=>p.online).length;break;case 'buzz-count':n=buzzes.length;break;case 'quiz-open':n=Number(!!quiz?.open);break;case 'buzzer-open':n=Number(roundOpen);break;default:n=automationVariables[c.variable]??0;}return typeof n==='number'&&compare(n,c.op,c.value);}catch{return false;}};
+ return d.logic==='or'?list.some(check):list.every(check);
+}
 function automationBroadcast(){for(const sock of io.sockets.sockets.values())if(sock.data.isHost)sock.emit('automation-state',{variables:automationVariables,running:[...automationRuns.keys()]});snapshotSoon();}
-async function automationStep(x,context){
- const a=x.action;
+async function automationStep(x,ctx={}){
+ const a=x.action,on=x.arg==='on',flag=x.flag==='on',m=a.startsWith('score-')&&a!=='score-undo'&&a!=='score-ranking'?metricById(x.metric):null;
  if(a==='delay'){await new Promise(r=>setTimeout(r,x.value*1000));return;}
- if(a.startsWith('timer-')){timerAction({action:a.slice(6)});return;}
- if(a==='media-play'){mediaStart(x.arg);return;}if(a==='media-pause'){mediaAction({action:'pause'});return;}
- if(a==='sound'){if(!['correct','wrong','nextQuestion','nextMainRound','countdown5','timeup','buzzer'].includes(x.arg))throw Error('Ungültiger Sound');for(const sock of io.sockets.sockets.values())if(sock.data.isHost)sock.emit('soundboard-play',{sound:x.arg});return;}
- if(a.startsWith('variable-')){const name=validVariable(x.arg);if(!Object.hasOwn(automationVariables,name)&&Object.keys(automationVariables).length>=100)throw Error('Zu viele Variablen');const n=(a==='variable-add'?(automationVariables[name]||0):0)+x.value;if(!Number.isFinite(n))throw Error('Variable außerhalb des Wertebereichs');automationVariables[name]=n;automationBroadcast();return;}
- if(['score-add','score-subtract','score-set'].includes(a)){
-  const id=x.arg==='first'?context.player||buzzes[0]?.socketId:x.arg;const players=id==='all'?[...connectedPlayers.values()]:[connectedPlayers.get(id)].filter(Boolean);
-  if(!players.length)throw Error('Wertungsziel fehlt');for(const p of players)p.score=Math.max(-999999,Math.min(999999,a==='score-set'?x.value:p.score+(a==='score-subtract'?-Math.abs(x.value):x.value)));broadcastState();return;
+ if(a==='score-undo'){const h=automationUndo.at(-1);if(!h)throw Error('Keine Punkteänderung zum Rückgängigmachen');for(const c of h){const mm=metricById(c.metric);if(scoreGet(mm,c.target)!==c.after)throw Error('Punktestand wurde inzwischen verändert');}for(const c of h)scoreWrite(metricById(c.metric),c.target,c.before,[],{raw:true});automationUndo.pop();broadcastState();return;}
+ if(a==='score-ranking'){await profileSetting(s=>s.hideRanking=!on);return;}
+ if(m){
+  if(a==='score-multiplier'){if(x.value<0||x.value>1000)throw Error('Multiplikator zwischen 0 und 1000');policy(m).multiplier=x.value;automationBroadcast();return;}
+  if(a==='score-protect'){const ids=scoreTargets(m,x.arg,ctx);if(!ids.length)throw Error('Ziel fehlt');const p=policy(m);p.protected=flag?[...new Set([...p.protected,...ids])]:p.protected.filter(id=>!ids.includes(id));automationBroadcast();return;}
+  if(a==='score-block'||a==='score-active'){policy(m).blocked=a==='score-block'?on:!on;automationBroadcast();return;}
+  if(['score-step','score-start','score-visible','score-foreign','score-obs'].includes(a)){
+   if(a==='score-step'&&(x.value<=0||x.value>9999))throw Error('Schritt muss größer 0 sein (max. 9999)');
+   if(a==='score-start'&&(x.value<m.min||x.value>m.max))throw Error('Startwert außerhalb der Grenzen');
+   if(a==='score-step'&&m.id==='round'){pointValue=x.value;broadcastState();return;}
+   await profileSetting(s=>{const def=(s.metrics||[]).find(v=>v.id===m.id);if(a==='score-start'){if(def)def.start=x.value;else s.roundStartPoints=x.value;}else if(a==='score-step')def.step=x.value;else if(a==='score-visible'||a==='score-foreign'){const vis=a==='score-visible'?x.arg:on?'all':'own';if(!['all','own','host'].includes(vis))throw Error('Sichtbarkeit fehlt');if(def)def.visibility=vis;else s.roundVisibility=vis;}else{const stage=normalizeStage(s.stage);const mid=m.id==='round'?'base':m.id;const ids=stage.obsMetricIds??[...(stage.showPoints?['base']:[]),...metrics().filter(v=>(stage.showCrowns&&v.name.toLowerCase()===stage.metricName.toLowerCase())||(stage.showThird&&v.name.toLowerCase()===stage.thirdName.toLowerCase())).map(v=>v.id)];stage.obsMetricIds=on?[...new Set([...ids,mid])]:ids.filter(v=>v!==mid);s.stage=stage;}});if(a==='score-obs')for(const sock of io.sockets.sockets.values())if(sock.data.isHost)sock.emit('stage-settings-changed');return;
+  }
+  let ids=scoreTargets(m,x.arg||'all',ctx);const cfg=policy(m),items=[];const put=(id,n,mm=m)=>items.push([mm,id,n]);
+  if(a==='score-placement'){const all=targets(m).map(t=>t.id).sort((a,b)=>scoreGet(m,b)-scoreGet(m,a));const nth=all[Math.floor(x.value)-1];if(!nth)throw Error('Platzierung fehlt');ids=all.filter(id=>scoreGet(m,id)===scoreGet(m,nth));for(const id of ids)put(id,scoreGet(m,id)+x.max*cfg.multiplier);}
+  else if(a==='score-equalize'){for(const t of targets(m))put(t.id,x.value);}
+  else if(a==='score-sum'){put(oneTarget(m,x.arg,ctx),targets(m).reduce((n,t)=>n+scoreGet(m,t.id),0));}
+  else if(['score-copy','score-transfer','score-swap'].includes(a)&&m.scope==='player'&&getTeam(x.arg)&&getTeam(x.other)){
+   if(x.arg===x.other)throw Error('Zwei unterschiedliche Teams nötig');const A=scoreTargets(m,x.arg,ctx),B=scoreTargets(m,x.other,ctx);if(!A.length||!B.length)throw Error('Beide Teams benötigen Spieler');const sum=ids=>ids.reduce((n,id)=>n+Math.round(scoreGet(m,id)*100),0);
+   const vA=sum(A),vB=sum(B);const distribute=(ids,delta)=>{const q=Math.trunc(delta/ids.length),rest=delta-q*ids.length;ids.forEach((id,i)=>{const n=scoreGet(m,id)+(q+(i<Math.abs(rest)?Math.sign(rest):0))/100;if(n<m.min||n>m.max)throw Error('Übertragung außerhalb der Wertungsgrenzen');put(id,n);});};
+   if(a==='score-copy')distribute(A,vB-vA);else if(a==='score-swap'){distribute(A,vB-vA);distribute(B,vA-vB);}else{const n=Math.round(Math.abs(x.value)*100);distribute(A,-n);distribute(B,n);}
+  }
+  else if(['score-copy','score-transfer','score-swap'].includes(a)){const id=oneTarget(m,x.arg,ctx),other=oneTarget(m,x.other,ctx);if(id===other)throw Error('Zwei unterschiedliche Teilnehmer nötig');const A=scoreGet(m,id),B=scoreGet(m,other);if(a==='score-copy')put(id,B);else if(a==='score-swap'){if(A<m.min||A>m.max||B<m.min||B>m.max)throw Error('Grenzen überschritten');put(id,B);put(other,A);}else{const n=Math.abs(x.value);if(A-n<m.min||B+n>m.max)throw Error('Übertragung außerhalb der Wertungsgrenzen');put(id,A-n);put(other,B+n);}}
+  else if(a==='score-convert'){const dest=metricById(x.other);if(dest.id===m.id||dest.scope!==m.scope)throw Error('Verschiedene Wertungen mit gleichem Typ erforderlich');if(!ids.length)throw Error('Ziel fehlt');for(const id of ids){const n=scoreGet(m,id)*x.value,result=scoreGet(dest,id)+n;if(result<dest.min||result>dest.max)throw Error('Umwandlung außerhalb der Grenzen');put(id,result,dest);if(flag){if(m.min>0||m.max<0)throw Error('Quellwertung erlaubt keinen Nullstand');put(id,0);}}}
+  else{if(!ids.length)throw Error('Wertungsziel fehlt');for(const id of ids){const n=scoreGet(m,id);let next;switch(a){case 'score-add':next=n+x.value*cfg.multiplier;break;case 'score-subtract':next=n-Math.abs(x.value)*cfg.multiplier;break;case 'score-set':next=x.value;break;case 'score-reset':next=m.start;break;case 'score-multiply':next=n*x.value;break;case 'score-divide':if(!x.value)throw Error('Division durch 0');next=n/x.value;break;case 'score-formula':next=formulaValue(x.formula,n,x.value);break;case 'score-random':{const lo=Math.ceil(x.value),hi=Math.floor(x.max);if(lo>hi||hi-lo>1000000)throw Error('Ungültiger Zufallsbereich');next=n+(lo+crypto.randomInt(hi-lo+1))*cfg.multiplier;break;}default:throw Error('Unbekannte Punkteaktion');}put(id,next);}}
+  applyScores(items);return;
  }
- if(a==='wander-next'){if(!quiz?.open||!quiz.wander||buzzes.length)throw Error('Keine aufdeckbare Frage');const w=quiz.wander;w.count=Math.min(w.words.length,w.count+1);quiz.question=w.words.slice(0,w.count).join(' ');quizBroadcast();return;}
- if(a==='quiz-close'){if(!quiz?.open||quiz.wander||quiz.hidden||quiz.mode==='multi')throw Error('Keine normale offene Aufgabe');quiz.open=false;quiz.liveDrawings?.clear();roundOpen=false;cancelBuzzDelay();broadcastState();quizBroadcast();return;}
- if(quiz?.wander||quiz?.hidden||quiz?.mode==='multi')throw Error('Spezialmodus kann nicht über normale Buzzeraktion gesteuert werden');
- if(a==='buzzer-start'){cancelBuzzDelay();buzzes=[];roundOpen=true;roundStart=Date.now();answerTimerStartedAt=null;answerTimerBuzzSocketId='';broadcastState();}
- else if(a==='buzzer-close'){cancelBuzzDelay();roundOpen=false;broadcastState();}
+ if(a.startsWith('timer-')){const id=x.arg||'main';const action=a.slice(6);return timerAction({id,action:action==='up'?'configure':action==='share'?'visibility':action,mode:action==='up'?'up':'down',duration:x.value*1000||0,ms:x.value*1000||0,players:flag,obs:x.other==='on',sound:(id==='main'?generalTimer:extraTimers.get(id))?.sound!==false});}
+ if(a==='media-play')return mediaStart(x.arg);
+ if(a.startsWith('media-'))return mediaAction({action:{resume:'play'}[a.slice(6)]||a.slice(6),position:x.value,volume:x.value/100});
+ if(a==='sound'){if(!['correct','wrong','nextQuestion','nextMainRound','countdown5','timeup','buzzer'].includes(x.arg))throw Error('Ungültiger Sound');for(const sock of io.sockets.sockets.values())if(sock.data.isHost||flag&&sock.data.playerId)sock.emit('soundboard-play',{sound:x.arg});return;}
+ if(a.startsWith('variable-')){const name=validVariable(x.arg);if(!Object.hasOwn(automationVariables,name)&&Object.keys(automationVariables).length>=100)throw Error('Zu viele Variablen');const before=automationVariables[name];let n=x.value;if(a==='variable-delete')delete automationVariables[name];else{if(a==='variable-add')n=(Number(before)||0)+n;else if(a==='variable-multiply')n=(Number(before)||0)*n;else if(a==='variable-random'){const lo=Math.ceil(x.value),hi=Math.floor(x.max);if(lo>hi||hi-lo>1000000)throw Error('Ungültiger Zufallsbereich');n=lo+crypto.randomInt(hi-lo+1);}else if(a==='variable-score'){const mm=metricById(x.metric);n=scoreGet(mm,oneTarget(mm,x.other,ctx));}else if(a==='variable-player'){n=oneTarget(metricById('round'),'random',ctx);}if(typeof n==='number'&&!Number.isFinite(n))throw Error('Variable außerhalb des Wertebereichs');automationVariables[name]=n;}automationBroadcast();if(before!==automationVariables[name])emitRule('variable-change',{variable:name,value:n,delta:typeof before==='number'&&typeof n==='number'?n-before:undefined});return;}
+ const call=(event,p)=>{const fn=automationHandlers.get(event);if(!fn)throw Error('Funktion ist nicht verfügbar');return fn(p);};
+ const pids=()=>scoreTargets(metricById('round'),x.arg,ctx),pid=()=>oneTarget(metricById('round'),x.arg,ctx);
+ if(a==='buzzer-start'||a==='buzzer-close'||a==='buzzer-reset'){if(quiz?.open&&quiz.mode!=='buzzer')throw Error('Buzzer nur bei Buzzeraufgaben verfügbar');cancelBuzzDelay();if(a==='buzzer-start'){if(quiz?.wander||quiz?.hidden){if(buzzes.length)throw Error('Zuerst Antwort bewerten');}else buzzes=[];roundOpen=true;roundStart=Date.now();answerTimerStartedAt=null;answerTimerBuzzSocketId='';}else if(a==='buzzer-close')roundOpen=false;else{roundOpen=false;roundStart=null;buzzes=[];earlyBuzzes=[];for(const p of connectedPlayers.values()){p.buzzerLocked=false;p.lockedUntil=0;}for(const t of teams)t.buzzerLocked=false;answerTimerStartedAt=null;answerTimerBuzzSocketId='';}broadcastState();return;}
+ if(a==='buzzer-wrong'||a==='buzzer-wrong-delay'||a==='buzzer-right'){if(!buzzes.length)throw Error('Niemand hat gebuzzert');if(quiz?.wander||quiz?.hidden)return specialBuzzResult(a==='buzzer-right'?'right':'wrong',a==='buzzer-wrong-delay');if(a==='buzzer-right'){const p=connectedPlayers.get(buzzes[0].socketId);if(!p)throw Error('Spieler fehlt');const buzzKey=buzzes[0].socketId+':'+buzzes[0].serverTimestamp;if(quiz?.buzzerCorrect||lastCorrectBuzz===buzzKey)throw Error('Bereits bewertet');lastCorrectBuzz=buzzKey;p.score+=quiz?.points?.right??pointValue;if(quiz?.mode==='buzzer'){quiz.buzzerCorrect=true;quiz.open=false;quiz.revealed=true;}roundOpen=false;cancelBuzzDelay();broadcastState();quizBroadcast();return;}const first=connectedPlayers.get(buzzes[0].socketId);if(first)first.buzzerLocked=true;buzzes=[];answerTimerStartedAt=null;answerTimerBuzzSocketId='';cancelBuzzDelay();roundStart=Date.now();roundOpen=a==='buzzer-wrong';if(!roundOpen){const ms=3000+crypto.randomInt(2001);buzzDelayUntil=Date.now()+ms;buzzDelayTimer=setTimeout(()=>{cancelBuzzDelay();roundStart=Date.now();roundOpen=true;broadcastState();},ms);}broadcastState();return;}
+ if(a==='buzzer-lock'||a==='buzzer-unlock'){const ids=pids();if(!ids.length)throw Error('Spieler fehlt');for(const id of ids){const p=connectedPlayers.get(id);p.buzzerLocked=a==='buzzer-lock';if(!p.buzzerLocked)p.lockedUntil=0;}broadcastState();return;}
+ if(a==='buzzer-unlock-all'){for(const p of connectedPlayers.values()){p.buzzerLocked=false;p.lockedUntil=0;}broadcastState();return;}
+ if(a==='team-lock'||a==='team-unlock'){const t=getTeam(x.arg);if(!t)throw Error('Team fehlt');t.buzzerLocked=a==='team-lock';broadcastState();return;}
+ if(a==='buzzer-penalty'){earlyPenaltyStored=x.value;return call('host-set-early-penalty',x.value);}
+ if(a==='buzzer-penalty-toggle'){if(!on&&earlyBuzzPenaltySeconds>0)earlyPenaltyStored=earlyBuzzPenaltySeconds;return call('host-set-early-penalty',on?earlyPenaltyStored:0);}
+ if(a==='buzzer-times')return call('host-set-player-buzz-details',on);
+ if(a==='buzzer-sound'){await profileSetting(s=>s.buzzerSound=on);return;}
+ if(a==='buzzer-undo'){const id=pid();buzzes=buzzes.filter(b=>b.socketId!==id);earlyBuzzes=earlyBuzzes.filter(b=>b.socketId!==id);const p=connectedPlayers.get(id);p.lockedUntil=0;if(answerTimerBuzzSocketId===id){answerTimerStartedAt=null;answerTimerBuzzSocketId='';}if(quiz?.open&&(quiz.wander||quiz.hidden)&&!buzzes.length)roundOpen=true;broadcastState();return;}
+ if(a==='buzzer-simulate'){const id=pid(),p=connectedPlayers.get(id);if(!roundOpen||!roundStart||p.buzzerLocked||p.lockedUntil>Date.now()||getTeam(p.teamId)?.buzzerLocked||buzzes.some(b=>b.socketId===id)||quiz&&(!quiz.open||quiz.mode!=='buzzer'||!quiz.eligible.includes(id)))throw Error('Spieler ist nicht zum Buzzern freigegeben');const now=Date.now(),b={socketId:id,name:p.name,teamId:p.teamId||'',timeMs:now-roundStart,serverTimestamp:now};buzzes.push(b);if(quiz?.wander||quiz?.hidden)roundOpen=false;if(answerTimerEnabled&&!answerTimerStartedAt){answerTimerStartedAt=now;answerTimerBuzzSocketId=id;}io.emit('buzz-event',b);broadcastState();return;}
+ if(a==='quiz-open')return call('host-quiz-open',{mode:x.other||'text',question:x.arg,right:x.value,wrong:0,options:[],allowChange:true});
+ if(a.startsWith('queue-')){let list=(profiles.active().settings?.taskQueue||[]).filter(t=>!t.playedAt);const item=a==='queue-start'?list.find(t=>t.id===x.arg):a==='queue-random'&&list.length?list[crypto.randomInt(list.length)]:list[0];if(!item)throw Error('Keine vorbereitete Aufgabe vorhanden');return call('host-queue-change',{action:'start',id:item.id});}
+ if(a.startsWith('quiz-')){if(!quiz)throw Error('Keine aktive Aufgabe');const action=a.slice(5),q=quiz;
+  if(action==='hide'){q.revealed=false;q.stageCount=0;q.stageShown?.clear();q.stageVisibility='reveal';q.multiObs=null;clearInterval(stageRevealTimer);quizBroadcast();return;}
+  if(action==='stage')return multiAction({id:q.id,action:'show',stage:Math.floor(x.value)-1});
+  if(action==='restart'){if(q.open||q.revealed||q.answers.size&&[...q.answers.values()].some(a=>a.graded!==undefined)||q.mode==='multi'||q.hidden||q.wander)throw Error('Nur geschlossene, noch nicht aufgelöste normale Aufgaben können neu gestartet werden');q.answers.clear();q.stageShown?.clear();q.revision=(q.revision||0)+1;q.open=true;if(q.mode==='buzzer'){buzzes=[];roundOpen=true;roundStart=Date.now();}if(q.mode==='writebuzz'){buzzes=[];q.startedAt=Date.now();}broadcastState();quizBroadcast();return;}
+  if(action==='change'){q.allowChange=on;quizBroadcast();return;}
+  if(action==='points'){if(q.mode==='multi')throw Error('Mehrstufige Aufgabe hat individuelle Punkte');q.points={right:x.value,wrong:x.max};quizBroadcast();return;}
+  if(action==='question'){return call('host-quiz-edit',{id:q.id,question:x.arg,options:q.options,key:q.key,estimate:q.estimate,right:q.points.right,wrong:q.points.wrong});}
+  if(action==='stage-visibility'){q.stageVisibility=x.arg;quizBroadcast();return;}
+  if(action==='permission'){if(!q.open)throw Error('Aufgabe geschlossen');const ids=pids();if(!ids.length)throw Error('Teilnehmer fehlt');q.allPlayers=false;q.eligible=flag?[...new Set([...q.eligible,...ids])]:q.eligible.filter(id=>!ids.includes(id));quizBroadcast();return;}
+  if(q.wander||q.hidden){if(action==='close'||action==='clear')return specialBuzzResult('end');throw Error('Diese Aktion ist für Spezialfragen nicht verfügbar');}
+  if(q.mode==='multi'){if(['close','reopen','clear','auto'].includes(action))return multiAction({id:q.id,action});throw Error('Aktion benötigt eine normale Aufgabe');}
+  if(action==='reveal-next'){const id=[...q.answers.keys()].find(id=>!q.stageShown?.has(id));if(!id)throw Error('Keine weitere Antwort');return call('host-quiz-action',{id:q.id,action:'reveal-one',target:id});}
+  let op=action;if(action.startsWith('grade-'))op=action==='grade-correct'?'correct-grade':'grade';
+  return call('host-quiz-action',{id:q.id,action:op,target:action==='reveal-one'||action.startsWith('grade-')?pid():undefined,correct:action==='grade-right'||action==='grade-correct'&&flag});
+ }
+ if(a==='player-rename')return call('host-rename-player',{id:pid(),name:x.other});
+ if(a==='player-color')return call('host-player-color',{id:pid(),color:x.other});
+ if(a==='player-team')return call('host-set-player-team',{id:pid(),teamId:x.other});
+ if(a==='player-tribune')return call('host-set-player-tribune-visible',{id:pid(),visible:flag});
+ if(a==='tribune-visible')return call('host-set-player-tribune-display',on);
+ if(a==='team-rename'||a==='team-color')return call(a==='team-rename'?'host-rename-team':'host-set-team-color',{id:x.arg,name:x.other,color:x.other});
+ if(a==='message'){const ids=pids();if(!ids.length)throw Error('Empfänger fehlt');const message=cleanMessage(x.other);if(!message)throw Error('Nachricht fehlt');const payload={id:crypto.randomUUID(),message,sentAt:Date.now()};for(const id of ids){io.to(id).emit('host-message',payload);io.to(id).emit('chat-message',{...payload,from:'Host',to:connectedPlayers.get(id)?.name});}for(const sock of io.sockets.sockets.values())if(sock.data.isHost)sock.emit('chat-message',{...payload,from:'Host',to:ids.map(id=>connectedPlayers.get(id)?.name).join(', ')});return;}
+ if(a==='answer-timer')return call('host-set-answer-timer',{enabled:flag,seconds:x.value});
+ if(a==='answer-timer-reset'||a==='answer-timer-restart')return call(a==='answer-timer-reset'?'host-reset-answer-timer':'host-restart-answer-timer');
+ if(a.startsWith('game-')){if(a==='game-clear')return call('host-set-game-info',{name:'',rules:''});const games=profiles.active().settings?.games||[];const g=a==='game-random'&&games.length?games[crypto.randomInt(games.length)]:games.find(g=>g.id===x.arg);if(!g)throw Error('Spiel fehlt');return call('host-set-game-info',{name:g.name,rules:g.playerRules||''});}
+ if(a==='wander-next')return call('host-wander-next',{id:quiz?.id});
+ if(a.startsWith('special-'))return specialBuzzResult(a.slice(8));
+ if(a==='hidden-close'||a==='hidden-start')return hiddenAction({action:a.slice(7),id:a==='hidden-start'?pid():undefined});
+ if(a.startsWith('stage-')){const s=stageSettings();if(a==='stage-drawing')s.liveDrawing=on;else if(a==='stage-game')s.showGameTitle=on;else s.style=x.arg;await call('host-stage-save',s);for(const sock of io.sockets.sockets.values())if(sock.data.isHost)sock.emit('stage-settings-changed');return;}
+ if(a==='broadcast-text')return call('host-broadcast-publish',{type:'text',content:x.arg});
+ if(a==='broadcast-clear')return call('host-broadcast-clear',{});
+ if(a==='deck-run'){const d=deckList().find(d=>d.id===x.arg&&d.trigger==='manual');if(!d)throw Error('Steuerungsbutton fehlt');return runDeck(d,ctx);}
+ if(a==='deck-stop'){const run=automationRuns.get(x.arg);if(run){run.cancel=true;run.wake?.();}return;}
+ if(a==='deck-enable'){const d=deckList().find(d=>d.id===x.arg);if(!d)throw Error('Ablauf fehlt');await call('host-deck-save',{...d,enabled:flag});for(const s of io.sockets.sockets.values())if(s.data.isHost)s.emit('deck-refresh');return;}
+ if(a==='journal-note'){journalAdd('INFO','Automation','Notiz',{text:String(x.arg).slice(0,500)});return;}
+ throw Error('Unbekannte Aktion');
 }
-function runDeck(d,context={}){
- if(!d.enabled||!deckInContext(d))throw Error('Ablauf ist deaktiviert oder hier nicht verfügbar');if(automationRuns.has(d.id))throw Error('Ablauf läuft bereits');
- if(!deckCondition(d)){journalAdd('INFO','Automation','Bedingung nicht erfüllt',{name:d.name});return {skipped:true};}
- if(automationRuns.size>=8)throw Error('Zu viele laufende Abläufe');const generation=automationGeneration,profile=profiles.active().id,run={cancel:false};automationRuns.set(d.id,run);automationBroadcast();
- (async()=>{try{for(const x of d.steps){if(run.cancel||generation!==automationGeneration||profiles.active().id!==profile)break;await automationStep(x,context);}journalAdd('OK','Automation',run.cancel?'Ablauf gestoppt':'Ablauf beendet',{name:d.name});}catch(e){journalAdd('FEHLER','Automation','Ablauf abgebrochen',{name:d.name,error:e.message});}finally{automationRuns.delete(d.id);automationBroadcast();}})();return {};
+function runDeck(d,ctx={},test=false){
+ if(!test&&(!d.enabled||!deckInContext(d)))throw Error('Ablauf ist deaktiviert oder hier nicht verfügbar');if(!test&&automationRuns.has(d.id))throw Error('Ablauf läuft bereits');
+ const chain=automationContext.getStore()||{visited:new Set(),budget:100};if(chain.visited.has(d.id)||chain.budget<=0)throw Error('Automationsschleife verhindert');
+ const conclusion=deckCondition(d,ctx),steps=conclusion?d.steps:d.elseSteps||[];
+ if(test)return {matched:conclusion,steps:steps.map(s=>catalogActions.get(s.action)?.label||s.action)};
+ if(!steps.length)return {skipped:true};if(automationRuns.size>=8)throw Error('Zu viele laufende Abläufe');chain.visited.add(d.id);chain.budget-=steps.length;
+ const generation=automationGeneration,profile=profiles.active().id,run={cancel:false};automationRuns.set(d.id,run);automationBroadcast();
+ automationContext.run(chain,async()=>{try{for(const x of steps){if(run.cancel||generation!==automationGeneration||profiles.active().id!==profile)break;if(x.action==='delay'){await new Promise(resolve=>{const t=setTimeout(()=>{run.wake=null;resolve();},Math.max(0,Math.min(60,x.value))*1000);run.wake=()=>{clearTimeout(t);run.wake=null;resolve();};});}else await automationStep(x,ctx);}journalAdd('OK','Automation',run.cancel?'Ablauf gestoppt':'Ablauf beendet',{name:d.name});}catch(e){journalAdd('FEHLER','Automation','Ablauf abgebrochen',{name:d.name,error:e.message});for(const s of io.sockets.sockets.values())if(s.data.isHost)s.emit('deck-error',{name:d.name,error:e.message});}finally{automationRuns.delete(d.id);automationBroadcast();}});return {};
 }
-function triggerDeck(event,context={}){for(const d of deckList())if(d.enabled&&d.trigger===event&&deckInContext(d)&&!automationRuns.has(d.id)){try{runDeck(d,context);}catch(e){journalAdd('WARNUNG','Automation','Auslöser nicht ausgeführt',{name:d.name,error:e.message});}}}
+function triggerDeck(event,ctx={}){
+ for(const d of deckList())if(d.enabled&&d.trigger===event&&deckInContext(d)&&!automationRuns.has(d.id)){
+  if(d.filterMetric&&d.filterMetric!==ctx.metric)continue;
+  if(d.filterTarget&&d.filterTarget!=='all'&&d.filterTarget!==(ctx.player||ctx.target||ctx.timer))continue;
+  if(event==='score-threshold-up'&&!(ctx.before<d.threshold&&ctx.value>=d.threshold)||event==='score-threshold-down'&&!(ctx.before>=d.threshold&&ctx.value<d.threshold))continue;
+  try{runDeck(d,ctx);}catch(e){journalAdd('WARNUNG','Automation','Auslöser nicht ausgeführt',{name:d.name,error:e.message});}
+ }
+}
+function emitRule(event,ctx={}){queueMicrotask(()=>triggerDeck(event,ctx));}
 function signalDeck(){
- const q=quiz?.id||null,open=!!quiz?.open,buzz=buzzes[0]?buzzes[0].socketId+':'+buzzes[0].serverTimestamp:null,old=automationSignal;
- automationSignal={quiz:q,open,buzz};
- if(q&&q!==old.quiz&&open)queueMicrotask(()=>triggerDeck('quiz-open'));
- if(old.open&&(!open||q!==old.quiz))queueMicrotask(()=>triggerDeck('quiz-close'));
- if(buzz&&buzz!==old.buzz){const player=buzzes[0]?.socketId;queueMicrotask(()=>triggerDeck('first-buzz',{player}));}
+ const q=quiz?.id||null,open=!!quiz?.open,bs=new Map(buzzes.map(b=>[b.socketId+':'+b.serverTimestamp,b])),es=new Map(earlyBuzzes.map(b=>[b.socketId+':'+b.serverTimestamp,b])),players=new Map([...connectedPlayers].map(([id,p])=>[id,!!p.online]));
+ const values=new Map([metricById('round'),...metrics()].map(m=>[m.id,new Map(targets(m).map(t=>[t.id,scoreGet(m,t.id)]))]));
+ const answers=new Map();if(quiz){if(quiz.mode==='multi')for(const [id,arr] of quiz.multiAnswers)arr.forEach((v,i)=>answers.set(id+':'+i,{id,grade:v.graded,value:v.value}));else for(const [id,v] of quiz.answers)answers.set(id,{id,grade:v.graded,value:v.value});}
+ const all=!!quiz?.eligible?.length&&(quiz.mode==='multi'?quiz.eligible.every(id=>(quiz.multiAnswers.get(id)||[]).length===quiz.multiSteps.length):quiz.eligible.every(id=>quiz.answers.has(id)));
+ const next={q,open,bs,es,players,values,answers,all,revealed:!!quiz?.revealed,roundOpen,game:currentGameName};const old=automationSignal;automationSignal=next;if(!old||!old.values)return;
+ if(open&&(!old.open||q!==old.q))emitRule('quiz-open');if(old.open&&(!open||q!==old.q))emitRule('quiz-close');if(next.revealed&&(!old.revealed||q!==old.q))emitRule('quiz-reveal');
+ if(roundOpen!==old.roundOpen)emitRule(roundOpen?'buzzer-open':'buzzer-close');
+ if(old.game!==next.game)emitRule('game-change');
+ for(const [key,b] of bs)if(!old.bs.has(key)){const ctx={player:b.socketId,timeMs:b.timeMs,count:buzzes.length};emitRule('buzz',ctx);if(b===buzzes[0])emitRule('first-buzz',ctx);}
+ for(const [key,b] of es)if(!old.es.has(key))emitRule('early-buzz',{player:b.socketId,count:earlyBuzzes.length});
+ for(const [id,on] of players){if(!old.players.has(id))emitRule('player-join',{player:id});else if(on!==old.players.get(id))emitRule(on?'player-resume':'player-offline',{player:id});}
+ for(const [key,v] of answers){const prev=q===old.q?old.answers.get(key):null;if(!prev||JSON.stringify(prev.value)!==JSON.stringify(v.value))emitRule('quiz-submit',{player:v.id,count:answers.size});if(v.grade!==undefined&&v.grade!==prev?.grade){emitRule('quiz-grade',{player:v.id,value:Number(v.grade)});emitRule(v.grade?'quiz-correct':'quiz-wrong',{player:v.id});}}
+ if(all&&(!old.all||q!==old.q))emitRule('quiz-all-submit',{count:answers.size});
+ for(const [metric,vals] of values){const prev=old.values.get(metric);if(!prev)continue;const ordered=[...vals].sort((a,b)=>b[1]-a[1]),was=[...prev].sort((a,b)=>b[1]-a[1]);let changed=false;for(const [id,v] of vals){if(!prev.has(id)||prev.get(id)===v)continue;changed=true;const before=prev.get(id),ctx={metric,player:id,target:id,before,value:v,delta:v-before};for(const ev of ['score-change',v>before?'score-add':'score-subtract','score-threshold-up','score-threshold-down'])emitRule(ev,ctx);if(v===0)emitRule('score-zero',ctx);}
+ if(changed){if(ordered[0]?.[0]!==was[0]?.[0])emitRule('score-leader',{metric,player:ordered[0]?.[0],value:ordered[0]?.[1]});for(const [id,v] of ordered){const rank=1+ordered.filter(t=>t[1]>v).length,previous=1+was.filter(t=>t[1]>prev.get(id)).length;if(rank!==previous)emitRule('score-rank',{metric,player:id,value:rank,before:previous,delta:rank-previous});if(ordered.some(t=>t[0]!==id&&t[1]===v)&&!was.some(t=>t[0]!==id&&t[1]===prev.get(id)))emitRule('score-tie',{metric,player:id,value:v});}if(ordered.length>1&&was.length>1){const gap=ordered[0][1]-ordered[1][1],before=was[0][1]-was[1][1];if(gap!==before)emitRule('score-gap',{metric,value:gap,before,delta:gap-before,player:ordered[0][0]});}}
+ }
 }
+
 // Match archive: current totals and per-question counts without storing answers or credentials.
 let statsRounds=new Map();
 function captureStats(){if(!quiz)return;const q=quiz,answers=q.mode==='multi'?[...q.multiAnswers.values()].flat():[...q.answers.values()];statsRounds.set(q.id,{id:q.id,mode:q.mode,question:q.wander?.full||q.question,closed:!q.open,answerCount:answers.length,correct:answers.filter(a=>a.graded===true).length,wrong:answers.filter(a=>a.graded===false).length,buzzes:buzzes.map(b=>({name:b.name,timeMs:b.timeMs})),updated:Date.now()});if(statsRounds.size>500)statsRounds.delete(statsRounds.keys().next().value);}
@@ -276,7 +415,7 @@ function mediaLibrary(){return profiles.active().settings?.media||[];}
 function mediaMoment(){if(!mediaState)return 0;return mediaState.position+(mediaState.playing?(Date.now()-mediaState.started)/1000:0);}
 function mediaView(){return mediaState?{...mediaState,position:mediaMoment(),serverNow:Date.now()}:null;}
 function mediaBroadcast(){for(const sock of io.sockets.sockets.values())if(sock.data.isHost||sock.data.mediaOBS)sock.emit('media-state',mediaView());}
-function armMedia(){clearTimeout(mediaEndTimer);if(mediaState?.playing&&mediaState.end!=null){const id=mediaState.id;mediaEndTimer=setTimeout(()=>{if(mediaState?.id===id){mediaState.position=mediaState.end;mediaState.playing=false;mediaBroadcast();}},Math.max(0,(mediaState.end-mediaMoment())*1000));}}
+function armMedia(){clearTimeout(mediaEndTimer);if(mediaState?.playing&&mediaState.end!=null){const id=mediaState.id;mediaEndTimer=setTimeout(()=>{if(mediaState?.id===id){mediaState.position=mediaState.end;mediaState.playing=false;mediaBroadcast();emitRule('media-end',{target:id});}},Math.max(0,(mediaState.end-mediaMoment())*1000));}}
 function mediaEntry(id){return [...mediaLibrary(),...mediaFiles.values()].find(x=>x.id===id);}
 function mediaStart(id,autoplay=true){
  const m=mediaEntry(id);if(!m)throw Error('Medium nicht verfügbar');
@@ -314,20 +453,20 @@ let generalTimer={mode:'down',duration:60000,value:60000,started:null,players:fa
 let generalAlarm=null;
 function timerValue(t=generalTimer){return t.started===null?t.value:t.mode==='down'?Math.max(0,t.value-(Date.now()-t.started)):t.value+Date.now()-t.started;}
 function timerView(){return {...generalTimer,remaining:timerValue(),running:generalTimer.started!==null,serverNow:Date.now()};}
-function sendTimer(sock){const host=sock.data.isHost,player=!!sock.data.playerId,obs=sock.data.stageOBS;const t=timerView();if(host||(player&&t.players)||(obs&&t.obs))sock.emit('general-timer',t);else sock.emit('general-timer',null);}
+function sendTimer(sock){sendExtraTimers(sock);const host=sock.data.isHost,player=!!sock.data.playerId,obs=sock.data.stageOBS;const t=timerView();if(host||(player&&t.players)||(obs&&t.obs))sock.emit('general-timer',t);else sock.emit('general-timer',null);}
 function timerBroadcast(){for(const sock of io.sockets.sockets.values())sendTimer(sock);snapshotSoon();}
 function armGeneralTimer(){
  clearTimeout(generalAlarm);generalAlarm=null;
  if(generalTimer.mode==='down'&&generalTimer.started!==null)generalAlarm=setTimeout(()=>{
    if(generalTimer.mode!=='down'||generalTimer.started===null)return;
-   generalTimer.value=0;generalTimer.started=null;timerBroadcast();triggerDeck('timer-end');
+   generalTimer.value=0;generalTimer.started=null;timerBroadcast();emitRule('timer-end',{timer:'main',target:'main',value:0});
    if(generalTimer.sound)for(const sock of io.sockets.sockets.values())if(sock.data.isHost||(sock.data.playerId&&generalTimer.players))sock.emit('soundboard-play',{sound:'timeup'});
  },timerValue()+10);
 }
 function resetGeneralTimer(){clearTimeout(generalAlarm);generalTimer={mode:'down',duration:60000,value:60000,started:null,players:false,obs:false,sound:true};timerBroadcast();}
 function restoreTimer(x){if(x&&['up','down'].includes(x.mode)&&Number.isFinite(x.value)&&Number.isFinite(x.duration)){generalTimer=x;if(x.mode==='down'&&x.started!==null&&timerValue(x)<=0){generalTimer.value=0;generalTimer.started=null;}armGeneralTimer();}}
 function timerAction(p){
- const t=generalTimer,action=p.action;
+ if(p.id&&p.id!=='main'||['create','delete','rename'].includes(p.action))return extraTimerAction(p);const t=generalTimer,action=p.action;const running=t.started!==null;
  if(action==='configure'){if(!['up','down'].includes(p.mode)||!Number.isFinite(p.duration)||p.duration<0||p.duration>86400000)throw Error('Ungültige Timerdauer');t.mode=p.mode;t.duration=p.duration;t.value=p.mode==='down'?p.duration:0;t.started=null;}
  else if(action==='start'){if(t.started===null&&(t.mode==='up'||t.value>0))t.started=Date.now();}
  else if(action==='pause'){t.value=timerValue();t.started=null;}
@@ -335,8 +474,30 @@ function timerAction(p){
  else if(action==='adjust'){if(!Number.isFinite(p.ms)||Math.abs(p.ms)>3600000)throw Error('Ungültige Korrektur');t.value=Math.max(0,Math.min(86400000,timerValue()+p.ms));if(t.started!==null)t.started=Date.now();}
  else if(action==='visibility'){t.players=p.players===true;t.obs=p.obs===true;t.sound=p.sound===true;}
  else throw Error('Unbekannte Timeraktion');
- armGeneralTimer();timerBroadcast();return {};
+ armGeneralTimer();timerBroadcast();if(running!==(t.started!==null))emitRule(t.started!==null?'timer-start':'timer-pause',{timer:'main',target:'main'});return {};
 }
+const extraTimers=new Map(),extraAlarms=new Map();
+function extraTimerViews(sock){const host=sock.data.isHost,player=!!sock.data.playerId,obs=sock.data.stageOBS;return [...extraTimers.values()].filter(t=>host||player&&t.players||obs&&t.obs).map(t=>({...t,remaining:timerValue(t),running:t.started!==null,serverNow:Date.now()}));}
+function sendExtraTimers(sock){sock.emit('extra-timers',extraTimerViews(sock));}
+function extraBroadcast(){for(const sock of io.sockets.sockets.values())sendExtraTimers(sock);snapshotSoon();}
+function armExtra(t){clearTimeout(extraAlarms.get(t.id));extraAlarms.delete(t.id);if(t.mode==='down'&&t.started!==null){extraAlarms.set(t.id,setTimeout(()=>{if(extraTimers.get(t.id)!==t||t.started===null)return;t.value=0;t.started=null;extraAlarms.delete(t.id);extraBroadcast();emitRule('timer-end',{timer:t.id,target:t.id,value:0});if(t.sound)for(const sock of io.sockets.sockets.values())if(sock.data.isHost||sock.data.playerId&&t.players)sock.emit('soundboard-play',{sound:'timeup'});},timerValue(t)+10));}}
+function clearExtraTimers(){for(const a of extraAlarms.values())clearTimeout(a);extraAlarms.clear();extraTimers.clear();extraBroadcast();}
+function restoreExtraTimers(rows){for(const [id,t] of rows||[]){if(!t||!['up','down'].includes(t.mode)||!Number.isFinite(t.value))continue;if(t.mode==='down'&&t.started!==null&&timerValue(t)<=0){t.value=0;t.started=null;}extraTimers.set(id,t);armExtra(t);}}
+function extraTimerAction(p){
+ const a=p.action;if(a==='create'){if(extraTimers.size>=12)throw Error('Maximal 12 zusätzliche Timer');const name=String(p.name||'').trim().slice(0,40);if(!name)throw Error('Timername fehlt');const id=crypto.randomUUID(),t={id,name,mode:'down',duration:60000,value:60000,started:null,players:false,obs:false,sound:true};extraTimers.set(id,t);extraBroadcast();return {id};}
+ const t=extraTimers.get(p.id);if(!t)throw Error('Timer fehlt');const was=t.started!==null;
+ if(a==='delete'){clearTimeout(extraAlarms.get(t.id));extraAlarms.delete(t.id);extraTimers.delete(t.id);extraBroadcast();return {};}
+ if(a==='rename'){const name=String(p.name||'').trim().slice(0,40);if(!name)throw Error('Timername fehlt');t.name=name;}
+ else if(a==='configure'){if(!['up','down'].includes(p.mode)||!Number.isFinite(p.duration)||p.duration<0||p.duration>86400000)throw Error('Ungültige Timerdauer');t.mode=p.mode;t.duration=p.duration;t.value=p.mode==='down'?p.duration:0;t.started=null;}
+ else if(a==='start'){if(t.started===null&&(t.mode==='up'||t.value>0))t.started=Date.now();}
+ else if(a==='pause'){t.value=timerValue(t);t.started=null;}
+ else if(a==='reset'){t.started=null;t.value=t.mode==='down'?t.duration:0;}
+ else if(a==='adjust'){if(!Number.isFinite(p.ms)||Math.abs(p.ms)>3600000)throw Error('Ungültige Korrektur');t.value=Math.max(0,Math.min(86400000,timerValue(t)+p.ms));if(t.started!==null)t.started=Date.now();}
+ else if(a==='visibility'){t.players=p.players===true;t.obs=p.obs===true;t.sound=p.sound!==false;}
+ else throw Error('Unbekannte Timeraktion');
+ armExtra(t);extraBroadcast();if(was!==(t.started!==null))emitRule(t.started!==null?'timer-start':'timer-pause',{timer:t.id,target:t.id});return {};
+}
+
 // Hidden question preparation and per-question adjudication.
 let special=null,specialAlarm=null;
 function serializeSpecial(){return special?{...special,rows:[...special.rows]}:null;}
@@ -345,13 +506,13 @@ function wordParts(question){return question.match(/\S+|\s+/gu)||[];}
 function selectable(part){return /[\p{L}\p{N}]/u.test(part);}
 function maskWord(part){return part.replace(/[\p{L}\p{N}]/gu,'_');}
 function masked(row){return row.parts.map((w,i)=>row.removed.includes(i)?maskWord(w):w).join('');}
-function lockHidden(row){if(!row.removed.length){const indices=row.parts.flatMap((w,i)=>selectable(w)?[i]:[]);row.removed=[indices[crypto.randomInt(indices.length)]];}row.locked=true;}
+function lockHidden(row){if(!row.removed.length){const indices=row.parts.flatMap((w,i)=>selectable(w)&&!row.protected?.includes(i)?[i]:[]);row.removed=[indices[crypto.randomInt(indices.length)]];}row.locked=true;}
 function armSpecial(){clearTimeout(specialAlarm);if(special?.phase==='select')specialAlarm=setTimeout(()=>{if(special?.phase==='select'){for(const row of special.rows.values())lockHidden(row);special.phase='locked';specialBroadcast();}},Math.max(0,special.deadline-Date.now()));}
 function sendSpecial(sock){
  if(!special){sock.emit('special-state',null);return;}
  const host=sock.data.isHost,id=sock.data.playerId,own=special.rows.get(id);
- if(host)sock.emit('special-state',{phase:special.phase,deadline:special.deadline,live:special.live,rows:[...special.rows.values()].map(({id,question,key,parts,removed,locked,played,award})=>({id,question,key,parts,removed:special.live||locked?removed:[],locked,played,award}))});
- else if(own&&['select','locked','ready'].includes(special.phase))sock.emit('special-state',{phase:special.phase,deadline:special.deadline,own:{parts:own.parts,removed:own.removed,locked:own.locked}});
+ if(host)sock.emit('special-state',{phase:special.phase,deadline:special.deadline,live:special.live,rows:[...special.rows.values()].map(({id,question,key,parts,removed,locked,played,award,protected:protectedWords})=>({id,question,key,parts,protected:protectedWords||[],removed:special.live||locked?removed:[],locked,played,award}))});
+ else if(own&&['select','locked','ready'].includes(special.phase))sock.emit('special-state',{phase:special.phase,deadline:special.deadline,own:{parts:own.parts,removed:own.removed,locked:own.locked,protected:own.protected||[]}});
  else sock.emit('special-state',null);
 }
 function specialBroadcast(){for(const sock of io.sockets.sockets.values())sendSpecial(sock);snapshotSoon();}
@@ -371,11 +532,11 @@ function leaderAward(q){
  const p=connectedPlayers.get(q.hidden.leader);
  if(p){p.score+=4-q.hidden.removed; q.hidden.awarded=true;if(row)row.award=4-q.hidden.removed;}
 }
-function specialBuzzResult(action){
+function specialBuzzResult(action,delay=false){
  if(!quiz?.open||(!quiz.wander&&!quiz.hidden))throw Error('Keine spezielle Buzzerrunde');
  const q=quiz,first=buzzes[0],player=first&&connectedPlayers.get(first.socketId);
  if(action==='wrong'||action==='right'){if(!player)throw Error('Niemand hat gebuzzert');}
- if(action==='wrong'){player.buzzerLocked=true;leaderAward(q);buzzes=[];answerTimerStartedAt=null;answerTimerBuzzSocketId='';roundOpen=q.eligible.some(id=>!connectedPlayers.get(id)?.buzzerLocked);roundStart=Date.now();broadcastState();quizBroadcast();specialBroadcast();return {};}
+ if(action==='wrong'){player.buzzerLocked=true;leaderAward(q);buzzes=[];answerTimerStartedAt=null;answerTimerBuzzSocketId='';roundOpen=q.eligible.some(id=>connectedPlayers.has(id)&&!connectedPlayers.get(id).buzzerLocked&&!getTeam(connectedPlayers.get(id).teamId)?.buzzerLocked);roundStart=Date.now();if(!roundOpen&&q.hidden)return specialBuzzResult('end');if(delay&&roundOpen){roundOpen=false;const ms=3000+crypto.randomInt(2001);buzzDelayUntil=Date.now()+ms;buzzDelayTimer=setTimeout(()=>{cancelBuzzDelay();if(quiz?.id===q.id&&quiz.open){roundStart=Date.now();roundOpen=true;broadcastState();}},ms);}broadcastState();quizBroadcast();specialBroadcast();return {};}
  else if(action==='right'){player.score+=q.hidden?q.hidden.removed:1;}
  else if(action!=='end')throw Error('Unbekannte Aktion');
  if(action!=='right')leaderAward(q);
@@ -387,7 +548,7 @@ function hiddenAction(p){
  if(p.action==='prepare'){
   if(!Array.isArray(p.rows)||!p.rows.length||p.rows.length>100)throw Error('Fragen fehlen');
   const rows=new Map();
-  for(const x of p.rows){const id=String(x.id),question=String(x.question||'').trim().slice(0,2000),key=String(x.key||'').trim().slice(0,1000),parts=wordParts(question);if(!connectedPlayers.has(id)||rows.has(id)||!key||parts.filter(selectable).length<4)throw Error('Je eine Frage mit mindestens vier Wörtern und Lösung pro Spieler erforderlich');rows.set(id,{id,question,key,parts,removed:[],locked:false,played:false,award:0});}
+  for(const x of p.rows){const id=String(x.id),question=String(x.question||'').trim().slice(0,2000),key=String(x.key||'').trim().slice(0,1000),parts=wordParts(question);if(!connectedPlayers.has(id)||rows.has(id)||!key||parts.filter(selectable).length<4)throw Error('Je eine Frage mit mindestens vier Wörtern und Lösung pro Spieler erforderlich');const protectedWords=Array.isArray(x.protected)?[...new Set(x.protected.filter(i=>Number.isInteger(i)&&selectable(parts[i]||'')))]:[];if(!parts.some((w,i)=>selectable(w)&&!protectedWords.includes(i)))throw Error('Mindestens ein Wort muss entfernbar sein');rows.set(id,{id,question,key,parts,protected:protectedWords,removed:[],locked:false,played:false,award:0});}
   interruptOldQuiz(p.replaceId);quiz=null;
   special={phase:'select',rows,live:p.live!==false,deadline:Date.now()+60000};armSpecial();broadcastState();quizBroadcast();specialBroadcast();return {};
  }
@@ -464,7 +625,7 @@ io.on('connection', (socket) => {
   socket.on('host-resume',({token}={})=>{const key=tokenHash(token);if(key&&hostTokens.get(key)>Date.now()&&!socket.data.playerId)issueHost(socket,token);else socket.emit('host-auth-result',{ok:false,resume:true});});
   socket.on('host-logout',()=>{hostTokens.delete(socket.data.hostKey);socket.data.isHost=false;delete socket.data.hostKey;});
   // Each acknowledged mutation carries a unique request ID. Replays return the original result.
-  const handle=(event,fn,legacy=false)=>socket.on(event,async(payload,meta,ack)=>{
+  const handle=(event,fn,legacy=false)=>{if(event.startsWith('host-'))automationHandlers.set(event,fn);return socket.on(event,async(payload,meta,ack)=>{
     if(typeof payload==='function'){ack=payload;payload=undefined;meta=null;}
     else if(typeof meta==='function'){ack=meta;meta=null;}
     if(typeof ack!=='function'&&!legacy)return;
@@ -476,7 +637,7 @@ io.on('connection', (socket) => {
     const run=(async()=>{try{const result=await fn(legacy?payload:payload||{});if(!event.startsWith('host-journal')&&!/drawing|layout|preview/i.test(event))journalAdd('OK','Aktion',event,{socket:socket.id});return {ok:true,...result};}catch(e){journalAdd('FEHLER','Aktion',event,{socket:socket.id,error:String(e.message||e).slice(0,200)});return {ok:false,error:e.message||'Aktion fehlgeschlagen'};}})();
     if(req){requestResults.set(req,run);if(requestResults.size>4000)requestResults.delete(requestResults.keys().next().value);}
     respond(await run);
-  });
+  });};
   const legacy=(event,fn)=>handle(event,fn,true);
   socket.on('media-obs',()=>{if(!socket.data.playerId&&!socket.data.isHost){socket.data.mediaOBS=true;socket.emit('media-state',mediaView());}});
   handle('host-media-list',async()=>({items:[...mediaLibrary(),...[...mediaFiles.values()].map(({bytes,mime,...m})=>m)],state:mediaView()}));
@@ -496,9 +657,10 @@ io.on('connection', (socket) => {
   handle('host-media-action',async p=>mediaAction(p));
   handle('host-deck-get',async()=>({items:deckList(),variables:automationVariables,running:[...automationRuns.keys()]}));
   handle('host-deck-save',async p=>{const d=normalizeDeck(p);const profileId=profiles.active().id;await profiles.change(data=>{data.globalDeck||=[];const profile=data.profiles.find(x=>x.id===profileId);profile.settings||={};profile.settings.controlDeck||=[];data.globalDeck=data.globalDeck.filter(x=>x.id!==d.id);profile.settings.controlDeck=profile.settings.controlDeck.filter(x=>x.id!==d.id);const list=d.scope==='global'?data.globalDeck:profile.settings.controlDeck;if(list.length>=100)throw Error('Maximal 100 Abläufe je Bereich');list.push(d);});return {items:deckList()};});
-  handle('host-deck-delete',async p=>{const profileId=profiles.active().id;const run=automationRuns.get(p.id);if(run)run.cancel=true;await profiles.change(data=>{data.globalDeck=(data.globalDeck||[]).filter(x=>x.id!==p.id);const profile=data.profiles.find(x=>x.id===profileId);profile.settings||={};profile.settings.controlDeck=(profile.settings.controlDeck||[]).filter(x=>x.id!==p.id);});return {items:deckList()};});
-  handle('host-deck-run',async p=>{const d=deckList().find(x=>x.id===p.id);if(!d)throw Error('Ablauf fehlt');return runDeck(d);});
-  handle('host-deck-stop',async p=>{const run=automationRuns.get(p.id);if(run)run.cancel=true;return {};});
+  handle('host-deck-delete',async p=>{const profileId=profiles.active().id;const run=automationRuns.get(p.id);if(run){run.cancel=true;run.wake?.();}await profiles.change(data=>{data.globalDeck=(data.globalDeck||[]).filter(x=>x.id!==p.id);const profile=data.profiles.find(x=>x.id===profileId);profile.settings||={};profile.settings.controlDeck=(profile.settings.controlDeck||[]).filter(x=>x.id!==p.id);});return {items:deckList()};});
+  handle('host-deck-test',async p=>{const d=normalizeDeck(p.deck);return runDeck(d,p.context||{},true);});
+  handle('host-deck-run',async p=>{const d=deckList().find(x=>x.id===p.id);if(!d||d.trigger!=='manual')throw Error('Nur Steuerungsbuttons können manuell ausgeführt werden');return runDeck(d);});
+  handle('host-deck-stop',async p=>{const run=automationRuns.get(p.id);if(run){run.cancel=true;run.wake?.();}return {};});
   handle('host-stats-get',async()=>({current:statsView(),archives:profiles.active().settings?.archives||[]}));
   handle('host-stats-save',async p=>{const current=statsView(),name=String(p.name||'').trim().slice(0,100);if(!name)throw Error('Archivname fehlt');const profileId=profiles.active().id;await profiles.change(data=>{const profile=data.profiles.find(x=>x.id===profileId);profile.settings||={};const list=profile.settings.archives||=[];if(list.length>=20)throw Error('Maximal 20 Archive – alte Archive exportieren und löschen');list.push({id:crypto.randomUUID(),name,...current});});return {archives:profiles.active().settings.archives};});
   handle('host-stats-delete',async p=>{const profileId=profiles.active().id;await profiles.change(data=>{const profile=data.profiles.find(x=>x.id===profileId);profile.settings||={};profile.settings.archives=(profile.settings.archives||[]).filter(x=>x.id!==p.id);});return {archives:profiles.active().settings.archives};});
@@ -507,7 +669,7 @@ io.on('connection', (socket) => {
   handle('hidden-select',async p=>{
     const row=special?.rows.get(socket.data.playerId);
     if(!row||row.locked||special.phase!=='select'||Date.now()>=special.deadline)throw Error('Auswahlphase beendet');
-    if(!Array.isArray(p.removed)||p.removed.length>3||new Set(p.removed).size!==p.removed.length||p.removed.some(i=>!Number.isInteger(i)||!row.parts[i]||!selectable(row.parts[i])))throw Error('1 bis 3 gültige Wörter auswählen');
+    if(!Array.isArray(p.removed)||p.removed.length>3||new Set(p.removed).size!==p.removed.length||p.removed.some(i=>!Number.isInteger(i)||!row.parts[i]||!selectable(row.parts[i])||row.protected?.includes(i)))throw Error('1 bis 3 gültige Wörter auswählen');
     row.removed=[...p.removed];if(p.lock){if(!row.removed.length)throw Error('Mindestens ein Wort auswählen');row.locked=true;}specialBroadcast();return {};
   });
   handle('host-wander-start',async p=>{
@@ -539,6 +701,13 @@ io.on('connection', (socket) => {
   handle('host-library-get',async()=>({games:profiles.active().settings?.games||[],defaults:profiles.active().settings?.taskDefaults||{}}));
   handle('host-library-save',async p=>{if(!Array.isArray(p.games)||JSON.stringify(p.games).length>500000)throw Error('Bibliothek zu groß');const games=p.games.map(g=>({id:String(g.id).slice(0,80),name:String(g.name||'').slice(0,80),rules:String(g.rules||'').slice(0,1500),category:String(g.category||'').slice(0,100),playerRules:String(g.playerRules||'').slice(0,1500),answerMode:modes.has(g.answerMode)||['multi','wander','hidden-question'].includes(g.answerMode)?g.answerMode:'',groups:Array.isArray(g.groups)?g.groups.map(x=>String(x).slice(0,100)).slice(0,30):[],points:String(g.points||'').slice(0,1500)}));await profiles.change(d=>{const x=d.profiles.find(x=>x.id===d.active);x.settings||={};x.settings.games=games;});return {games};});
   handle('host-task-defaults',async p=>{if(JSON.stringify(p).length>10000)throw Error('Einstellungen zu groß');await profiles.change(d=>{const x=d.profiles.find(x=>x.id===d.active);x.settings||={};x.settings.taskDefaults=p;});return {};});
+  handle('host-player-merge',async p=>{
+   const old=connectedPlayers.get(p.offline),fresh=connectedPlayers.get(p.online),sock=playerSockets.get(p.online);
+   if(!old||old.online!==false||!fresh?.online||!sock||p.offline===p.online)throw Error('Einen Offline-Spieler und einen verbundenen Spieler auswählen');
+   if(quiz?.open&&(quiz.wander||quiz.hidden||quiz.mode==='multi')||special?.phase==='select')throw Error('Bitte Spezialaufgabe zuerst schließen');
+   const token=newToken();removePlayer(fresh.id);playerTokens.set(old.id,tokenHash(token));attachPlayer(sock,old.id,token);journalAdd('OK','Verbindung','Spieler zusammengeführt',{player:old.name});await snapshotNow();return {};
+  });
+  handle('host-points-visibility',async p=>{if(!['all','own','host'].includes(p.visibility))throw Error('Ungültige Sichtbarkeit');await profileSetting(s=>s.roundVisibility=p.visibility);return {};});
   handle('host-player-color',async p=>{const x=connectedPlayers.get(p.id);if(!x||!/^#[0-9a-f]{6}$/i.test(p.color))throw Error('Ungültige Farbe');x.color=p.color;broadcastState();return {};});
   handle('host-chat-config',async p=>{const id=profiles.active().id;await profiles.change(d=>{const profile=d.profiles.find(x=>x.id===id);profile.settings ||= {};profile.settings.chat={all:p.all===true,team:p.team===true,private:p.private===true};});broadcastState();return {};});
   handle('chat-send',async p=>{const sender=connectedPlayers.get(playerId(socket));if(!sender)throw Error('Nicht verbunden');const message=cleanMessage(p.message);if(!message)throw Error('Nachricht fehlt');if(Date.now()-(socket.data.lastChat||0)<500)throw Error('Bitte kurz warten');socket.data.lastChat=Date.now();const cfg=chatConfig(),target=String(p.target),ids=new Set([playerId(socket)]);let to;if(target==='host'){to='Host';for(const h of io.sockets.sockets.values())if(h.data.isHost)ids.add(h.id);}else if(target==='all'&&cfg.all){to='Alle';for(const id of connectedPlayers.keys())ids.add(id);}else if(target==='team'&&cfg.team&&sender.teamId){to='Team';for(const x of connectedPlayers.values())if(x.teamId===sender.teamId)ids.add(x.id);}else if(cfg.private&&connectedPlayers.has(target)){to=connectedPlayers.get(target).name;ids.add(target);}else throw Error('Chat nicht freigegeben');const msg={from:sender.name,to,message,sentAt:Date.now(),kind:target==='host'?'host':target==='all'?'all':target==='team'?'team':'private'};for(const id of ids)io.to(id).emit('chat-message',msg);if(target!=='host')for(const h of io.sockets.sockets.values())if(h.data.isHost)h.emit('chat-monitor',msg);return {};});
@@ -578,7 +747,7 @@ const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(!a||
 }else {const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(a&&player&&a.graded!==undefined){player.score-=a.award||0;delete a.graded;delete a.partial;delete a.marks;}quizGrade(p.target,p.correct===true,quiz.estimate?.mode==='ranking'?rankingAward(a):undefined);}}else if(p.action==='undo-partial'||p.action==='finish-partial'){if(quiz.open||!['multiple','drawing'].includes(quiz.mode)||quiz.scoring!=='partial')throw Error('Keine manuelle Teilwertung');const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(!a||!player||a.graded!==undefined||!a.marks?.length)throw Error('Keine offene Teilwertung');if(p.action==='undo-partial'){const delta=a.marks.pop()?quiz.points.right:quiz.points.wrong;a.award-=delta;player.score-=delta;}else{if(quiz.mode==='multiple'&&a.marks.length!==a.value.length)throw Error('Bitte alle ausgewählten Antworten bewerten');const hits=a.marks.filter(Boolean).length;a.graded=hits===(quiz.mode==='drawing'?a.marks.length:a.value.length)&&(quiz.key===null||hits===quiz.key.length);a.partial=!a.graded&&hits>0;}}else if(p.action==='auto'){if(quiz.open||quiz.key===null)throw Error('Aufgabe schließen und Lösung angeben');autoGrade();quiz.revealed=true;stageRevealStart();}else throw Error('Unbekannte Aktion');broadcastState();quizBroadcast();return {};});
   handle('host-profiles',async()=>({...profiles.list(),updateEnabled:updater.enabled,version:VERSION,deployEnabled:!!process.env.RENDER_DEPLOY_HOOK}));
   handle('host-profile-save',async p=>{await profiles.change(d=>{const target=d.profiles.find(x=>x.id===p.id);if(!target)throw Error('Profil fehlt');if(p.layout && JSON.stringify(p.layout).length<500000)target.layout=p.layout;});return {};});
-  handle('host-profile-action',async p=>{if(connectedPlayers.size)throw Error('Bitte zuerst alle Spieler abmelden.');await profiles.change(d=>{const target=d.profiles.find(x=>x.id===p.id);if(p.action==='select'){if(!target)throw Error('Profil fehlt');d.active=target.id;}else if(p.action==='create'||p.action==='duplicate'){const name=cleanName(p.name);if(!name)throw Error('Name fehlt');const n=p.action==='duplicate'&&target?structuredClone(target):{layout:null,settings:{},color:'#f97316'};n.id=profiles.id();n.name=name;d.profiles.push(n);d.active=n.id;}else if(p.action==='rename'){if(!target)throw Error('Profil fehlt');target.name=cleanName(p.name,target.name);if(/^#[0-9a-f]{6}$/i.test(p.color||''))target.color=p.color;}else if(p.action==='delete'){if(!target||target.id==='musiklex'||target.id===d.active)throw Error('Aktives Profil oder Standardprofil kann nicht gelöscht werden');d.profiles=d.profiles.filter(x=>x.id!==target.id);}else if(p.action==='reset'){if(target)target.layout=null;}else throw Error('Unbekannte Aktion');});if(['select','create','duplicate'].includes(p.action)){clearCustomSession();quiz=null;special=null;automationGeneration++;automationVariables={};statsRounds.clear();automationSignal={quiz:null,open:false,buzz:null};mediaState=null;mediaFiles.clear();mediaBroadcast();armMedia();resetGeneralTimer();quizBroadcast();specialBroadcast();cancelBuzzDelay();roundOpen=false;roundStart=null;buzzes=[];earlyBuzzes=[];answerTimerStartedAt=null;answerTimerBuzzSocketId='';teams=structuredClone(profiles.active().settings?.teams||[{id:'team-1',name:'Team 1',color:'#3b82f6'},{id:'team-2',name:'Team 2',color:'#ef4444'}]);teams.forEach(t=>t.buzzerLocked=false);nextTeamId=3;}broadcastState();return profiles.list();});
+  handle('host-profile-action',async p=>{if(connectedPlayers.size)throw Error('Bitte zuerst alle Spieler abmelden.');await profiles.change(d=>{const target=d.profiles.find(x=>x.id===p.id);if(p.action==='select'){if(!target)throw Error('Profil fehlt');d.active=target.id;}else if(p.action==='create'||p.action==='duplicate'){const name=cleanName(p.name);if(!name)throw Error('Name fehlt');const n=p.action==='duplicate'&&target?structuredClone(target):{layout:null,settings:{},color:'#f97316'};n.id=profiles.id();n.name=name;d.profiles.push(n);d.active=n.id;}else if(p.action==='rename'){if(!target)throw Error('Profil fehlt');target.name=cleanName(p.name,target.name);if(/^#[0-9a-f]{6}$/i.test(p.color||''))target.color=p.color;}else if(p.action==='delete'){if(!target||target.id==='musiklex'||target.id===d.active)throw Error('Aktives Profil oder Standardprofil kann nicht gelöscht werden');d.profiles=d.profiles.filter(x=>x.id!==target.id);}else if(p.action==='reset'){if(target)target.layout=null;}else throw Error('Unbekannte Aktion');});if(['select','create','duplicate'].includes(p.action)){clearCustomSession();quiz=null;special=null;automationGeneration++;automationVariables=Object.create(null);automationPolicies={};automationUndo=[];clearExtraTimers();statsRounds.clear();automationSignal=null;mediaState=null;mediaFiles.clear();mediaBroadcast();armMedia();resetGeneralTimer();quizBroadcast();specialBroadcast();cancelBuzzDelay();roundOpen=false;roundStart=null;buzzes=[];earlyBuzzes=[];answerTimerStartedAt=null;answerTimerBuzzSocketId='';teams=structuredClone(profiles.active().settings?.teams||[{id:'team-1',name:'Team 1',color:'#3b82f6'},{id:'team-2',name:'Team 2',color:'#ef4444'}]);teams.forEach(t=>t.buzzerLocked=false);nextTeamId=3;}broadcastState();return profiles.list();});
   handle('host-metric-config',async p=>{
     const profileId=profiles.active().id;
     await profiles.change(d=>{const profile=d.profiles.find(x=>x.id===profileId);profile.settings ||= {};const list=profile.settings.metrics ||= [];const i=list.findIndex(m=>m.id===p.id);
@@ -606,7 +775,7 @@ const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(!a||
   handle('host-maintenance',async p=>{if(maintenancePending)throw Error('Aktion läuft bereits');if(connectedPlayers.size||roundOpen)throw Error('Bitte Runde schließen und alle Spieler abmelden.');if(!profiles.remote)throw Error('Dauerhafte Datenbank erforderlich');maintenancePending=true;try{await profiles.change(()=>{});if(p.action==='restart'){setTimeout(()=>process.exit(0),1000);return {};}if(p.action==='deploy'){await updater.deploy();return {};}throw Error('Unbekannte Aktion');}finally{if(p.action!=='restart')maintenancePending=false;}});
   handle('host-update-install',async p=>{if(updatePending)throw Error('Update läuft bereits');if(quiz?.open||roundOpen||special?.phase==='select')throw Error('Bitte laufende Aufgabe zuerst schließen');updatePending=true;try{if(!updater.enabled)throw Error('GitHub-Anbindung fehlt');await snapshotNow();const result=await updater.install(p.zip);return result;}finally{updatePending=false;}});
 
-  socket.emit('state', {...publicState(),chat:chatConfig(),metrics:metricState(false,playerId(socket))});socket.emit('quiz-state',quizView(socket));sendTimer(socket);sendSpecial(socket);
+  socket.emit('state', stateFor(socket));socket.emit('quiz-state',quizView(socket));sendTimer(socket);sendSpecial(socket);
 
   socket.on('join-player', (input) => {
     if(updatePending){socket.emit('update-disconnect');socket.disconnect(true);return;}
@@ -616,7 +785,7 @@ const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(!a||
     if(socket.data.playerId){socket.emit('player-resume-failed',{message:'Bereits verbunden.'});return;}
     if(connectedPlayers.size>=100){socket.emit('player-resume-failed',{message:'Teilnehmerlimit erreicht.'});return;}
     const id=crypto.randomUUID(),token=newToken();
-    connectedPlayers.set(id,{id,name,score:0,teamId:'',lockedUntil:0,buzzerLocked:false,avatar:'',tribuneVisible:true,online:true});
+    connectedPlayers.set(id,{id,name,score:profiles.active().settings?.roundStartPoints||0,teamId:'',lockedUntil:0,buzzerLocked:false,avatar:'',tribuneVisible:true,online:true});
     playerTokens.set(id,tokenHash(token));
     if(balanceConfig)balances.set(id,balanceConfig.start);
     if(quiz?.open&&quiz.allPlayers&&!quiz.eligible.includes(id))quiz.eligible.push(id);
@@ -635,6 +804,8 @@ const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(!a||
 
     if(quiz && (quiz.mode!=='buzzer'||!quiz.open||!quiz.eligible.includes(playerId(socket))))return;
     const now = Date.now();
+    const attemptKey=quiz?.id||roundStart||'idle';if(attemptRound!==attemptKey){attemptRound=attemptKey;buzzAttempts.clear();}
+    const previousAttempt=buzzAttempts.get(playerId(socket));if(!previousAttempt||now-previousAttempt.at>200){const count=(previousAttempt?.count||0)+1;buzzAttempts.set(playerId(socket),{count,at:now});emitRule('buzz-attempt',{player:playerId(socket),count,timeMs:roundStart?now-roundStart:undefined});}
     const team = getTeam(player.teamId || '');
     if (player.buzzerLocked || team?.buzzerLocked) {
       socket.emit('buzz-disabled', { reason: player.buzzerLocked ? 'player' : 'team' });
@@ -696,7 +867,7 @@ const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(!a||
   });
 
   legacy('host-wrong-buzz', ({delay}={}) => {
-    if(!socket.data.isHost||buzzDelayTimer||!buzzes.length||quiz?.mode==='writebuzz')return;if(quiz?.wander||quiz?.hidden)return specialBuzzResult('wrong');
+    if(!socket.data.isHost||buzzDelayTimer||!buzzes.length||quiz?.mode==='writebuzz')return;if(quiz?.wander||quiz?.hidden)return specialBuzzResult('wrong',!!delay);
     const first=connectedPlayers.get(buzzes[0].socketId);
     if(first)first.buzzerLocked=true;
     buzzes=[]; answerTimerStartedAt=null; answerTimerBuzzSocketId='';
@@ -709,7 +880,8 @@ const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(!a||
   });
 
   legacy('host-start', () => {
-    if(quiz?.wander||quiz?.hidden||quiz?.mode==='multi')throw Error('Bitte Spezialmodus im Antwortsystem steuern');
+    if(quiz?.open&&quiz.mode!=='buzzer')throw Error('Buzzer nur bei Buzzeraufgaben verfügbar');
+    if(quiz?.open&&(quiz.wander||quiz.hidden)&&buzzes.length)throw Error('Bitte zuerst die Antwort bewerten');
     cancelBuzzDelay();
     buzzes = [];
     roundStart = Date.now();
@@ -720,7 +892,7 @@ const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(!a||
   });
 
   legacy('host-close', () => {
-    if(quiz?.wander||quiz?.hidden||quiz?.mode==='multi')throw Error('Bitte Spezialmodus im Antwortsystem steuern');
+    if(quiz?.open&&quiz.mode!=='buzzer')throw Error('Buzzer nur bei Buzzeraufgaben verfügbar');
     cancelBuzzDelay();
     roundOpen = false;
     broadcastState();
@@ -1025,6 +1197,6 @@ const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(!a||
 });
 
 const PORT = process.env.PORT || 3000;
-profiles.load().then(()=>{journal=Array.isArray(profiles.data.journal)?profiles.data.journal.slice(-journalLimit):[];journalAdd("INFO","System","Server gestartet",{version:VERSION});if(Array.isArray(profiles.active().settings?.teams))teams=structuredClone(profiles.active().settings.teams).map(t=>({...t,buzzerLocked:false}));restoreSession();return server.listen(PORT, () => {
+profiles.load().then(()=>{journal=Array.isArray(profiles.data.journal)?profiles.data.journal.slice(-journalLimit):[];journalAdd("INFO","System","Server gestartet",{version:VERSION});if(Array.isArray(profiles.active().settings?.teams))teams=structuredClone(profiles.active().settings.teams).map(t=>({...t,buzzerLocked:false}));restoreSession();automationSignal=null;signalDeck();return server.listen(PORT, () => {
   console.log(`SHOWLEX läuft auf Port ${PORT}`);
 });}).catch(e=>{console.error(e.message);process.exit(1);});

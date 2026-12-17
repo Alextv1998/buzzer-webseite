@@ -1,0 +1,1870 @@
+{
+  "actions": [
+    {
+      "group": "🔴 Buzzer",
+      "id": "buzzer-start",
+      "label": "Buzzer öffnen",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🔴 Buzzer",
+      "id": "buzzer-close",
+      "label": "Buzzer schließen",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🔴 Buzzer",
+      "id": "buzzer-reset",
+      "label": "Buzzer zurücksetzen",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🔴 Buzzer",
+      "id": "buzzer-lock",
+      "label": "Spieler sperren",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🔴 Buzzer",
+      "id": "buzzer-unlock",
+      "label": "Spieler entsperren",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🔴 Buzzer",
+      "id": "team-lock",
+      "label": "Team sperren",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Team",
+          "type": "team"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🔴 Buzzer",
+      "id": "team-unlock",
+      "label": "Team entsperren",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Team",
+          "type": "team"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🔴 Buzzer",
+      "id": "buzzer-unlock-all",
+      "label": "Alle Spielersperren aufheben",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🔴 Buzzer",
+      "id": "buzzer-wrong",
+      "label": "Falsche Antwort – sofort freigeben",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🔴 Buzzer",
+      "id": "buzzer-wrong-delay",
+      "label": "Falsche Antwort – verzögert freigeben",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🔴 Buzzer",
+      "id": "buzzer-right",
+      "label": "Richtige Antwort bestätigen",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🔴 Buzzer",
+      "id": "buzzer-penalty",
+      "label": "Frühstart-Strafe einstellen",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Sekunden",
+          "type": "number",
+          "default": 5
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🔴 Buzzer",
+      "id": "buzzer-penalty-toggle",
+      "label": "Frühstart-Strafe aktivieren/deaktivieren",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Einstellung",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🔴 Buzzer",
+      "id": "buzzer-times",
+      "label": "Buzzerzeiten ein-/ausblenden",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Einstellung",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🔴 Buzzer",
+      "id": "buzzer-sound",
+      "label": "Buzzer-Sound ein-/ausschalten",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Einstellung",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🔴 Buzzer",
+      "id": "buzzer-undo",
+      "label": "Buzz rückgängig machen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🔴 Buzzer",
+      "id": "buzzer-simulate",
+      "label": "Buzz eines Spielers simulieren",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        }
+      ],
+      "manual": true
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-add",
+      "label": "Punkte vergeben",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Ziel",
+          "type": "target"
+        },
+        {
+          "key": "value",
+          "label": "Wert",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-subtract",
+      "label": "Punkte abziehen",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Ziel",
+          "type": "target"
+        },
+        {
+          "key": "value",
+          "label": "Wert",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-set",
+      "label": "Punktestand setzen",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Ziel",
+          "type": "target"
+        },
+        {
+          "key": "value",
+          "label": "Wert",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-multiply",
+      "label": "Punkte multiplizieren",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Ziel",
+          "type": "target"
+        },
+        {
+          "key": "value",
+          "label": "Wert",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-divide",
+      "label": "Punkte dividieren",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Ziel",
+          "type": "target"
+        },
+        {
+          "key": "value",
+          "label": "Wert",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-reset",
+      "label": "Punktestand zurücksetzen",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Ziel",
+          "type": "target"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-step",
+      "label": "Punkte pro Klick einstellen",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "value",
+          "label": "Wert",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-transfer",
+      "label": "Punkte zwischen Spielern/Teams übertragen",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Ziel",
+          "type": "target"
+        },
+        {
+          "key": "other",
+          "label": "Zweiter Teilnehmer",
+          "type": "target"
+        },
+        {
+          "key": "value",
+          "label": "Wert",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-swap",
+      "label": "Punktestände tauschen",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Ziel",
+          "type": "target"
+        },
+        {
+          "key": "other",
+          "label": "Zweiter Teilnehmer",
+          "type": "target"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-random",
+      "label": "Zufällige Punktzahl vergeben",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Ziel",
+          "type": "target"
+        },
+        {
+          "key": "value",
+          "label": "Minimum",
+          "type": "number"
+        },
+        {
+          "key": "max",
+          "label": "Maximum",
+          "type": "number",
+          "default": 5
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-convert",
+      "label": "Wertung in andere Wertung umwandeln",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Ziel",
+          "type": "target"
+        },
+        {
+          "key": "other",
+          "label": "Zielwertung",
+          "type": "metric"
+        },
+        {
+          "key": "value",
+          "label": "Umrechnungsfaktor",
+          "type": "number",
+          "default": 1
+        },
+        {
+          "key": "flag",
+          "label": "Quelle abziehen?",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-placement",
+      "label": "Punkte nach Platzierung vergeben",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "value",
+          "label": "Platz (1 = erster)",
+          "type": "number",
+          "default": 1
+        },
+        {
+          "key": "max",
+          "label": "Punkte",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-formula",
+      "label": "Punkte anhand einer Formel setzen",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Ziel",
+          "type": "target"
+        },
+        {
+          "key": "formula",
+          "label": "Formel (x = aktueller Stand, v = Wert)",
+          "type": "text",
+          "default": "x*2+v"
+        },
+        {
+          "key": "value",
+          "label": "Wert",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-copy",
+      "label": "Punktestand kopieren",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Ziel",
+          "type": "target"
+        },
+        {
+          "key": "other",
+          "label": "Zweiter Teilnehmer",
+          "type": "target"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-sum",
+      "label": "Punkte aller Teilnehmer addieren (in Ziel schreiben)",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Ziel",
+          "type": "target"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-equalize",
+      "label": "Alle Punktestände angleichen",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "value",
+          "label": "Wert",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-multiplier",
+      "label": "Multiplikator setzen (1 = aus, nur Baukasten)",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "value",
+          "label": "Faktor",
+          "type": "number",
+          "default": 2
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-protect",
+      "label": "Punkte vor Verlust schützen (Baukasten)",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Ziel",
+          "type": "target"
+        },
+        {
+          "key": "flag",
+          "label": "Schutz",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-block",
+      "label": "Punkteänderungen sperren (Baukasten)",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Einstellung",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-undo",
+      "label": "Letzte Baukasten-Punkteänderung rückgängig machen",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-start",
+      "label": "Startpunktzahl ändern",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "value",
+          "label": "Wert",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-visible",
+      "label": "Wertung für Spieler ein-/ausblenden",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Sichtbarkeit",
+          "type": "visibility"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-obs",
+      "label": "Wertung für OBS ein-/ausblenden",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Einstellung",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-foreign",
+      "label": "Fremde Punktestände ein-/ausblenden",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Einstellung",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-ranking",
+      "label": "Rangliste ein-/ausblenden (Spieler)",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Einstellung",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-active",
+      "label": "Wertung aktivieren/deaktivieren (Baukasten)",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Einstellung",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-close",
+      "label": "Aufgabe schließen",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-reopen",
+      "label": "Aufgabe wieder öffnen",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-clear",
+      "label": "Aufgabe entfernen",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-reveal",
+      "label": "Auflösung starten",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-reveal-all",
+      "label": "Alle Antworten aufdecken",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-hide",
+      "label": "Antworten in OBS ausblenden",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-auto",
+      "label": "Automatisch bewerten",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-restart",
+      "label": "Aufgabe neu starten (Antworten löschen)",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-open",
+      "label": "Neue Aufgabe aus Text erstellen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Fragetext",
+          "type": "text"
+        },
+        {
+          "key": "other",
+          "label": "Antwortmodus",
+          "type": "mode"
+        },
+        {
+          "key": "value",
+          "label": "Richtig-Punkte",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "queue-start",
+      "label": "Vorbereitete Aufgabe starten",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Aufgabe",
+          "type": "queue"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "queue-next",
+      "label": "Nächste vorbereitete Aufgabe starten",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "queue-random",
+      "label": "Zufällige vorbereitete Aufgabe starten",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-reveal-one",
+      "label": "Antwort eines Spielers aufdecken",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-reveal-next",
+      "label": "Nächste Antwort aufdecken",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-permission",
+      "label": "Antworten für Spieler/Team freigeben oder sperren",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Ziel",
+          "type": "target"
+        },
+        {
+          "key": "flag",
+          "label": "Freigabe",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-grade-right",
+      "label": "Spielerantwort richtig werten",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-grade-wrong",
+      "label": "Spielerantwort falsch werten",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-grade-correct",
+      "label": "Spielerwertung korrigieren",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        },
+        {
+          "key": "flag",
+          "label": "Richtig?",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-change",
+      "label": "Antwortänderung erlauben/verbieten",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Einstellung",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-stage",
+      "label": "Antwortstufe in OBS anzeigen",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Stufe (1, 2, …)",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-points",
+      "label": "Punkte für richtige/falsche Antwort einstellen",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Richtig",
+          "type": "number",
+          "default": 1
+        },
+        {
+          "key": "max",
+          "label": "Falsch",
+          "type": "number"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-question",
+      "label": "Fragetext bearbeiten",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Text",
+          "type": "text"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "📝 Antwortsystem",
+      "id": "quiz-stage-visibility",
+      "label": "Antwortsichtbarkeit in OBS",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Sichtbarkeit",
+          "type": "stagevisibility"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "👥 Spieler & Teams",
+      "id": "player-rename",
+      "label": "Spieler umbenennen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        },
+        {
+          "key": "other",
+          "label": "Name",
+          "type": "text"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "👥 Spieler & Teams",
+      "id": "player-color",
+      "label": "Spielerfarbe ändern",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        },
+        {
+          "key": "other",
+          "label": "Farbe",
+          "type": "color"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "👥 Spieler & Teams",
+      "id": "player-team",
+      "label": "Spieler einem Team zuordnen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        },
+        {
+          "key": "other",
+          "label": "Team",
+          "type": "teamEmpty"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "👥 Spieler & Teams",
+      "id": "player-tribune",
+      "label": "Spieler in Tribüne zeigen/verbergen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        },
+        {
+          "key": "flag",
+          "label": "Sichtbar",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "👥 Spieler & Teams",
+      "id": "tribune-visible",
+      "label": "Tribüne ein-/ausblenden",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Einstellung",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "👥 Spieler & Teams",
+      "id": "team-rename",
+      "label": "Team umbenennen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Team",
+          "type": "team"
+        },
+        {
+          "key": "other",
+          "label": "Name",
+          "type": "text"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "👥 Spieler & Teams",
+      "id": "team-color",
+      "label": "Teamfarbe ändern",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Team",
+          "type": "team"
+        },
+        {
+          "key": "other",
+          "label": "Farbe",
+          "type": "color"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "👥 Spieler & Teams",
+      "id": "message",
+      "label": "Nachricht an Teilnehmer senden",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Ziel",
+          "type": "target"
+        },
+        {
+          "key": "other",
+          "label": "Nachricht",
+          "type": "text"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "⏱️ Timer",
+      "id": "timer-start",
+      "label": "Timer starten",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Timer",
+          "type": "timer"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "⏱️ Timer",
+      "id": "timer-pause",
+      "label": "Timer pausieren",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Timer",
+          "type": "timer"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "⏱️ Timer",
+      "id": "timer-reset",
+      "label": "Timer zurücksetzen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Timer",
+          "type": "timer"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "⏱️ Timer",
+      "id": "timer-configure",
+      "label": "Countdown einstellen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Timer",
+          "type": "timer"
+        },
+        {
+          "key": "value",
+          "label": "Sekunden",
+          "type": "number",
+          "default": 5
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "⏱️ Timer",
+      "id": "timer-up",
+      "label": "Stoppuhr einstellen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Timer",
+          "type": "timer"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "⏱️ Timer",
+      "id": "timer-adjust",
+      "label": "Zeit hinzufügen/abziehen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Timer",
+          "type": "timer"
+        },
+        {
+          "key": "value",
+          "label": "Sekunden",
+          "type": "number",
+          "default": 5
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "⏱️ Timer",
+      "id": "timer-share",
+      "label": "Timer für Spieler/OBS ein-/ausblenden",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Timer",
+          "type": "timer"
+        },
+        {
+          "key": "flag",
+          "label": "Spieler",
+          "type": "toggle"
+        },
+        {
+          "key": "other",
+          "label": "OBS",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "⏱️ Timer",
+      "id": "answer-timer",
+      "label": "Antworttimer einstellen",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Sekunden",
+          "type": "number",
+          "default": 5
+        },
+        {
+          "key": "flag",
+          "label": "Aktiv",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "⏱️ Timer",
+      "id": "answer-timer-reset",
+      "label": "Antworttimer zurücksetzen",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "⏱️ Timer",
+      "id": "answer-timer-restart",
+      "label": "Antworttimer erneut starten",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🔊 Soundboard",
+      "id": "sound",
+      "label": "Sound abspielen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Sound",
+          "type": "sound"
+        },
+        {
+          "key": "flag",
+          "label": "Auch Spieler",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎵 Medien",
+      "id": "media-play",
+      "label": "Medium abspielen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Medium",
+          "type": "media"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎵 Medien",
+      "id": "media-pause",
+      "label": "Medium pausieren",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🎵 Medien",
+      "id": "media-resume",
+      "label": "Medium fortsetzen",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🎵 Medien",
+      "id": "media-stop",
+      "label": "Medium stoppen",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🎵 Medien",
+      "id": "media-seek",
+      "label": "Medienposition einstellen",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Sekunden",
+          "type": "number",
+          "default": 5
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎵 Medien",
+      "id": "media-volume",
+      "label": "Medienlautstärke (%)",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Prozent",
+          "type": "number",
+          "default": 75
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎮 Spiele & besondere Spielmodi",
+      "id": "game-select",
+      "label": "Spiel aus Bibliothek übernehmen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spiel",
+          "type": "game"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎮 Spiele & besondere Spielmodi",
+      "id": "game-random",
+      "label": "Zufälliges Spiel übernehmen",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🎮 Spiele & besondere Spielmodi",
+      "id": "game-clear",
+      "label": "Aktuelles Spiel ausblenden",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🎮 Spiele & besondere Spielmodi",
+      "id": "wander-next",
+      "label": "Wandernde Frage – nächstes Wort",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🎮 Spiele & besondere Spielmodi",
+      "id": "special-right",
+      "label": "Besondere Frage richtig beantworten",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🎮 Spiele & besondere Spielmodi",
+      "id": "special-wrong",
+      "label": "Besondere Frage falsch beantworten",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🎮 Spiele & besondere Spielmodi",
+      "id": "special-end",
+      "label": "Besondere Frage beenden",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🎮 Spiele & besondere Spielmodi",
+      "id": "hidden-close",
+      "label": "Versteckte Frage – Anführerrunde schließen",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🎮 Spiele & besondere Spielmodi",
+      "id": "hidden-start",
+      "label": "Versteckte Frage eines Spielers starten",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "📺 OBS & Broadcast",
+      "id": "stage-drawing",
+      "label": "Live-Zeichnungen in OBS ein-/ausblenden",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Einstellung",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "📺 OBS & Broadcast",
+      "id": "stage-game",
+      "label": "Spieltitel in OBS ein-/ausblenden",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Einstellung",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "📺 OBS & Broadcast",
+      "id": "stage-style",
+      "label": "Spielerdarstellung in OBS ändern",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Stil",
+          "type": "style"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "📺 OBS & Broadcast",
+      "id": "broadcast-text",
+      "label": "Text in OBS veröffentlichen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Text",
+          "type": "text"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "📺 OBS & Broadcast",
+      "id": "broadcast-clear",
+      "label": "Alle Broadcasts ausblenden",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🎲 Zufall & Variablen",
+      "id": "delay",
+      "label": "Warten (Sekunden)",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Sekunden",
+          "type": "number",
+          "default": 5
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎲 Zufall & Variablen",
+      "id": "variable-set",
+      "label": "Variable setzen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Variable",
+          "type": "text"
+        },
+        {
+          "key": "value",
+          "label": "Wert",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎲 Zufall & Variablen",
+      "id": "variable-add",
+      "label": "Variable addieren",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Variable",
+          "type": "text"
+        },
+        {
+          "key": "value",
+          "label": "Wert",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎲 Zufall & Variablen",
+      "id": "variable-multiply",
+      "label": "Variable multiplizieren",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Variable",
+          "type": "text"
+        },
+        {
+          "key": "value",
+          "label": "Wert",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎲 Zufall & Variablen",
+      "id": "variable-delete",
+      "label": "Variable löschen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Variable",
+          "type": "text"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎲 Zufall & Variablen",
+      "id": "variable-random",
+      "label": "Zufallszahl in Variable speichern",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Variable",
+          "type": "text"
+        },
+        {
+          "key": "value",
+          "label": "Minimum",
+          "type": "number"
+        },
+        {
+          "key": "max",
+          "label": "Maximum",
+          "type": "number",
+          "default": 6
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎲 Zufall & Variablen",
+      "id": "variable-score",
+      "label": "Punktestand in Variable speichern",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Variable",
+          "type": "text"
+        },
+        {
+          "key": "metric",
+          "label": "Wertung",
+          "type": "metric"
+        },
+        {
+          "key": "other",
+          "label": "Teilnehmer",
+          "type": "target"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎲 Zufall & Variablen",
+      "id": "variable-player",
+      "label": "Zufälligen Spieler auslosen (Zielvariable)",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Variable",
+          "type": "text"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "⚙️ Ablaufsteuerung & Logbuch",
+      "id": "deck-run",
+      "label": "Anderen Steuerungsbutton ausführen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Button",
+          "type": "button"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "⚙️ Ablaufsteuerung & Logbuch",
+      "id": "deck-stop",
+      "label": "Ablauf stoppen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Ablauf",
+          "type": "deck"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "⚙️ Ablaufsteuerung & Logbuch",
+      "id": "deck-enable",
+      "label": "Button/Regel aktivieren oder deaktivieren",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Ablauf",
+          "type": "deck"
+        },
+        {
+          "key": "flag",
+          "label": "Aktiv",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "⚙️ Ablaufsteuerung & Logbuch",
+      "id": "journal-note",
+      "label": "Notiz im Logbuch",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Text",
+          "type": "text"
+        }
+      ],
+      "manual": false
+    }
+  ],
+  "triggers": [
+    {
+      "group": "Buzzer",
+      "id": "first-buzz",
+      "label": "Erster Buzz"
+    },
+    {
+      "group": "Buzzer",
+      "id": "buzz",
+      "label": "Buzz eines Spielers"
+    },
+    {
+      "group": "Buzzer",
+      "id": "buzz-attempt",
+      "label": "Buzzversuch (Anzahl pro Spieler)"
+    },
+    {
+      "group": "Buzzer",
+      "id": "early-buzz",
+      "label": "Frühstart"
+    },
+    {
+      "group": "Buzzer",
+      "id": "buzzer-open",
+      "label": "Buzzer geöffnet"
+    },
+    {
+      "group": "Buzzer",
+      "id": "buzzer-close",
+      "label": "Buzzer geschlossen"
+    },
+    {
+      "group": "Punkte",
+      "id": "score-change",
+      "label": "Punkte geändert"
+    },
+    {
+      "group": "Punkte",
+      "id": "score-add",
+      "label": "Punkte vergeben"
+    },
+    {
+      "group": "Punkte",
+      "id": "score-subtract",
+      "label": "Punkte abgezogen"
+    },
+    {
+      "group": "Punkte",
+      "id": "score-zero",
+      "label": "Null Punkte erreicht"
+    },
+    {
+      "group": "Punkte",
+      "id": "score-threshold-up",
+      "label": "Punkteschwelle erreicht"
+    },
+    {
+      "group": "Punkte",
+      "id": "score-threshold-down",
+      "label": "Punkteschwelle unterschritten"
+    },
+    {
+      "group": "Punkte",
+      "id": "score-leader",
+      "label": "Führungswechsel"
+    },
+    {
+      "group": "Punkte",
+      "id": "score-tie",
+      "label": "Gleichstand"
+    },
+    {
+      "group": "Punkte",
+      "id": "score-rank",
+      "label": "Platzierung geändert"
+    },
+    {
+      "group": "Punkte",
+      "id": "score-gap",
+      "label": "Punkteabstand geändert"
+    },
+    {
+      "group": "Antwortsystem",
+      "id": "quiz-open",
+      "label": "Aufgabe geöffnet"
+    },
+    {
+      "group": "Antwortsystem",
+      "id": "quiz-close",
+      "label": "Aufgabe geschlossen"
+    },
+    {
+      "group": "Antwortsystem",
+      "id": "quiz-submit",
+      "label": "Antwort eingeloggt"
+    },
+    {
+      "group": "Antwortsystem",
+      "id": "quiz-all-submit",
+      "label": "Alle haben eingeloggt"
+    },
+    {
+      "group": "Antwortsystem",
+      "id": "quiz-grade",
+      "label": "Antwort bewertet"
+    },
+    {
+      "group": "Antwortsystem",
+      "id": "quiz-correct",
+      "label": "Richtige Antwort"
+    },
+    {
+      "group": "Antwortsystem",
+      "id": "quiz-wrong",
+      "label": "Falsche Antwort"
+    },
+    {
+      "group": "Antwortsystem",
+      "id": "quiz-reveal",
+      "label": "Aufgabe aufgelöst"
+    },
+    {
+      "group": "Timer, Spieler, Medien & Spiel",
+      "id": "timer-end",
+      "label": "Timer abgelaufen"
+    },
+    {
+      "group": "Timer, Spieler, Medien & Spiel",
+      "id": "timer-start",
+      "label": "Timer gestartet"
+    },
+    {
+      "group": "Timer, Spieler, Medien & Spiel",
+      "id": "timer-pause",
+      "label": "Timer pausiert"
+    },
+    {
+      "group": "Timer, Spieler, Medien & Spiel",
+      "id": "player-join",
+      "label": "Spieler beigetreten"
+    },
+    {
+      "group": "Timer, Spieler, Medien & Spiel",
+      "id": "player-offline",
+      "label": "Spieler offline"
+    },
+    {
+      "group": "Timer, Spieler, Medien & Spiel",
+      "id": "player-resume",
+      "label": "Spieler wieder verbunden"
+    },
+    {
+      "group": "Timer, Spieler, Medien & Spiel",
+      "id": "game-change",
+      "label": "Spiel gewechselt"
+    },
+    {
+      "group": "Timer, Spieler, Medien & Spiel",
+      "id": "media-end",
+      "label": "Medium beendet"
+    },
+    {
+      "group": "Timer, Spieler, Medien & Spiel",
+      "id": "variable-change",
+      "label": "Variable geändert"
+    }
+  ]
+}
