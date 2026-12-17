@@ -1698,6 +1698,91 @@
         }
       ],
       "manual": false
+    },
+    {
+      "group": "🏆 Wertungen",
+      "id": "rank-reward",
+      "label": "Platzierung in anderer Wertung belohnen",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Rangliste aus",
+          "type": "metric",
+          "default": "round"
+        },
+        {
+          "key": "other",
+          "label": "Belohnungswertung",
+          "type": "metric"
+        },
+        {
+          "key": "rank",
+          "label": "Platz",
+          "type": "number",
+          "default": 1
+        },
+        {
+          "key": "value",
+          "label": "Belohnung",
+          "type": "number",
+          "default": 1
+        },
+        {
+          "key": "tie",
+          "label": "Gleichstand",
+          "type": "ranktie",
+          "default": "all"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🖥 Bühne",
+      "id": "neutral-show",
+      "label": "Neutrale Ansicht steuern",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Ansicht",
+          "type": "neutralmode",
+          "default": "auto"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎲 Einsatzspiele",
+      "id": "wager-control",
+      "label": "Einsatzspiel steuern",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Aktion",
+          "type": "wageraction",
+          "default": "close"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🖥 Bühne",
+      "id": "neutral-select",
+      "label": "Bestimmte neutrale Ansicht anzeigen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Ziel",
+          "type": "neutralaudience",
+          "default": "both"
+        },
+        {
+          "key": "other",
+          "label": "Ansicht",
+          "type": "neutralview",
+          "default": "game"
+        }
+      ],
+      "manual": false
     }
   ],
   "triggers": [
@@ -1865,6 +1950,21 @@
       "group": "Timer, Spieler, Medien & Spiel",
       "id": "variable-change",
       "label": "Variable geändert"
+    },
+    {
+      "id": "wager-open",
+      "label": "Einsatzfrage geöffnet",
+      "group": "Einsatzspiele"
+    },
+    {
+      "id": "wager-close",
+      "label": "Einsätze geschlossen",
+      "group": "Einsatzspiele"
+    },
+    {
+      "id": "wager-settled",
+      "label": "Einsatzfrage gewertet",
+      "group": "Einsatzspiele"
     }
   ]
 }

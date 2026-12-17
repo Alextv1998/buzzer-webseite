@@ -1,7 +1,7 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SHOWLEX Medien – OBS</title><style>
 html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden}#media{width:100%;height:100%;object-fit:contain;display:block}#media[hidden]{display:none}#debug{position:fixed;bottom:0;left:0;color:white;background:#202938;font:16px system-ui;padding:8px}#debug[hidden]{display:none}
-</style></head><body><main id="box"></main><div id="debug" hidden></div><script src="/socket.io/socket.io.js"></script><script>
-const sock=io(),box=document.getElementById('box'),debug=document.getElementById('debug'),params=new URLSearchParams(location.search);debug.hidden=!params.has('debug');let current=null,node=null;
+</style></head><body><main id="box"></main><div id="debug" hidden></div><script src="/socket.io/socket.io.js"></script><script src="neutral39.js"></script><script>
+const sock=io(window.showlexSocketOptions),box=document.getElementById('box'),debug=document.getElementById('debug'),params=new URLSearchParams(location.search);debug.hidden=!params.has('debug');let current=null,node=null;
 function status(s){debug.textContent=s}
 function apply(m){const changed=!current||!m||current.id!==m.id||current.url!==m.url;const previous=current;current=m;if(!m){if(node?.pause)node.pause();box.replaceChildren();node=null;status('Kein Medium');return;}
  if(changed){if(node?.pause)node.pause();box.replaceChildren();node=document.createElement(m.type==='image'?'img':m.type);node.id='media';node.src=m.url;node.autoplay=false;node.playsInline=true;node.controls=false;box.append(node);if(node.tagName!=='IMG'){node.preload='auto';node.addEventListener('loadedmetadata',()=>sync(true));node.addEventListener('error',()=>status('Medium konnte nicht geladen werden'));}}
