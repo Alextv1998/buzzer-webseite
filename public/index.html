@@ -234,7 +234,7 @@
     }
   #hostLogin .controls {align-items:center;} #hostLogin .controls button {margin:0;min-height:48px;}
 
-.show-admin{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-bottom:12px;position:relative;z-index:1000}.show-admin details{position:relative}.show-admin summary{cursor:pointer;list-style:none;padding:8px 16px;border:1px solid #424958;border-radius:10px;font-size:24px}.show-admin summary::-webkit-details-marker{display:none}.admin-dropdown{position:absolute;right:0;top:100%;width:min(300px,80vw);padding:12px;background:#1b2230;border:1px solid #424958;border-radius:12px;display:grid;gap:8px;box-shadow:0 12px 30px #0008}.admin-dropdown button,.admin-dropdown select{width:100%;margin:0}.admin-dropdown span{font-size:12px;overflow-wrap:anywhere}#hostLogin .controls button{height:48px;box-sizing:border-box;align-self:center;transform:none}
+.show-admin{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-bottom:12px;position:relative;z-index:1000}.show-admin details{position:relative}.show-admin summary{cursor:pointer;list-style:none;padding:8px 16px;border:1px solid #424958;border-radius:10px;font-size:24px}.show-admin summary::-webkit-details-marker{display:none}.admin-dropdown{position:fixed;left:8px;top:8px;right:auto;box-sizing:border-box;width:min(330px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:12px;background:#1b2230;border:1px solid #424958;border-radius:12px;display:grid;gap:8px;box-shadow:0 12px 30px #0008}.admin-dropdown button,.admin-dropdown select{box-sizing:border-box;width:100%;min-width:0;margin:0}.admin-dropdown button{white-space:normal;overflow-wrap:anywhere;flex-shrink:0}.admin-dropdown span{font-size:12px;overflow-wrap:anywhere}#hostLogin .controls button{height:48px;box-sizing:border-box;align-self:center;transform:none}
 
 /* Keep the layout controls and administration menu in one aligned toolbar. */
 #hostView .host-topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
@@ -350,7 +350,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
           <button id="resetLayout" class="small-button">Layout zurücksetzen</button>
           <div class="panel-manager"><select id="hiddenPanelSelect" aria-label="Panel hinzufügen"><option value="">Panel hinzufügen …</option></select><button id="restorePanel" class="small-button">Hinzufügen</button></div>
         </div>
-        <div class="show-admin"><span id="profileStatus"></span><details id="adminMenu"><summary aria-label="Verwaltungsmenü">☰</summary><div class="admin-dropdown"><select id="showProfile"></select><button id="showSelect">Show öffnen</button><button id="showCreate">Neu</button><button id="showDuplicate">Duplizieren</button><button id="showRename">Show einstellen</button><button id="showDelete">Löschen</button><button id="showBackup">Backup</button><button id="showUpdate">Update installieren</button><input id="updateFile" type="file" accept=".zip" hidden><button id="serverRestart">Server neu starten</button><button id="serverDeploy">Neuesten Commit deployen</button><span id="systemStatus" role="status"></span></div></details></div>
+        <div class="show-admin"><span id="profileStatus"></span><details id="adminMenu"><summary aria-label="Verwaltungsmenü">☰</summary><div class="admin-dropdown"><select id="showProfile"></select><button id="showSelect">Show öffnen</button><button id="showCreate">Neu</button><button id="showDuplicate">Duplizieren</button><button id="showTitleMenu41">Showtitel ändern</button><button id="showRename">Showprofil einstellen</button><button id="showDelete">Löschen</button><button id="showBackup">Backup</button><button id="showUpdate">Update installieren</button><input id="updateFile" type="file" accept=".zip" hidden><button id="serverRestart">Server neu starten</button><button id="serverDeploy">Neuesten Commit deployen</button><span id="systemStatus" role="status"></span></div></details></div>
       </div>
 
       <div class="workspace-bar">
@@ -463,7 +463,17 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
     </section>
   </main>
 
-  <script src="/socket.io/socket.io.js"></script><script src="neutral39.js"></script>
+  <dialog id="showTitleDialog42" class="task-editor" style="box-sizing:border-box;width:min(460px,calc(100vw - 24px));">
+  <form id="showTitleForm42">
+    <h3 style="margin:0">Showtitel ändern</h3>
+    <label for="showTitleInput42">Neuer Showtitel</label>
+    <input id="showTitleInput42" type="text" maxlength="80" required autocomplete="off" style="width:100%;box-sizing:border-box">
+    <p class="small" style="margin:0">Ändert nur den Titel der aktiven Show. Spieler, Punkte und Layout bleiben erhalten.</p>
+    <div id="showTitleStatus42" role="status" aria-live="polite"></div>
+    <div class="controls"><button id="showTitleSave42" type="submit">Speichern</button><button id="showTitleCancel42" type="button">Schließen</button></div>
+  </form>
+</dialog>
+<script src="/socket.io/socket.io.js"></script><script src="neutral39.js"></script>
   <script>
     const socket = io(window.showlexSocketOptions); const labStorage=showlexStorage(localStorage),labSession=showlexStorage(sessionStorage);
     const rawEmit=socket.emit.bind(socket);
@@ -965,7 +975,51 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
     async function watchDeployment(previous,expected){const end=Date.now()+600000;while(Date.now()<end){await new Promise(r=>setTimeout(r,5000));try{const v=await readVersion();if(previous&&v.boot!==previous.boot&&(!expected||v.version===expected)){location.reload();return;}}catch(_){} }alert('Serverwechsel noch nicht bestätigt. Bitte Render prüfen.');}
     async function maintenance(action){if(!confirm('Serveraktion starten? Laufende Sitzungsdaten gehen bei einem Neustart verloren.'))return;try{saveDashboardLayout();await saveChain;if($('profileStatus').textContent.startsWith('Speicherfehler'))throw Error('Layout konnte nicht gespeichert werden');const old=await readVersion();await rpc('host-maintenance',{action});$('systemStatus').textContent='Serveraktion gestartet – warte auf neue Instanz …';watchDeployment(old);}catch(e){alert(e.message);}}
     $('serverRestart').onclick=()=>maintenance('restart');$('serverDeploy').onclick=()=>maintenance('deploy');
-    document.addEventListener('click',e=>{if(!$('adminMenu').contains(e.target))$('adminMenu').open=false;});
+    const adminDetails=$('adminMenu'),adminDropdown=adminDetails.querySelector('.admin-dropdown'),adminSummary=adminDetails.querySelector('summary');
+    function positionAdminMenu(){
+      if(!adminDetails.open)return;
+      const r=adminSummary.getBoundingClientRect(),pad=8,w=document.documentElement.clientWidth,h=window.innerHeight;
+      adminDropdown.style.maxHeight=Math.max(0,h-2*pad)+'px';
+      const width=adminDropdown.getBoundingClientRect().width,desired=adminDropdown.scrollHeight+2;
+      const below=Math.max(0,h-pad-r.bottom-6),above=Math.max(0,r.top-pad-6);
+      const opensAbove=desired>below&&above>below;
+      const available=opensAbove?above:below;
+      const height=Math.min(desired,Math.max(0,available));
+      adminDropdown.style.maxHeight=Math.max(0,available)+'px';
+      adminDropdown.style.left=Math.max(pad,Math.min(r.right-width,w-width-pad))+'px';
+      adminDropdown.style.top=Math.max(pad,opensAbove?r.top-6-height:r.bottom+6)+'px';
+    }
+    adminDetails.addEventListener('toggle',positionAdminMenu);
+    window.addEventListener('resize',positionAdminMenu);
+    window.addEventListener('scroll',positionAdminMenu,{passive:true});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&adminDetails.open){adminDetails.open=false;adminSummary.focus();}});
+    document.addEventListener('click',e=>{if(!adminDetails.contains(e.target))adminDetails.open=false;});
+    function openShowTitle42(){
+      adminDetails.open=false;
+      const d=$('showTitleDialog42'),input=$('showTitleInput42');
+      if(d.open)return;
+      input.value=state.showName||$('activeShowName').textContent||'';
+      $('showTitleStatus42').textContent='';
+      $('showTitleSave42').disabled=false;
+      d.showModal();input.focus();input.select();
+    }
+    $('showTitleMenu41').onclick=openShowTitle42;
+    $('showTitle40').onclick=openShowTitle42;
+    $('showTitleCancel42').onclick=()=>$('showTitleDialog42').close();
+    $('showTitleForm42').addEventListener('submit',async e=>{
+      e.preventDefault();
+      const input=$('showTitleInput42'),status=$('showTitleStatus42'),button=$('showTitleSave42'),name=input.value.trim();
+      if(!name){status.textContent='Bitte einen Showtitel eingeben.';input.focus();return;}
+      button.disabled=true;status.textContent='Wird gespeichert …';
+      try{
+        const r=await rpc('host-show-title40',{name});
+        const select=$('showProfile');
+        if(Array.isArray(r.profiles)){select.replaceChildren(...r.profiles.map(x=>new Option(x.name,x.id)));select.value=r.active;}
+        $('activeShowName').textContent=r.showName||name;
+        status.textContent='✓ Showtitel gespeichert.';
+      }catch(err){status.textContent='Speichern fehlgeschlagen: '+err.message;}
+      finally{button.disabled=false;}
+    });
     function rpc(event,payload={}){return acknowledged(event,payload);}
     async function profileAction(action,id,name,color){try{saveDashboardLayout();profileSwitching=true;await saveChain;await rpc('host-profile-action',{action,id,name,color});if(action==='reset'&&id==='musiklex'){for(const k of [LAYOUT_STATE_KEY,LAYOUT_BACKUP_KEY,'buzzer-dashboard-layout-v3','buzzer-workspaces-v1','buzzer-layout-locked'])labStorage.removeItem(k);}location.reload();}catch(e){profileSwitching=false;alert(e.message);}}
     $('showSelect').onclick=()=>profileAction('select',$('showProfile').value);
@@ -1713,7 +1767,7 @@ function loadJournal(){socket.emit('host-journal-get',{},r=>{if(!r?.ok){$('journ
 socket.on('host-journal-entry',e=>{journalEntries.push(e);journalEntries=journalEntries.slice(-1500);if(!$('float-journal').hidden)paintJournal();});socket.on('host-journal-warning',m=>{$('journalStatus').textContent=m;});$('float-journal-btn').addEventListener('click',loadJournal);$('journalRefresh').onclick=loadJournal;$('journalSearch').oninput=paintJournal;$('journalLevel').onchange=paintJournal;$('journalExport').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(journalEntries,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='SHOWLEX-Logbuch.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
 </script>
 <script>
-// SHOWLEX 1.3.40: timer, question variants and staged answers.
+// SHOWLEX 1.3.42: timer, question variants and staged answers.
 let generalTimerView=null,generalTimerAt=performance.now(),specialView=null,specialTicker=null,hiddenBusy=false;
 function timerSeconds(ms){const secs=Math.max(0,Math.ceil(ms/1000));const h=Math.floor(secs/3600),m=Math.floor(secs/60)%60,s=secs%60;return (h?String(h).padStart(2,'0')+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
 function generalPaint(){
@@ -4006,5 +4060,5 @@ async function statsLoad(){if(role!=='host')return;const r=await qcall('host-sta
 socket.on('host-auth-result',r=>{if(r.ok)statsLoad();});
 
 </script>
-<script src="host39.js"></script><script>document.getElementById("wager40Shortcut").onclick=()=>{const c=document.querySelector('.dash-card[data-card="specialmodes"]:not([data-origin])');if(c){switchWorkspace(c.dataset.tabId);c.classList.remove("panel-hidden","panel-collapsed");c.scrollIntoView({block:"start"});updateDashboardHeight();}};</script></body>
+<script src="host39.js?v=1.3.42"></script><script>document.getElementById("wager40Shortcut").onclick=()=>{const c=document.querySelector('.dash-card[data-card="specialmodes"]:not([data-origin])');if(c){switchWorkspace(c.dataset.tabId);c.classList.remove("panel-hidden","panel-collapsed");c.scrollIntoView({block:"start"});updateDashboardHeight();}};</script></body>
 </html>

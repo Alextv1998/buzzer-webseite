@@ -16,7 +16,6 @@ function currency(root=rootId('currency39Content')){
 }
 function currencyDialog(){const a=advancedDialog('Punktesichtbarkeit');if(!a)return;const {d,f}=a;const matrix=qel('div',undefined,f);matrix.id='currency40DialogMatrix';currency(matrix);qb(f,'Schließen',()=>d.close());d.showModal();}
 rootId('currency40Open').onclick=currencyDialog;
-rootId('showTitle40').onclick=async()=>{const name=prompt('Neuer Titel der Show',state.showName||'');if(name?.trim()){const r=await call('host-show-title40',{name});if(r){const select=rootId('showProfile');select.replaceChildren(...r.profiles.map(x=>new Option(x.name,x.id)));select.value=r.active;}}};
 function rankDialog(){
  const a=advancedDialog('Platzierung belohnen');if(!a)return;const {d,f}=a,g=grid(f),source=select(g,'Rangliste aus',metricChoices(),'round'),dest=select(g,'Belohnungswertung',metricChoices(),(state.metrics||[]).find(m=>m.name.toLowerCase().includes('krone'))?.id||'round'),rank=field(g,'Platz',1,'number'),value=field(g,'Belohnung',1,'number'),tie=select(g,'Bei Gleichstand',[['all','Alle auf diesem Platz'],['skip','Niemand'],['single','Stechen erforderlich']],'all');
  qb(f,'Belohnung jetzt vergeben',async()=>{if(await call('host-rank-reward39',{metric:source.value,other:dest.value,rank:+rank.value,value:+value.value,tie:tie.value}))d.close();});qb(f,'Schließen',()=>d.close());d.showModal();
