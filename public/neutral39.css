@@ -3,7 +3,7 @@
 
 #playerMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;margin:12px 0}#playerMetrics[hidden]{display:none!important}.lab40-scorecard{padding:10px 12px;border:1px solid #39465a;border-radius:9px;display:grid;gap:4px;overflow-wrap:anywhere}.lab40-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}.lab40-card{border:1px solid #475569;background:#11182799;border-radius:12px;padding:12px;display:grid;gap:8px;min-width:0}.lab40-card p{margin:0}.lab40-slider{min-width:0;display:grid;gap:6px;padding:8px}.lab40-slider input{width:100%}.lab40-regie{position:fixed;right:16px;top:80px;width:min(460px,calc(100vw - 32px));max-height:85vh;overflow:auto;z-index:5000;background:#111827;border:2px solid #64748b;border-radius:14px;padding:14px;box-shadow:0 12px 30px #0009}.lab40-regie[hidden]{display:none}#labRegieBody{display:grid;gap:10px;margin-top:12px}.lab40-card button{min-height:36px}
 
-/* 1.3.43 – category shortcuts and modular answer system */
+/* 1.3.44 – category shortcuts and modular answer system */
 .float-launch button[hidden],.answer43-detached[hidden],#quizCategory43[hidden],.cat43-buttons[hidden],#command43Player[hidden],#command43PlayerNotice[hidden]{display:none!important}
 #float-category-btn{max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 #float-category{max-width:calc(100vw - 16px)}
@@ -35,7 +35,7 @@
 .command43-group{display:grid;gap:9px;margin:8px 0 15px}
 .command43-buttons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .command43-buttons button{min-height:56px;color:white;font-size:clamp(15px,3vw,23px);font-weight:750;overflow-wrap:anywhere;padding:10px 5px}
-.command43-buttons button:disabled{opacity:.55}
+.command43-buttons button:disabled,.command43-buttons input:disabled{background:#475569!important;color:#cbd5e1!important;border-color:#64748b!important;opacity:.65;cursor:not-allowed;filter:none;transform:none;outline:none}
 .command43-buttons button.pressed43{outline:3px solid #fff;filter:brightness(1.25);transform:scale(.97)}
 .command43-text{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .command43-text input{flex:1;min-width:90px}
@@ -44,3 +44,5 @@
 .command43-board-edit{display:grid;gap:8px}
 .command43-board-edit .lab40-card{padding:10px}
 @media(max-width:600px){#command43Player{padding:10px}.command43-buttons{gap:7px}.command43-buttons button{min-height:48px}.float-launch{max-width:calc(100vw - 24px);flex-wrap:wrap;justify-content:flex-end;gap:5px}}
+
+.command44-action{overflow-wrap:anywhere;white-space:normal;line-height:1.45}
