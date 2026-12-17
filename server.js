@@ -835,7 +835,7 @@ function labMonitor(){
 if(isLab){setInterval(()=>{try{labMonitor();}catch(e){labRecord('error','','Diagnose: '+e.message);}},3000).unref();process.on('disconnect',()=>process.exit(0));setInterval(()=>{if(labOptions.paused)return;const now=Date.now(),phase=labPhaseKey();for(const [id,b] of labBots){const p=connectedPlayers.get(id);if(!p)continue;if(b.reconnectAt&&b.reconnectAt<=now){p.online=true;delete p.offlineSince;delete b.reconnectAt;broadcastState();}if(b.phase!==phase){b.phase=phase;b.next=now+labDelay(b);}if(b.auto&&b.next<=now&&b.skip!==phase){b.next=now+labDelay(b);botAct(id,'auto').catch(e=>{if(!/Buzzer|freigegeben|bereits|gesperrt/i.test(e.message))labRecord('error',id,e.message);});}}
  if((labOptions.events||labOptions.mode==='stress')&&now-labLastEvent>Math.max(5000,35000/labOptions.speed)&&labBots.size){labLastEvent=now;try{labEvent('random');}catch{}}},300).unref();}
 
-// 1.3.44 – independently timed command game. Only the server knows the expected action.
+// 1.3.45 – independently timed command game. Only the server knows the expected action.
 let command43=null,command43Timer=null,command43Auto=null;
 const cmdNum=(v,d,min,max)=>v!==''&&v!=null&&Number.isFinite(+v)?Math.max(min,Math.min(max,+v)):d;
 const cmdText=(v,n=160)=>String(v??'').trim().slice(0,n);
@@ -853,30 +853,43 @@ function cmdConfig(v={}){
  return {name:cmdText(v.name,80)||'Auf mein Kommando!',prefix:cmdText(v.prefix,60)||'Alex says',lives:Math.round(cmdNum(v.lives,3,1,100)),maxLives:Math.round(Math.max(cmdNum(v.lives,3,1,100),cmdNum(v.maxLives,5,1,100))),mode:v.mode==='points'?'points':'lives',metric:cmdText(v.metric,80)||'round',penalty:cmdNum(v.penalty,1,0.01,1000),seconds:cmdNum(v.seconds,10,.5,120),tolerance:cmdNum(v.tolerance,.5,0,120),slow:['none','fastest','previous','always'].includes(v.slow)?v.slow:'none',timeout:v.timeout==='manual'?'manual':'all',reveal:['instant','after','secret'].includes(v.reveal)?v.reveal:'after',streak:Math.round(cmdNum(v.streak,0,0,100)),streakReward:Math.round(cmdNum(v.streakReward,1,1,100)),specialReward:!!v.specialReward,revive:!!v.revive,trapReward:Math.round(cmdNum(v.trapReward,0,0,100)),showTimes:v.showTimes!==false,showActions:v.showActions!==false,showOthers:v.showOthers!==false,showSolution:v.showSolution!==false,autoShorten:cmdNum(v.autoShorten,0,0,30),autoComplex:!!v.autoComplex,shuffle:!!v.shuffle,decoys:!!v.decoys,shuffleColors:!!v.shuffleColors,shuffleLabels:!!v.shuffleLabels,hideUnused:!!v.hideUnused,mislead:!!v.mislead,mixDelivery:!!v.mixDelivery,background:safeColor(v.background,'#202938'),board:distinct.length?distinct:cmdDefaultBoard(),autoMin:cmdNum(v.autoMin,2,.5,60),autoMax:cmdNum(v.autoMax,5,.5,60)};
 }
 function cmdSaved(){const s=profiles.active().settings?.command43||{};return {config:cmdConfig(s.config),library:Array.isArray(s.library)?s.library:[],templates:Array.isArray(s.templates)?s.templates:[],ruleLibrary:Array.isArray(s.ruleLibrary)?s.ruleLibrary:[]};}
-function cmdSteps(v){if(!Array.isArray(v))return [];return v.slice(0,24).map(x=>({key:cmdText(x.key,40),value:cmdText(x.value,200),hold:cmdNum(x.hold,0,0,30)})).filter(x=>x.key);}
+function cmdSteps(v){if(!Array.isArray(v))return [];return v.slice(0,24).map(x=>({key:cmdText(x.key,40),value:cmdText(x.value,200),hold:cmdNum(x.hold,0,0,30),...(x.negations!=null&&x.negations!==''?{negations:Math.round(cmdNum(x.negations,0,0,20))}:{})})).filter(x=>x.key);}
 function cmdInstruction(p={}){return {id:cmdText(p.id,60)||cmdId(),text:cmdText(p.text,600),prefix:p.prefix!==false,delivery:p.delivery==='oral'?'oral':'written',negations:Math.round(cmdNum(p.negations,0,0,20)),literal:!!p.literal,steps:cmdSteps(p.steps),condition:cmdText(p.condition,7),otherwise:cmdSteps(p.otherwise),reward:Math.round(cmdNum(p.reward,0,0,100)),difficulty:Math.round(cmdNum(p.difficulty,1,1,10)),seconds:cmdNum(p.seconds,0,0,120)};}
 function cmdRule(p={}){return {id:cmdText(p.id,60)||cmdId(),text:cmdText(p.text,400),kind:['swap','repeat','reverse','append','forbid','shift','delay','invert','manual'].includes(p.kind)?p.kind:'manual',a:cmdText(p.a,40),b:cmdText(p.b,40),n:cmdNum(p.n,2,0,30)};}
 function cmdConflict(a,b){if(a.kind==='manual'||b.kind==='manual')return false;if(a.kind===b.kind){if(a.kind==='swap')return [a.a,a.b].some(x=>[b.a,b.b].includes(x));if(a.kind==='forbid')return a.a===b.a;return true;}return (a.kind==='forbid'&&[b.a,b.b].includes(a.a))||(b.kind==='forbid'&&[a.a,a.b].includes(b.a));}
+function cmdKeys(step){return Array.isArray(step.keys)?step.keys:[step.key];}
 function cmdExpected(ins,config,rules){
  let valid=ins.prefix,steps=ins.condition?(config.background===ins.condition?ins.steps:ins.otherwise):ins.steps;
  steps=steps.map(x=>({...x}));let delay=0;
  if(!ins.literal){for(const rule of rules){if(rule.kind==='invert')valid=!valid;if(rule.kind==='delay')delay=Math.max(delay,rule.n);}}
- if(!valid||ins.negations%2===1)return {steps:[],delay:0,valid:false};
- if(ins.literal)return {steps,delay:0,valid:true};
- for(const r of rules){
-  if(r.kind==='swap')steps=steps.map(x=>({...x,key:x.key===r.a?r.b:x.key===r.b?r.a:x.key}));
-  if(r.kind==='repeat')steps=steps.flatMap(x=>Array.from({length:Math.max(1,Math.min(5,Math.round(r.n)))},()=>({...x}))).slice(0,60);
+ // A missing (or explicitly inverted) command prefix is a trap, not a negation.
+ if(!valid)return {steps:[],delay:0,valid:false,count:Math.max(1,steps.length)};
+ if(!steps.length)throw Error('Mit Befehlsformulierung muss mindestens eine Aktion festgelegt werden.');
+ // Negation means another action in the SAME group; the number of negations determines parity.
+ steps=steps.map(x=>{
+  const base=config.board.find(b=>b.id===x.key);if(!base)throw Error('Erwartete Aktion fehlt im Aktionsfeld');
+  const negative=(x.negations??ins.negations)%2===1;
+  const keys=negative?config.board.filter(b=>b.group===base.group&&b.id!==base.id&&b.id!=='text').map(b=>b.id):[x.key];
+  if(!keys.length)throw Error('Keine alternative Aktion in der Gruppe „'+base.group+'“ vorhanden.');
+  return {...x,keys};
+ });
+ const transform=(x,fn)=>({...x,key:fn(x.key),keys:[...new Set(cmdKeys(x).map(fn))]});
+ if(!ins.literal)for(const r of rules){
+  if(r.kind==='swap')steps=steps.map(x=>transform(x,key=>key===r.a?r.b:key===r.b?r.a:key));
+  if(r.kind==='repeat')steps=steps.flatMap(x=>Array.from({length:Math.max(1,Math.min(5,Math.round(r.n)))},()=>({...x,keys:[...cmdKeys(x)]}))).slice(0,60);
   if(r.kind==='reverse')steps.reverse();
-  if(r.kind==='append'&&r.a&&steps.length)steps.push({key:r.a,value:'',hold:0});
-  if(r.kind==='forbid')steps=steps.filter(x=>x.key!==r.a);
-  if(r.kind==='shift')steps=steps.map(x=>/^n[0-9]$/.test(x.key)?{...x,key:'n'+((Number(x.key[1])+Math.round(r.n))%10)}:x);
+  if(r.kind==='append'&&r.a&&steps.length)steps.push({key:r.a,keys:[r.a],value:'',hold:0});
+  if(r.kind==='forbid'){steps=steps.map(x=>({...x,keys:cmdKeys(x).filter(k=>k!==r.a)})).filter(x=>x.keys.length);}
+  if(r.kind==='shift')steps=steps.map(x=>transform(x,key=>/^n[0-9]$/.test(key)?'n'+((Number(key[1])+Math.round(r.n))%10):key));
  }
- return {steps,delay,valid:true};
+ if(!steps.length)throw Error('Die Dauerregeln lassen keine zulässige Aktion übrig.');
+ return {steps,delay,valid:true,count:steps.length};
 }
 function cmdBoard(config,expected,index){
- let b=config.board.filter(x=>!x.hidden||expected.some(e=>e.key===x.id)).map(x=>({...x}));
+ const needed=new Set(expected.flatMap(e=>[e.key,...cmdKeys(e)]));
+ let b=config.board.filter(x=>!x.hidden||needed.has(x.id)).map(x=>({...x}));
  const mix=arr=>{for(let i=arr.length-1;i>0;i--){const j=crypto.randomInt(i+1);[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;};
- if(config.hideUnused){const needed=new Set(expected.map(e=>e.key));b=b.filter(x=>needed.has(x.id)||crypto.randomInt(100)<65);}
+ if(config.hideUnused)b=b.filter(x=>needed.has(x.id)||crypto.randomInt(100)<65);
  if(config.decoys)for(let i=0;i<Math.min(5,1+Math.floor(index/3));i++)b.push({id:'decoy-'+i,label:['Ablenkung','X','?!','STOP','◆'][i],group:'Zusatz',color:'#475569',size:1});
  // Position, color and label distraction use a consistent action key. They never hide a required key.
  if(config.shuffle){const groups=[...new Set(b.map(x=>x.group))];b=groups.flatMap(g=>mix(b.filter(x=>x.group===g)));}
@@ -891,7 +904,7 @@ function cmdView(host,id,obs=false){
  if(!command43)return host?{active:false,...cmdSaved()}:null;
  const g=command43,c=g.config,r=g.round, own=g.members[id],publicState=!host,secret=c.reveal==='secret'&&!g.revealed&&!g.ended;
  const out={active:true,ended:g.ended,name:c.name,mode:c.mode,winner:g.winner,notice:g.notice,noticeUntil:g.noticeUntil,background:c.background,auto:host?g.auto:undefined,index:g.index,config:host?c:undefined,settings:host?undefined:{showTimes:c.showTimes,showActions:c.showActions,showSolution:c.showSolution,showOthers:c.showOthers,reveal:c.reveal},members:(host||c.showOthers||obs?Object.values(g.members):own?[own]:[]).map(m=>cmdMemberView(m,publicState&&secret)),own:own?cmdMemberView(own,secret):undefined,eligible:!!own&&!own.out&&!g.ended,board:r?.board||c.board.filter(x=>!x.hidden),rules:host?g.rules:undefined,library:host?cmdSaved().library:undefined,templates:host?cmdSaved().templates:undefined,ruleLibrary:host?cmdSaved().ruleLibrary:undefined,lastResult:host||!secret?g.lastResult?cmdResultView(g.lastResult,c,host):null:null};
- if(r){const complete=r.phase==='settled',visible=host||complete&&!secret;out.round={id:r.id,phase:r.phase,deadline:r.deadline,started:r.started,delivery:r.ins.delivery,text:host||r.ins.delivery==='written'?cmdPrompt(r.ins,c):'Höre auf die mündliche Anweisung.',expected:host||visible&&c.showSolution?r.expected:undefined,submitted:host?Object.values(r.records).filter(x=>x.actions.length).length:undefined,ownActions:own&&r.records[id]?r.records[id].actions.length:0,ownDone:host||visible?!!r.records[id]?.done:undefined,ownLocked:!!(r.records[id]?.done||r.records[id]?.error),ownOutcome:complete&&!secret&&g.lastResult?.index===g.index&&r.records[id]&&!(g.lastResult.early&&r.expected.length&&!r.records[id].done&&!r.records[id].error)?(r.records[id].error||(r.expected.length&&!r.records[id].done)?'wrong':'correct'):undefined,rows:host||visible?Object.entries(r.records).map(([id,x])=>({id,name:g.members[id]?.name,time:host||c.showTimes?x.doneAt==null?null:x.doneAt-r.started:undefined,error:host||c.showActions?x.error:undefined,done:x.done,actions:host||c.showActions?x.actions:undefined})):undefined,pending:host?r.pending:undefined,signal:r.signal};}
+ if(r){const complete=r.phase==='settled',visible=host||complete&&!secret;out.round={id:r.id,phase:r.phase,deadline:r.deadline,started:r.started,delivery:r.ins.delivery,seconds:(r.deadline-r.started)/1000,text:host||r.ins.delivery==='written'?cmdPrompt(r.ins,c):'Höre auf die mündliche Anweisung.',expected:host||visible&&c.showSolution?r.expected:undefined,submitted:host?Object.values(r.records).filter(x=>x.actions.length).length:undefined,ownActions:own&&r.records[id]?r.records[id].actions.length:0,ownDone:host||visible?!!r.records[id]?.done:undefined,ownLocked:!!(r.records[id]?.done||r.records[id]?.error),ownOutcome:complete&&!secret&&g.lastResult?.index===g.index&&r.records[id]&&!(g.lastResult.early&&r.expected.length&&!r.records[id].done&&!r.records[id].error)?(r.records[id].error||(r.expected.length&&!r.records[id].done)?'wrong':'correct'):undefined,rows:host||visible?Object.entries(r.records).map(([id,x])=>({id,name:g.members[id]?.name,time:host||c.showTimes?x.doneAt==null?null:x.doneAt-r.started:undefined,error:host||c.showActions?x.error:undefined,done:x.done,actions:host||c.showActions?x.actions:undefined})):undefined,pending:host?r.pending:undefined,signal:r.signal};}
  return out;
 }
 function cmdResultView(res,c,host){return {index:res.index,penalties:res.penalties,amount:res.amount,rewarded:res.rewarded,reason:res.reason,rows:host||c.showTimes||c.showActions?res.rows.map(x=>({id:x.id,name:x.name,time:host||c.showTimes?x.time:undefined,error:host||c.showActions?x.error:undefined,actions:host||c.showActions?x.actions:undefined})):undefined};}
@@ -916,10 +929,10 @@ function cmdSettle(manualIds=null,early=false){
 }
 function cmdStart(ins){
  const g=command43;if(!g||g.ended)throw Error('Spiel zuerst starten');if(g.round&&g.round.phase!=='settled')throw Error('Laufende Anweisung zuerst auswerten');
- ins=cmdInstruction(ins);if(!ins.text)throw Error('Anweisungstext fehlt');const c=g.config,ex=cmdExpected(ins,c,g.rules);if(ex.steps.some(x=>!c.board.some(b=>b.id===x.key)))throw Error('Erwartete Aktion fehlt im Aktionsfeld');if(!cmdAlive().length)throw Error('Keine aktiven Kandidaten');
- const seconds=ins.seconds||c.seconds;if(ex.delay+ex.steps.reduce((n,x)=>n+x.hold,0)>seconds)throw Error('Zeitlimit ist kürzer als die erwartete Halte-/Wartezeit');
+ ins=cmdInstruction(ins);if(!ins.text)throw Error('Anweisungstext fehlt');const c=g.config,ex=cmdExpected(ins,c,g.rules);if(ex.steps.some(x=>cmdKeys(x).some(k=>!c.board.some(b=>b.id===k))))throw Error('Erwartete Aktion fehlt im Aktionsfeld');if(!cmdAlive().length)throw Error('Keine aktiven Kandidaten');
+ const seconds=(ins.seconds||c.seconds)*Math.max(1,ex.count);if(ex.delay+ex.steps.reduce((n,x)=>n+x.hold,0)>seconds)throw Error('Zeitlimit ist kürzer als die erwartete Halte-/Wartezeit');
  g.index++;g.notice='';g.noticeUntil=0;const now=Date.now(),records=Object.fromEntries(cmdAlive().map(m=>[m.id,{actions:[],done:false,doneAt:null,error:'',errorAt:null,press:{}}]));
- const board=cmdBoard(c,ex.steps,g.index);if(c.shuffleLabels)ex.steps=ex.steps.map(x=>{const original=c.board.find(b=>b.id===x.key),displayed=board.find(b=>b.label===original?.label&&b.group===original.group);return displayed?{...x,key:displayed.id}:x;});
+ const board=cmdBoard(c,ex.steps,g.index);if(c.shuffleLabels){const mapKey=key=>{const original=c.board.find(b=>b.id===key);if(!original)return key;const displayed=board.find(b=>b.label===original.label&&b.group===original.group);return displayed?.id||key;};ex.steps=ex.steps.map(x=>({...x,key:mapKey(x.key),keys:[...new Set(cmdKeys(x).map(mapKey))]}));}
  g.round={id:cmdId(),phase:'open',started:now,deadline:now+seconds*1000,ins,expected:ex.steps,delay:ex.delay,records,board,signal:c.mislead?['Warte!','Los?','Achtung!'][crypto.randomInt(3)]:'',pending:[],botPlans:{}};
  // All players share one server start; the browser display is only a projection.
  command43Timer=setTimeout(()=>cmdSettle(),Math.ceil(seconds*1000)+5);g.revealed=c.reveal!=='secret';if(isLab)labRecord('question','','Kommando-Anweisung '+g.index);cmdSync();if(isLab)cmdPlanBots();
@@ -933,7 +946,7 @@ function cmdAct(id,p,bot=false){
  if(bot)held=cmdNum(p.held,held,0,60);
  if(x.actions.length>=65)throw Error('Zu viele Aktionen');
  const a={key,label:r.board.find(b=>b.id===key)?.label||key,value:cmdText(p.value,200),held,time:now-r.started};const expected=r.expected[x.actions.length];x.actions.push(a);
- const wrong=!expected?'Unerlaubte oder zusätzliche Aktion':expected.key!==key?'Falscher Button':expected.key==='text'&&expected.value.toLowerCase()!==a.value.toLowerCase()?'Falscher Text':held+.08<expected.hold?'Zu kurz gehalten':(now-r.started)/1000-held+.05<r.delay?'Zu früh reagiert':'';
+ const wrong=!expected?'Unerlaubte oder zusätzliche Aktion':!cmdKeys(expected).includes(key)?'Falscher Button':key==='text'&&expected.value.toLowerCase()!==a.value.toLowerCase()?'Falscher Text':held+.08<expected.hold?'Zu kurz gehalten':(now-r.started)/1000-held+.05<r.delay?'Zu früh reagiert':'';
  if(wrong){x.error=wrong;x.errorAt=now;x.done=false;x.doneAt=null;}else if(x.actions.length===r.expected.length){x.done=true;x.doneAt=now;}
  if(isLab&&labBots.has(id)){labRecord('command-action',id,(key==='text'?'Text: '+a.value:a.label)+' · '+(a.time/1000).toFixed(3)+' s'+(wrong?' · '+wrong:''));}
  if(x.error&&g.config.reveal==='instant'&&!g.rules.length){cmdSettle(null,true);return {};}
@@ -942,11 +955,11 @@ function cmdAct(id,p,bot=false){
 function cmdRandomInstruction(){
  const g=command43,c=g.config,options=cmdSaved().library.filter(x=>x.difficulty<=Math.min(10,1+Math.floor(g.index/3))||!c.autoComplex);
  if(options.length)return structuredClone(options[crypto.randomInt(options.length)]);
- const pool=c.board.filter(x=>!x.hidden&&x.id!=='text');if(!pool.length)throw Error('Kein Button für Zufallsanweisung');const count=c.autoComplex?Math.min(4,1+Math.floor(g.index/4)):1,items=Array.from({length:count},()=>pool[crypto.randomInt(pool.length)]),prefix=crypto.randomInt(100)<75,negations=crypto.randomInt(100)<20?crypto.randomInt(1,4):0;
- return cmdInstruction({text:'Drücke '+(negations?Array.from({length:negations},()=> 'nicht').join(' ')+' ':'')+items.map(x=>x.label).join(', danach ')+'!',prefix,negations,delivery:c.mixDelivery&&!isLab&&crypto.randomInt(2)?'oral':'written',steps:items.map(x=>({key:x.id}))});
+ const pool=c.board.filter(x=>!x.hidden&&x.id!=='text');if(!pool.length)throw Error('Kein Button für Zufallsanweisung');const count=c.autoComplex?Math.min(4,1+Math.floor(g.index/4)):1,prefix=crypto.randomInt(100)<75;let negations=crypto.randomInt(100)<20?crypto.randomInt(1,4):0;const alternatives=pool.filter(x=>c.board.some(y=>y.group===x.group&&y.id!==x.id&&y.id!=='text'));if(negations%2&&!alternatives.length)negations=0;const source=negations%2?alternatives:pool,items=Array.from({length:count},()=>source[crypto.randomInt(source.length)]);
+ return cmdInstruction({text:'Drücke '+items.map(x=>(negations?Array.from({length:negations},()=> 'nicht').join(' ')+' ':'')+x.label).join(', danach ')+'!',prefix,negations,delivery:c.mixDelivery&&!isLab&&crypto.randomInt(2)?'oral':'written',steps:items.map(x=>({key:x.id}))});
 }
 function cmdScheduleAuto(){const g=command43;if(!isLab||!g?.auto||g.ended)return;clearTimeout(command43Auto);const c=g.config,min=Math.min(c.autoMin,c.autoMax),max=Math.max(c.autoMin,c.autoMax);command43Auto=setTimeout(()=>{if(command43!==g||!g.auto||g.ended)return;if(labOptions.paused){cmdScheduleAuto();return;}try{cmdStart({...cmdRandomInstruction(),delivery:'written'});}catch(e){g.auto=false;cmdNotify('Automatik angehalten: '+e.message);}},(min+Math.random()*(max-min))*1000);}
-function cmdPlanBots(){const g=command43,r=g?.round;if(!r||r.phase!=='open')return;for(const b of labBots.values()){if(!r.records[b.id]||!b.auto)continue;const complexity=r.expected.length+g.rules.length+r.ins.negations,confidence=b.confidence??.5,focus=clamp01(b.accuracy*.45+b.tactics*.25+confidence*.3),risk=(b.risk??.5)*.1,err=clamp01((1-focus)*.35+b.error+complexity*.055+r.ins.difficulty*.015+risk);let steps=r.expected.map(x=>({...x}));if(Math.random()<err){const kind=crypto.randomInt(4);if(kind===0&&g.rules.length)steps=r.ins.prefix?r.ins.steps.map(x=>({...x})):[];else if(kind===1&&r.ins.negations)steps=r.ins.steps.map(x=>({...x}));else if(kind===2)steps=[];else{const choices=r.board.filter(x=>x.id!=='text');if(choices.length)steps=[{key:choices[crypto.randomInt(choices.length)].id,value:'',hold:0}];}}const speed=labOptions.speed||1,base=Math.max(150,(350+(1-b.reaction)*2200+complexity*140+Math.random()*800)/speed);let due=r.started+base+r.delay*1000;const plan=steps.map(x=>({due:due+=(x.hold||0)*1000+120/speed,step:x}));r.botPlans[b.id]=plan;}}
+function cmdPlanBots(){const g=command43,r=g?.round;if(!r||r.phase!=='open')return;for(const b of labBots.values()){if(!r.records[b.id]||!b.auto)continue;const complexity=r.expected.length+g.rules.length+r.ins.negations,confidence=b.confidence??.5,focus=clamp01(b.accuracy*.45+b.tactics*.25+confidence*.3),risk=(b.risk??.5)*.1,err=clamp01((1-focus)*.35+b.error+complexity*.055+r.ins.difficulty*.015+risk);let steps=r.expected.map(x=>{const keys=cmdKeys(x);return {...x,key:keys[crypto.randomInt(keys.length)]};});if(Math.random()<err){const kind=crypto.randomInt(4);if(kind===0&&g.rules.length)steps=r.ins.prefix?r.ins.steps.map(x=>({...x})):[];else if(kind===1&&r.ins.negations)steps=r.ins.steps.map(x=>({...x}));else if(kind===2)steps=[];else{const choices=r.board.filter(x=>x.id!=='text');if(choices.length)steps=[{key:choices[crypto.randomInt(choices.length)].id,value:'',hold:0}];}}const speed=labOptions.speed||1,base=Math.max(150,(350+(1-b.reaction)*2200+complexity*140+Math.random()*800)/speed);let due=r.started+base+r.delay*1000;const plan=steps.map(x=>({due:due+=(x.hold||0)*1000+120/speed,step:x}));r.botPlans[b.id]=plan;}}
 function cmdBotTick(){const g=command43,r=g?.round;if(!isLab||labOptions.paused||!r||r.phase!=='open')return;const now=Date.now();for(const [id,plan] of Object.entries(r.botPlans)){if(!labBots.get(id)?.auto||!connectedPlayers.get(id)?.online)continue;while(plan.length&&plan[0].due<=now&&r.phase==='open'){const {step:x}=plan.shift();try{cmdAct(id,{id:r.id,key:x.key,value:x.value,held:x.hold,type:x.key==='text'?'text':'click'},true);}catch{} }}}
 setInterval(cmdBotTick,100).unref();
 async function cmdHost(p){
