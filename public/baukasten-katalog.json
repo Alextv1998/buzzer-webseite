@@ -1783,6 +1783,76 @@
         }
       ],
       "manual": false
+    },
+    {
+      "group": "🔢 Counter",
+      "id": "counter-add",
+      "label": "Counter erhöhen",
+      "manual": false,
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Counter",
+          "type": "counter"
+        },
+        {
+          "key": "value",
+          "label": "Wert",
+          "type": "number",
+          "default": 1
+        }
+      ]
+    },
+    {
+      "group": "🔢 Counter",
+      "id": "counter-subtract",
+      "label": "Counter verringern",
+      "manual": false,
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Counter",
+          "type": "counter"
+        },
+        {
+          "key": "value",
+          "label": "Wert",
+          "type": "number",
+          "default": 1
+        }
+      ]
+    },
+    {
+      "group": "🔢 Counter",
+      "id": "counter-set",
+      "label": "Counter setzen",
+      "manual": false,
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Counter",
+          "type": "counter"
+        },
+        {
+          "key": "value",
+          "label": "Wert",
+          "type": "number",
+          "default": 1
+        }
+      ]
+    },
+    {
+      "group": "🔢 Counter",
+      "id": "counter-reset",
+      "label": "Counter zurücksetzen",
+      "manual": false,
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Counter",
+          "type": "counter"
+        }
+      ]
     }
   ],
   "triggers": [
@@ -1965,6 +2035,41 @@
       "id": "wager-settled",
       "label": "Einsatzfrage gewertet",
       "group": "Einsatzspiele"
+    },
+    {
+      "id": "quiz-clear",
+      "label": "Aufgabe entfernt",
+      "group": "Aufgaben"
+    },
+    {
+      "id": "game-end",
+      "label": "Spiel beendet / gewechselt",
+      "group": "Spiel"
+    },
+    {
+      "id": "button-action",
+      "label": "SL-Aktion ausgeführt",
+      "group": "Steuerung"
+    },
+    {
+      "id": "counter-change",
+      "label": "Counter verändert",
+      "group": "Counter"
+    },
+    {
+      "id": "counter-goal",
+      "label": "Counter-Ziel erreicht",
+      "group": "Counter"
+    },
+    {
+      "id": "counter-threshold-up",
+      "label": "Counter erreicht Schwelle",
+      "group": "Counter"
+    },
+    {
+      "id": "counter-threshold-down",
+      "label": "Counter unterschreitet Schwelle",
+      "group": "Counter"
     }
   ]
 }

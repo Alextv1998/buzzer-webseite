@@ -61,37 +61,6 @@ window.taskCategory43=function(root,catFields,selected){
  if(favoriteCats().length){const favLine=row(box);for(const c of favoriteCats())btn(favLine,c,async()=>{if(await chooseCategories([c])){use.checked=true;refresh();}});}
 };
 
-// Optional answer panels move the original controls, avoiding duplicate IDs and stale state.
-const parts=['editor','queue','grade','options','obs','players'];
-let settingsProfile=null,answerSettings={},answerMoving=false;
-function saveAnswerSettings(){
- if(!profileId||answerMoving)return;for(const k of parts){const d=$43('answerPart43-'+k);if(d)answerSettings[k]={...(answerSettings[k]||{}),open:d.open,detached:d.parentElement?.id==='answerDock43-'+k};}
- try{labStorage.setItem('showlex-answer43-'+profileId,JSON.stringify(answerSettings));}catch{}
-}
-function setAnswerDock(k,detached,interactive=true){
- const d=$43('answerPart43-'+k),dock=$43('answerDock43-'+k),home=$43('answerHome43-'+k),c=dock?.closest('.dash-card');
- if(!d||!dock||!home||!c)return;
- if(interactive&&(layoutLocked||panelTabLocked46(c)||panelTabLocked46(home.closest('.dash-card')))){alert('Bitte Layout der beteiligten Tabs zuerst entsperren.');return;}
- answerMoving=true;
- if(detached){dock.append(d);d.open=true;if(interactive){c.dataset.tabId=activeWorkspaceId;setPanelHidden(c,false,false);c.classList.remove('workspace-off');setPanelCollapsed(c,false,false);placePanelHigh(c);}}
- else{home.append(d);if(interactive)setPanelHidden(c,true,false);}
- home.querySelector('.answer43-detached').hidden=!detached;
- d.querySelector('.answer43-move').textContent=detached?'↩ Ins Hauptpanel':'⇱ Als eigenes Panel';
- answerMoving=false;
- if(interactive){saveAnswerSettings();refreshHiddenPanelSelect();updateDashboardHeight();syncAllMirrors();saveDashboardLayout();}
-}
-function restoreAnswerSettings(){
- if(role!=='host'||!profileId||!dashboardInitialized||settingsProfile===profileId)return;settingsProfile=profileId;
- try{answerSettings=remoteLayout?.answer43||JSON.parse(labStorage.getItem('showlex-answer43-'+profileId)||'{}');}catch{answerSettings={};}
- answerMoving=true;
- for(const k of parts){const d=$43('answerPart43-'+k);if(!d)continue;const c=$43('answerDock43-'+k).closest('.dash-card');const preference=answerSettings[k];const detached=preference?.detached??(!c.classList.contains('panel-hidden'));if(detached)setAnswerDock(k,true,false);else setAnswerDock(k,false,false);if(preference?.open!==undefined)d.open=preference.open;else d.open=detached;}
- answerMoving=false;syncAllMirrors();updateDashboardHeight();
-}
-for(const k of parts){const d=$43('answerPart43-'+k),home=$43('answerHome43-'+k);if(!d)continue;d.querySelector('.answer43-move').onclick=()=>setAnswerDock(k,d.parentElement.id!=='answerDock43-'+k);d.addEventListener('toggle',()=>{if(settingsProfile===profileId&&!answerMoving){saveAnswerSettings();if(dashboardInitialized){syncAllMirrors();saveDashboardLayout();}}});home.querySelector('.answer43-detached').onclick=()=>openCard('answer43-'+k);}
-window.answerLayout43=()=>Object.fromEntries(parts.map(k=>{const d=$43('answerPart43-'+k);return [k,{open:!!d?.open,detached:d?.parentElement?.id==='answerDock43-'+k}];}));
-window.restoreAnswer43=restoreAnswerSettings;
-const restorePanel43=$43('restorePanel');restorePanel43.addEventListener('click',()=>{const choose=$43('hiddenPanelSelect').value;if(!layoutLocked&&choose.startsWith('answer43-')){const k=choose.slice(9),card=$43('answerDock43-'+k)?.closest('.dash-card'),home=$43('answerHome43-'+k)?.closest('.dash-card');if(!panelTabLocked46(card)&&!panelTabLocked46(home))queueMicrotask(()=>{setAnswerDock(k,true,false);saveAnswerSettings();syncAllMirrors();saveDashboardLayout();});}},true);
-
 // ------------------------------------ Command game ------------------------------------
 let commandSig='',boardSig='',playerNonce=0,liveCommand=null,lastFeedbackRound='';
 function commandData(){return state.command43||{};}
@@ -186,6 +155,5 @@ function paintCommandPlayer(){
  const enabled=!!(r&&r.phase==='open'&&data.eligible&&!data.ended&&!r.ownLocked),sig=JSON.stringify([r?.id,enabled,data.board]);if(sig===boardSig)return;boardSig=sig;const board=$43('command43PlayerBoard');board.replaceChildren();if(!data.board)return;const groups=[...new Set(data.board.map(b=>b.group))];for(const g of groups){const group=div(board,'command43-group');const grid=div(group,'command43-buttons');for(const b of data.board.filter(b=>b.group===g)){if(b.id==='text'){const box=div(grid,'command43-text');box.style.gridColumn='span '+Math.min(4,b.size||2);const input=qel('input',undefined,box);input.placeholder='Text eingeben';input.disabled=!enabled;const submit=btn(box,'Einloggen',()=>{sendAction(b.id,'text',input.value,r.id);input.value='';},!enabled);input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();submit.click();}};continue;}const item=btn(grid,b.label,()=>{},!enabled);item.style.background=b.color;item.style.gridColumn='span '+Math.min(4,b.size||1);item.style.touchAction='none';item.onpointerdown=e=>{if(e.button!==0||!enabled)return;e.preventDefault();item.setPointerCapture?.(e.pointerId);item.classList.add('pressed43');sendAction(b.id,'down','',r.id);};item.onpointerup=e=>{if(!item.classList.contains('pressed43'))return;item.classList.remove('pressed43');sendAction(b.id,'up','',r.id);};item.onpointercancel=()=>{item.classList.remove('pressed43');sendAction(b.id,'cancel','',r.id);};item.onclick=e=>{if(e.detail===0&&enabled&&!item.classList.contains('pressed43'))sendAction(b.id,'click','',r.id);};}}
 }
 setInterval(()=>{const now=Date.now();for(const e of document.querySelectorAll('[data-cmd-deadline]'))if(e.dataset.cmdDeadline)e.textContent=Math.max(0,(+e.dataset.cmdDeadline-now)/1000).toFixed(1).replace('.',',')+' s';const e=$43('command43PlayerNotice');if(e?.dataset.noticeUntil&&now>=+e.dataset.noticeUntil)e.hidden=true;},100);
-socket.on('state',()=>{if(role==='host'){renderCategories();paintCommandHost();restoreAnswerSettings();}else if(role==='player')paintCommandPlayer();});socket.on('host-auth-result',r=>{if(r.ok)setTimeout(()=>{renderCategories();paintCommandHost();restoreAnswerSettings();},120);});
-setInterval(()=>{if(role==='host'&&dashboardInitialized)restoreAnswerSettings();},500);
+socket.on('state',()=>{if(role==='host'){renderCategories();paintCommandHost();}else if(role==='player')paintCommandPlayer();});socket.on('host-auth-result',r=>{if(r.ok)setTimeout(()=>{renderCategories();paintCommandHost();},120);});
 })();
