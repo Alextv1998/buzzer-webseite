@@ -12,7 +12,8 @@ const detail=(p,title,open=false)=>{const d=qel('details',undefined,p);d.classNa
 const fmtTime=n=>n==null?'—':(n/1000).toFixed(3).replace('.',',')+' s';
 const escId=x=>String(x);
 const btn=(root,text,fn,disabled=false)=>{const b=qb(root,text,fn);b.disabled=disabled;return b;};
-const openCard=key=>{const card=document.querySelector('#dashboard .dash-card[data-card="'+key+'"]:not([data-origin])');if(!card)return;if(card.classList.contains('panel-hidden')){if(!layoutLocked){card.dataset.tabId=activeWorkspaceId;setPanelHidden(card,false,false);card.classList.remove('workspace-off');placePanelHigh(card);}}switchWorkspace(card.dataset.tabId||activeWorkspaceId);if(card.classList.contains('panel-collapsed')&&!layoutLocked)setPanelCollapsed(card,false,false);card.scrollIntoView({block:'start'});updateDashboardHeight();saveDashboardLayout();};
+const openCard=key=>{const card=document.querySelector('#dashboard .dash-card[data-card="'+key+'"]:not([data-origin])');if(!card)return;const id=card.dataset.tabId||activeWorkspaceId;if((card.classList.contains('panel-hidden')||card.classList.contains('panel-collapsed'))&&tabLocked46(id)){switchWorkspace(id);alert('Panel ist minimiert oder ausgeblendet. Bitte diesen Tab zuerst entsperren.');return;}switchWorkspace(id);if(card.classList.contains('panel-hidden')){setPanelHidden(card,false,false);if(!card.style.left||!card.style.top)placePanelHigh(card);}if(card.classList.contains('panel-collapsed'))setPanelCollapsed(card,false,false);card.scrollIntoView({block:'start'});updateDashboardHeight();saveDashboardLayout();};
+window.openShowlexPanel46=openCard;
 $43('command43Shortcut').onclick=()=>openCard('command43');
 
 // Live category selection is shared by the test controller and all its shortcuts.
@@ -70,7 +71,7 @@ function saveAnswerSettings(){
 function setAnswerDock(k,detached,interactive=true){
  const d=$43('answerPart43-'+k),dock=$43('answerDock43-'+k),home=$43('answerHome43-'+k),c=dock?.closest('.dash-card');
  if(!d||!dock||!home||!c)return;
- if(interactive&&layoutLocked){alert('Bitte Layout dieses Tabs zuerst entsperren.');return;}
+ if(interactive&&(layoutLocked||panelTabLocked46(c)||panelTabLocked46(home.closest('.dash-card')))){alert('Bitte Layout der beteiligten Tabs zuerst entsperren.');return;}
  answerMoving=true;
  if(detached){dock.append(d);d.open=true;if(interactive){c.dataset.tabId=activeWorkspaceId;setPanelHidden(c,false,false);c.classList.remove('workspace-off');setPanelCollapsed(c,false,false);placePanelHigh(c);}}
  else{home.append(d);if(interactive)setPanelHidden(c,true,false);}
@@ -89,7 +90,7 @@ function restoreAnswerSettings(){
 for(const k of parts){const d=$43('answerPart43-'+k),home=$43('answerHome43-'+k);if(!d)continue;d.querySelector('.answer43-move').onclick=()=>setAnswerDock(k,d.parentElement.id!=='answerDock43-'+k);d.addEventListener('toggle',()=>{if(settingsProfile===profileId&&!answerMoving){saveAnswerSettings();if(dashboardInitialized){syncAllMirrors();saveDashboardLayout();}}});home.querySelector('.answer43-detached').onclick=()=>openCard('answer43-'+k);}
 window.answerLayout43=()=>Object.fromEntries(parts.map(k=>{const d=$43('answerPart43-'+k);return [k,{open:!!d?.open,detached:d?.parentElement?.id==='answerDock43-'+k}];}));
 window.restoreAnswer43=restoreAnswerSettings;
-const restorePanel43=$43('restorePanel');restorePanel43.addEventListener('click',()=>{const choose=$43('hiddenPanelSelect').value;if(!layoutLocked&&choose.startsWith('answer43-'))queueMicrotask(()=>{setAnswerDock(choose.slice(9),true,false);saveAnswerSettings();syncAllMirrors();saveDashboardLayout();});},true);
+const restorePanel43=$43('restorePanel');restorePanel43.addEventListener('click',()=>{const choose=$43('hiddenPanelSelect').value;if(!layoutLocked&&choose.startsWith('answer43-')){const k=choose.slice(9),card=$43('answerDock43-'+k)?.closest('.dash-card'),home=$43('answerHome43-'+k)?.closest('.dash-card');if(!panelTabLocked46(card)&&!panelTabLocked46(home))queueMicrotask(()=>{setAnswerDock(k,true,false);saveAnswerSettings();syncAllMirrors();saveDashboardLayout();});}},true);
 
 // ------------------------------------ Command game ------------------------------------
 let commandSig='',boardSig='',playerNonce=0,liveCommand=null,lastFeedbackRound='';

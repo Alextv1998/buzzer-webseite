@@ -189,7 +189,7 @@ function broadcastState() {
 function stateFor(socket){
  const state=publicState(),host=socket.data.isHost,id=playerId(socket),settings=profiles.active().settings||{},v=visibility39(metricById('round')),vis=v.foreign?'all':v.own?'own':'host';
  if(!host){state.players=state.players.map(p=>({...p,score:(p.id===id?v.own:v.foreign)?p.score:null}));const team=connectedPlayers.get(id)?.teamId;state.teams=state.teams.map(t=>({...t,score:(team===t.id?v.own:v.foreign)?t.score:null}));}
- return {...state,command43:cmdView(host,id),lab:isLab,neutral:neutralState('player'),neutralSettings:host?neutralConfig():undefined,currencySettings:host?Object.fromEntries([metricById('round'),...metrics()].map(m=>[m.id,visibility39(m)])):undefined,bots:host&&isLab?[...labBots.values()]:undefined,lab40:host&&isLab?labView():undefined,wager:wagerView(socket),roundVisibility:vis,hideRanking:settings.hideRanking!==false,buzzerSound:settings.buzzerSound!==false,chat:chatConfig(),metrics:metricState(host,id),buzzDelayUntil:host?buzzDelayUntil:undefined,scoreHistory:host?scoreHistory.slice(-15).reverse():[]};
+ return {...state,specialLabels46:host?settings.specialLabels46||{}:undefined,command43:cmdView(host,id),lab:isLab,neutral:neutralState('player'),neutralSettings:host?neutralConfig():undefined,currencySettings:host?Object.fromEntries([metricById('round'),...metrics()].map(m=>[m.id,visibility39(m)])):undefined,bots:host&&isLab?[...labBots.values()]:undefined,lab40:host&&isLab?labView():undefined,wager:wagerView(socket),roundVisibility:vis,hideRanking:settings.hideRanking!==false,buzzerSound:settings.buzzerSound!==false,chat:chatConfig(),metrics:metricState(host,id),buzzDelayUntil:host?buzzDelayUntil:undefined,scoreHistory:host?scoreHistory.slice(-15).reverse():[]};
 }
 // Durable active-session checkpoint; tokens are stored only as SHA-256 hashes.
 const requestResults=new Map();let queueLocked=false, snapshotTimer=null, snapshotFlight=Promise.resolve(),snapshotInFlight=false,snapshotDirty=false;
@@ -835,7 +835,7 @@ function labMonitor(){
 if(isLab){setInterval(()=>{try{labMonitor();}catch(e){labRecord('error','','Diagnose: '+e.message);}},3000).unref();process.on('disconnect',()=>process.exit(0));setInterval(()=>{if(labOptions.paused)return;const now=Date.now(),phase=labPhaseKey();for(const [id,b] of labBots){const p=connectedPlayers.get(id);if(!p)continue;if(b.reconnectAt&&b.reconnectAt<=now){p.online=true;delete p.offlineSince;delete b.reconnectAt;broadcastState();}if(b.phase!==phase){b.phase=phase;b.next=now+labDelay(b);}if(b.auto&&b.next<=now&&b.skip!==phase){b.next=now+labDelay(b);botAct(id,'auto').catch(e=>{if(!/Buzzer|freigegeben|bereits|gesperrt/i.test(e.message))labRecord('error',id,e.message);});}}
  if((labOptions.events||labOptions.mode==='stress')&&now-labLastEvent>Math.max(5000,35000/labOptions.speed)&&labBots.size){labLastEvent=now;try{labEvent('random');}catch{}}},300).unref();}
 
-// 1.3.45 – independently timed command game. Only the server knows the expected action.
+// 1.3.46 – independently timed command game. Only the server knows the expected action.
 let command43=null,command43Timer=null,command43Auto=null;
 const cmdNum=(v,d,min,max)=>v!==''&&v!=null&&Number.isFinite(+v)?Math.max(min,Math.min(max,+v)):d;
 const cmdText=(v,n=160)=>String(v??'').trim().slice(0,n);
@@ -1032,6 +1032,11 @@ io.on('connection', (socket) => {
   handle('host-show-title40',async p=>{const name=String(p.name||'').trim().slice(0,80);if(!name)throw Error('Showtitel fehlt');const id=profiles.active().id;await profiles.change(d=>{const x=d.profiles.find(t=>t.id===id);x.name=name;});broadcastState();return {...profiles.list(),showName:name};});
   handle('host-rank-reward39',async p=>rankReward(p));
   handle('host-neutral39',async p=>{if(p.action==='show'){neutralOverride=p.value===true?true:p.value===false?false:null;neutralEpoch=Date.now();broadcastState();return {};}await profileSetting(s=>{const c=neutralConfig();if(p.action==='save'){if(!['player','obs'].includes(p.audience))throw Error('Ziel fehlt');c[p.audience]=normalizeNeutral(p.config);}else if(p.action==='template'){const name=String(p.name||'').trim().slice(0,80);if(!name)throw Error('Vorlagenname fehlt');c.templates=c.templates.filter(t=>t.name!==name);if(!p.remove){if(c.templates.length>=30)throw Error('Maximal 30 Vorlagen');c.templates.push({name,player:c.player,obs:c.obs});}}else if(p.action==='load'){const t=c.templates.find(t=>t.name===p.name);if(!t)throw Error('Vorlage fehlt');c.player=t.player;c.obs=t.obs;}else throw Error('Unbekannte Aktion');s.neutral39=c;});neutralEpoch=Date.now();broadcastState();return {};});
+  handle('host-special-labels46',async p=>{
+    const allowed=['wanderNew','hiddenNew','command43Shortcut','specialAllnone46','specialTrust46'],labels={};
+    for(const k of allowed){const value=p.labels?.[k];if(typeof value==='string'&&value.trim())labels[k]=value.trim().slice(0,90);}
+    await profileSetting(s=>s.specialLabels46=labels);return {};
+  });
   handle('host-command43',async p=>cmdHost(p));
   handle('command43-act',async p=>{if(!socket.data.playerId)throw Error('Spieler nicht verbunden');return cmdAct(socket.data.playerId,p);});
   handle('host-wager39',async p=>{if(command43)throw Error('Auf mein Kommando zuerst entfernen');return wagerAction(p);});
