@@ -281,7 +281,7 @@ function normalizeDeck(p){
  const conditions=p.conditions||(p.condition?.variable?[{source:'variable',variable:p.condition.variable,op:p.condition.op,value:p.condition.value}]:[]);
  if(!Array.isArray(conditions)||conditions.length>10)throw Error('Maximal 10 Bedingungen');
  d.conditions=conditions.map(c=>{const source=['variable','event-value','event-delta','event-time','event-count','score','players','buzz-count','quiz-open','buzzer-open','counter','rank','correct-count','wrong-count','answered-count','timer-remaining','team-size'].includes(c.source)?c.source:'variable',op=c.op,value=Number(c.value);if(!['eq','ne','gt','gte','lt','lte'].includes(op)||!Number.isFinite(value))throw Error('Ungültige Bedingung');return {source,variable:source==='variable'?validVariable(c.variable):'',metric:String(c.metric||'').slice(0,100),target:String(c.target||'').slice(0,100),op,value};});
- function steps(list,empty=false){if(!Array.isArray(list)||(!empty&&!list.length)||list.length>30)throw Error('1 bis 30 Aktionen erforderlich');return list.map(x=>{const spec=catalogActions.get(x.action);if(!spec||kind==='rule'&&spec.manual)throw Error('Aktion in diesem Baukasten nicht verfügbar');const y={action:x.action};for(const f of spec.fields){const v=x[f.key]??f.default??(f.type==='number'?0:'');if(f.type==='number'){const n=Number(v);if(!Number.isFinite(n)||Math.abs(n)>1e9)throw Error('Ungültiger Aktionswert');y[f.key]=n;}else y[f.key]=String(v).slice(0,2000);}if(x.action==='delay'&&(y.value<0||y.value>60))throw Error('Maximal 60 Sekunden Wartezeit');if(x.action.startsWith('variable-'))validVariable(y.arg);return y;});}
+ function steps(list,empty=false){if(!Array.isArray(list)||(!empty&&!list.length)||list.length>30)throw Error('1 bis 30 Aktionen erforderlich');return list.map(x=>{const spec=catalogActions.get(x.action);if(!spec)throw Error('Aktion in diesem Baukasten nicht verfügbar');const y={action:x.action};for(const f of spec.fields){const v=x[f.key]??f.default??(f.type==='number'?0:'');if(f.type==='number'){const n=Number(v);if(!Number.isFinite(n)||Math.abs(n)>1e9)throw Error('Ungültiger Aktionswert');y[f.key]=n;}else y[f.key]=String(v).slice(0,2000);}if(x.action==='delay'&&(y.value<0||y.value>60))throw Error('Maximal 60 Sekunden Wartezeit');if(x.action.startsWith('variable-'))validVariable(y.arg);return y;});}
  d.steps=steps(p.steps);d.elseSteps=steps(p.elseSteps||[],true);return d;
 }
 function metricById(id){if(!id||id==='round')return {id:'round',name:'Rundenpunkte',scope:'player',start:profiles.active().settings?.roundStartPoints||0,min:-999999,max:999999,step:pointValue};const m=metrics().find(x=>x.id===id);if(!m)throw Error('Wertung fehlt – bitte bearbeiten');return m;}
@@ -797,13 +797,104 @@ function labProxy(req,res,next){
  const pathPart=req.url.slice(c.prefix.length);const headers={...req.headers,host:'127.0.0.1:'+c.port};delete headers.cookie;delete headers.authorization;
  const proxy=http.request({hostname:'127.0.0.1',port:c.port,path:pathPart,method:req.method,headers},up=>{res.writeHead(up.statusCode,up.headers);up.pipe(res);});proxy.on('error',()=>{if(!res.headersSent)res.status(502).send('Testumgebung beendet.');else res.end();});req.pipe(proxy);
 }
+// Local answer pools: no AI service, no network requests.
+const botPools50={
+ city:['Wien','Graz','Linz','Salzburg','Innsbruck','Berlin','Hamburg','München','Bonn','Dresden','Paris','Lyon','London','Manchester','Rom','Mailand','Madrid','Barcelona','Lissabon','Porto','Brüssel','Amsterdam','Kopenhagen','Stockholm','Oslo','Helsinki','Prag','Warschau','Budapest','Athen','Istanbul','New York','Los Angeles','Washington','Chicago','Toronto','Vancouver','Ottawa','Sydney','Melbourne','Brisbane','Perth','Canberra','Tokio','Kyoto','Osaka','Peking','Shanghai','Seoul','Bangkok','Kairo','Kapstadt','Johannesburg','Buenos Aires','Rio de Janeiro','São Paulo','Bern','Zürich','Genf'],
+ country:['Österreich','Deutschland','Schweiz','Italien','Frankreich','Spanien','Portugal','Belgien','Niederlande','Dänemark','Norwegen','Schweden','Finnland','Polen','Tschechien','Ungarn','Griechenland','Türkei','Kanada','USA','Mexiko','Brasilien','Argentinien','Australien','Neuseeland','Japan','China','Südkorea','Indien','Ägypten','Südafrika','Irland','Großbritannien','Island'],
+ animal:['Löwe','Tiger','Leopard','Gepard','Elefant','Nashorn','Nilpferd','Giraffe','Zebra','Wolf','Fuchs','Bär','Panda','Känguru','Koala','Delfin','Wal','Orca','Hai','Krokodil','Pinguin','Adler','Falke','Eule','Rabe','Strauß','Frosch','Salamander','Schildkröte','Igel','Eichhörnchen','Biene','Ameise','Schmetterling','Libelle','Oktopus','Qualle','Faultier','Gorilla'],
+ plant:['Eiche','Buche','Birke','Ahorn','Fichte','Tanne','Kiefer','Lärche','Weide','Rose','Tulpe','Narzisse','Sonnenblume','Lavendel','Lilie','Orchidee','Kaktus','Bambus','Efeu','Farn','Moos','Löwenzahn','Gänseblümchen','Klee','Minze','Basilikum','Thymian','Rosmarin','Salbei','Apfelbaum','Kirschbaum','Olivenbaum'],
+ planet:['Merkur','Venus','Erde','Mars','Jupiter','Saturn','Uranus','Neptun'],
+ element:['Wasserstoff','Helium','Kohlenstoff','Stickstoff','Sauerstoff','Natrium','Magnesium','Aluminium','Silicium','Phosphor','Schwefel','Chlor','Kalium','Calcium','Eisen','Kupfer','Zink','Silber','Gold','Quecksilber','Blei'],
+ painter:['Leonardo da Vinci','Michelangelo','Raffael','Rembrandt','Vincent van Gogh','Claude Monet','Pablo Picasso','Salvador Dalí','Gustav Klimt','Albrecht Dürer','Frida Kahlo','Edvard Munch','Paul Cézanne'],
+ composer:['Wolfgang Amadeus Mozart','Ludwig van Beethoven','Johann Sebastian Bach','Johann Strauss','Franz Schubert','Joseph Haydn','Antonio Vivaldi','Frédéric Chopin','Richard Wagner','Giuseppe Verdi','Johannes Brahms'],
+ scientist:['Albert Einstein','Isaac Newton','Marie Curie','Nikola Tesla','Charles Darwin','Galileo Galilei','Max Planck','Niels Bohr','Michael Faraday','Gregor Mendel','Stephen Hawking','Johannes Kepler'],
+ author:['Johann Wolfgang von Goethe','Friedrich Schiller','Franz Kafka','Thomas Mann','Hermann Hesse','Bertolt Brecht','Astrid Lindgren','J. R. R. Tolkien','George Orwell','Agatha Christie','William Shakespeare','Jane Austen','Erich Kästner','Stefan Zweig'],
+ person:['Albert Einstein','Marie Curie','Leonardo da Vinci','Julius Cäsar','Napoleon Bonaparte','Alexander der Große','Kleopatra','Marco Polo','Christoph Kolumbus','Martin Luther','Johannes Gutenberg','Nelson Mandela','Mahatma Gandhi','Sophie Scholl','Florence Nightingale'],
+ musician:['Queen','ABBA','The Beatles','Elton John','Michael Jackson','Madonna','David Bowie','Prince','Whitney Houston','Tina Turner','Falco','U2','Coldplay','Adele','Taylor Swift','Ed Sheeran','Rihanna','Lady Gaga','Bruno Mars','Billie Eilish'],
+ song:['Bohemian Rhapsody','Dancing Queen','Imagine','Hey Jude','Let It Be','We Will Rock You','Don’t Stop Me Now','Billie Jean','Thriller','Like a Prayer','Take On Me','Wonderwall','Smells Like Teen Spirit','Rolling in the Deep','Bad Romance','Blinding Lights','Shape of You','Viva la Vida','Rock Me Amadeus','I Will Always Love You'],
+ film:['Titanic','Avatar','Gladiator','Inception','Interstellar','Matrix','Jurassic Park','Der König der Löwen','Zurück in die Zukunft','Forrest Gump','Der Pate','Star Wars','Harry Potter','Der Herr der Ringe','Indiana Jones','E.T.','Top Gun','Die Verurteilten'],
+ series:['Friends','How I Met Your Mother','The Big Bang Theory','Breaking Bad','Better Call Saul','Game of Thrones','Stranger Things','The Walking Dead','Dark','Lost','Scrubs','The Office','Sherlock','Die Simpsons','The Crown','Stargate','Star Trek'],
+ game:['Minecraft','Terraria','Stardew Valley','Hollow Knight','Celeste','Super Mario Bros.','The Legend of Zelda','Portal','Half-Life','Tetris','Pac-Man','Sonic','Mario Kart','Pokémon','Fortnite','Overwatch','League of Legends','World of Warcraft','Subnautica','Dark Souls','Elden Ring','Doom','The Sims','Skyrim','Animal Crossing'],
+ book:['Faust','Die Verwandlung','Der Prozess','Der kleine Prinz','Der Hobbit','1984','Farm der Tiere','Momo','Die unendliche Geschichte','Die Schatzinsel','Stolz und Vorurteil','Der alte Mann und das Meer','Die Räuber','Die Leiden des jungen Werthers'],
+ sport:['Fußball','Handball','Basketball','Volleyball','Tennis','Tischtennis','Badminton','Eishockey','Rugby','Baseball','Golf','Leichtathletik','Schwimmen','Skispringen','Biathlon','Formel 1'],
+ food:['Pizza','Pasta','Risotto','Lasagne','Gulasch','Schnitzel','Apfelstrudel','Sachertorte','Sushi','Ramen','Curry','Paella','Kaiserschmarrn','Ratatouille','Tiramisu','Falafel'],
+ river:['Donau','Rhein','Elbe','Main','Inn','Mur','Isar','Themse','Seine','Tiber','Po','Wolga','Nil','Amazonas','Mississippi','Ganges','Mekong'],
+ mountain:['Mount Everest','K2','Kilimandscharo','Mont Blanc','Großglockner','Zugspitze','Matterhorn','Dachstein','Denali','Aconcagua'],
+ color:['Rot','Blau','Grün','Gelb','Orange','Violett','Schwarz','Weiß','Grau','Braun'],
+ language:['Deutsch','Englisch','Französisch','Italienisch','Spanisch','Portugiesisch','Latein','Griechisch','Russisch','Japanisch','Mandarin','Arabisch','Hindi'],
+ organ:['Herz','Lunge','Leber','Niere','Milz','Magen','Darm','Bauchspeicheldrüse','Gehirn','Gallenblase'],
+ building:['Eiffelturm','Brandenburger Tor','Colosseum','Big Ben','Schloss Schönbrunn','Stephansdom','Taj Mahal','Sagrada Família','Notre-Dame','Akropolis','Empire State Building'],
+ religion:['Christentum','Islam','Judentum','Buddhismus','Hinduismus','Sikhismus','Taoismus','Shintoismus'],
+ holiday:['Weihnachten','Ostern','Pfingsten','Allerheiligen','Dreikönigstag','Neujahr','Erntedank','Nikolaus','Fronleichnam','Ramadan'],
+ currency:['Euro','US-Dollar','Pfund Sterling','Schweizer Franken','Yen','Yuan','Krone','Rupie','Peso','Real'],
+ technology:['Transistor','Mikrochip','Prozessor','Festplatte','Grafikkarte','Router','Modem','Kondensator','Diode','Akku','Relais','Sensor'],
+ design:['Bauhaus','Jugendstil','Art déco','Barock','Rokoko','Klassizismus','Minimalismus','Modernismus','Gotik','Renaissance'],
+ politics:['Nationalrat','Bundesrat','Bundestag','Parlament','Bundesversammlung','Europäisches Parlament','Ministerrat','Verfassungsgericht'],
+ society:['Demokratie','Monarchie','Republik','Föderalismus','Sozialstaat','Gewaltenteilung','Rechtsstaat','Mehrheitsprinzip','Subsidiarität'],
+ math:['Addition','Subtraktion','Multiplikation','Division','Potenz','Wurzel','Logarithmus','Bruch','Prozent','Median','Mittelwert','Integral'],
+ media:['Radio','Fernsehen','Zeitung','Zeitschrift','Podcast','Livestream','Internet','Kino','Nachrichtenagentur','Blog']
+};
+const botCategoryTypes50={'flora (pflanzen)':'plant','fauna (tiere)':'animal','natur (generell)':'animal','musik':'musician','literatur':'author','naturwissenschaften':'element','medien':'media','videospiele':'game','sport':'sport','brauchtum & glaube':'holiday','sprache':'language','mode & design':'design','architektur':'building','geschichte':'person','der mensch':'organ','geografie':'country','essen & trinken':'food','wirtschaft':'currency','technik':'technology','filme & serien':'film','kunst':'painter','gesellschaft':'society','politik':'politics','mathematik':'math'};
+const normalizedBot50=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+function botType50(q){
+ const t=normalizedBot50(q.question),key=normalizedBot50(q.key),cats=(q.categories?.length?q.categories:labOptions.category||[]).map(normalizedBot50);
+ const explicit=[['country',/^(?:in |aus |zu )?welche[msr]? (?:land|staat|nation)\b/],['city',/^(?:in |aus )?welche[msr]? (?:stadt|hauptstadt|metropole)\b/],['color',/^welche farbe\b/],['language',/^welche sprache\b/],['person',/^welche person\b/],['animal',/^welches tier\b/],['plant',/^welche pflanze\b/]];
+ for(const [type,pattern] of explicit)if(pattern.test(t))return type;
+ const rules=[
+ ['city',/\b(hauptstadt|stadt|stadte|metropole|ortschaft|bundeshauptstadt)\b/],['country',/\b(land|staat|staaten|lander|nation|inselstaat|kontinentstaat)\b/],['river',/\b(fluss|flusse|strom)\b/],['mountain',/\b(berg|gipfel|gebirge)\b/],
+ ['planet',/\b(planet|planeten)\b/],['element',/\b(element|elementsymbol|edelgas|metall)\b/],['animal',/\b(tier|tiere|tierart|saugetier|vogel|fisch|insekt|reptil)\b/],['plant',/\b(pflanze|pflanzenart|baum|blume|strauch|kraut)\b/],
+ ['painter',/\b(malte|maler|malerin|kunstler|kunstlerin|gema[l ]?de)\b/],['composer',/\b(komponierte|komponist|komponistin|sinfonie|symphonie)\b/],['author',/\b(autor|autorin|schriftsteller|schriftstellerin|verfasste)\b|wer schrieb.*(buch|roman|werk)/],['scientist',/\b(erfinder|forscher|wissenschaftler|physiker|chemiker)\b|wer (erfand|entdeckte)/],
+ ['song',/\b(lied|song|liedtitel|songtitel|musiktitel|hit)\b/],['musician',/\b(sanger|sangerin|band|interpret|musiker)\b|wer (sang|singt)/],['series',/\b(serie|fernsehserie|sitcom|tv-serie)\b/],['film',/\b(film|kinofilm|filmtitel)\b/],['game',/\b(videospiel|computerspiel|spielreihe|game)\b/],['book',/\b(buch|roman|romantitel|buchtitel)\b/],
+ ['color',/\b(farbe|farben)\b/],['language',/\b(sprache|sprachen)\b/],['organ',/\b(organ|organe|korperorgan)\b/],['sport',/\b(sportart|sportarten)\b/],['currency',/\b(wahrung|wahrungen)\b/],['building',/\b(bauwerk|gebaude|sehenswurdigkeit)\b/],['religion',/\b(religion|glaubensrichtung)\b/],['holiday',/\b(feiertag|festtag|brauchtum)\b/],['food',/\b(gericht|speise|essen|dessert)\b/]
+ ];
+ // Interrogative "Wer" overrides nouns inside the question (e.g. "Wer schrieb den Roman?").
+ if(/^wer\b/.test(t)){if(/malte|maler|gemalde/.test(t))return 'painter';if(/komponier/.test(t))return 'composer';if(/schrieb|verfasste|autor/.test(t))return 'author';if(/sang|singt|band/.test(t))return 'musician';if(/erfand|entdeckte|wissenschaft/.test(t))return 'scientist';}
+ for(const [type,pattern] of rules)if(pattern.test(t))return type;
+ const keyType=Object.keys(botPools50).find(type=>botPools50[type].some(v=>normalizedBot50(v)===key));if(keyType)return keyType;
+ if(/^wer\b/.test(t))return cats.map(c=>botCategoryTypes50[c]).find(x=>['person','author','painter','musician','scientist','composer'].includes(x))||'person';
+ if(/\b(wo|wohin)\b/.test(t)&&cats.includes('geografie'))return 'city';
+ return cats.map(c=>botCategoryTypes50[c]).find(Boolean)||'';
+}
+function botWrongNumber50(n,b,q={},year=false){
+ const knowledge=clamp01(labChance(b,q)),skill=(knowledge+clamp01(b.estimate))/2,integer=Number.isInteger(n),step=integer?1:.01;
+ const magnitude=year?Math.max(1,Math.round(1+(1-skill)*(4+Math.random()*40))):Math.max(step,Math.abs(n)*(.008+(1-skill)*(.03+Math.random()*.14)));
+ let delta=Math.max(step,integer?Math.round(magnitude):Math.round(magnitude*100)/100);
+ if(q.estimate?.mode==='tolerance')delta=Math.max(delta,(integer?Math.floor(q.estimate.tolerance)+1:q.estimate.tolerance+.01));
+ let sign=Math.random()<.5?-1:1;
+ if(n>=0&&n+sign*delta<0&&!year)sign=1;
+ let v=integer?Math.round(n+sign*delta):Math.round((n+sign*delta)*100)/100;
+ if(v===n)v=n+Math.max(step,Math.abs(n)*Number.EPSILON*2);return Number.isFinite(v)?v:n/2;
+}
+function botWrongText50(q,b,force){
+ const key=String(q.key??''),norm=normalizedBot50(key),t=normalizedBot50(q.question);
+ if(/^(ja|nein|wahr|falsch|richtig|true|false)$/.test(norm))return ({ja:'Nein',nein:'Ja',wahr:'Falsch',falsch:'Wahr',richtig:'Falsch',true:'false',false:'true'})[norm];
+ // Preserve unit, decimal separator and answer shape in numeric free text.
+ const match=key.trim().match(/^([+-]?\d+(?:[.,]\d+)?)(\s*[^\d]*)$/);
+ if(match){const n=Number(match[1].replace(',','.')),year=/\b(jahr|jahreszahl|jahrhundert|wann|geboren|erschien|veroffentlicht|grundung)\b/.test(t)||!/^wie viel/.test(t)&&Number.isInteger(n)&&n>=1000&&n<=2100&& !match[2];if(Number.isFinite(n))return String(botWrongNumber50(n,b,q,year)).replace('.',match[1].includes(',')?',':'.')+match[2];}
+ if(!key&&/\b(in welchem jahr|wann|jahreszahl)\b/.test(t))return String(1900+crypto.randomInt(125));
+ if(!key&&/\b(wie viel[e]?|anzahl)\b/.test(t))return String(1+crypto.randomInt(100));
+ if(force!=='wrong'&&b.confidence<.3&&Math.random()<.06)return 'Weiß ich nicht';
+ const type=botType50(q);let pool=botPools50[type]||[];
+ if(type==='city'){const regions=[[/australien|sydney|canberra|melbourne|brisbane|perth/,'Sydney|Melbourne|Brisbane|Perth|Canberra|Adelaide|Darwin'],[/osterreich|wien|graz|salzburg|linz|innsbruck/,'Wien|Graz|Linz|Salzburg|Innsbruck|Klagenfurt|Bregenz|St. Pölten'],[/deutschland|berlin|munchen|hamburg|bonn/,'Berlin|Hamburg|München|Bonn|Dresden|Köln|Frankfurt|Stuttgart'],[/frankreich|paris|lyon/,'Paris|Lyon|Marseille|Nizza|Bordeaux|Toulouse'],[/italien|rom|mailand/,'Rom|Mailand|Neapel|Florenz|Turin|Venedig'],[/japan|tokio|kyoto/,'Tokio|Kyoto|Osaka|Nagoya|Yokohama'],[/kanada|ottawa|toronto/,'Ottawa|Toronto|Vancouver|Montreal|Québec|Calgary']];const region=regions.find(([pattern])=>pattern.test(t)||pattern.test(norm));if(region)pool=region[1].split('|');}
+ const used=new Set([...(q.answers?.values?.()||[])].map(a=>normalizedBot50(a.value)));
+ const alternatives=pool.filter(x=>normalizedBot50(x)!==norm&&!norm.includes(normalizedBot50(x))&&!normalizedBot50(x).includes(norm||'\u0000'));
+ const unused=alternatives.filter(x=>!used.has(normalizedBot50(x))),choices=unused.length?unused:alternatives;
+ if(choices.length)return choices[crypto.randomInt(choices.length)];
+ return ['Weiß ich nicht','Da bin ich mir unsicher','Ich passe'][crypto.randomInt(3)];
+}
 function botValue(q,b,force){
  const good=force==='correct'||force!=='wrong'&&Math.random()<labChance(b,q),key=q.key;
- if(q.mode==='single'){if(good&&Number.isInteger(key))return key;const opts=q.options.map((_,i)=>i).filter(i=>i!==key);return opts[crypto.randomInt(opts.length)]??0;}
- if(q.mode==='multiple'){if(good&&Array.isArray(key))return key;const opts=q.options.map((_,i)=>i).filter(i=>!Array.isArray(key)||!key.includes(i));return opts.length?[opts[crypto.randomInt(opts.length)]]:Array.isArray(key)&&key.length>1?[key[0]]:[0];}
- if(q.mode==='number'){let n=good&&Number.isFinite(key)?key:Number.isFinite(key)?Math.round((key+(Math.random()<.5?-1:1)*Math.max(1,Math.abs(key)*(.1+Math.random()*(1-b.estimate))))*100)/100:crypto.randomInt(100);return q.range?(good&&Array.isArray(key)?key:[n,n+5]):n;}
+ if(q.mode==='single'){if(good&&Number.isInteger(key))return key;const opts=q.options.map((_,i)=>i).filter(i=>i!==key);return opts.length?opts[crypto.randomInt(opts.length)]:0;}
+ if(q.mode==='multiple'){if(good&&Array.isArray(key))return key;const opts=q.options.map((_,i)=>i).filter(i=>!Array.isArray(key)||!key.includes(i));return opts.length?[opts[crypto.randomInt(opts.length)]]:Array.isArray(key)&&key.length>1?[key[crypto.randomInt(key.length)]]:[0];}
+ if(q.mode==='number'){
+  if(q.range&&Array.isArray(key)){if(good)return key;const [lo,hi]=key,delta=Math.max(1,Math.abs(hi-lo)*(.1+(1-clamp01(b.estimate))*.5));if(q.rangeRule==='overlap'||q.rangeRule==='inside')return [hi+delta,hi+delta+(hi-lo)];return [lo+delta,hi+delta];}
+  const year=/\b(jahr|jahreszahl|wann|geboren|erschien|veroffentlicht|grundung)\b/.test(normalizedBot50(q.question))||!/^wie viel/.test(normalizedBot50(q.question))&&Number.isInteger(key)&&key>=1000&&key<=2100;
+  let n=Number.isFinite(key)?good?key:botWrongNumber50(key,b,q,year):year?1900+crypto.randomInt(125):crypto.randomInt(100);
+  if(q.range&&Number.isFinite(key)&&!good&&['inside','overlap'].includes(q.rangeRule))return [n,n];
+  return q.range?[n,n]:n;
+ }
  if(q.mode==='drawing')return 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==';
- return good&&typeof key==='string'?key:['Ich bin mir unsicher','Keine Ahnung','Berlin','42'].filter(x=>x!==key)[crypto.randomInt(3)];
+ return good&&typeof key==='string'&&key.trim()?key:botWrongText50(q,b,force);
 }
 async function botAct(id,action,manualValue){
  if(command43)return;
@@ -813,10 +904,10 @@ async function botAct(id,action,manualValue){
  if(action==='early'){if(roundOpen)throw Error('Frühstart nur bei geschlossenem Buzzer');if(earlyBuzzes.some(x=>x.socketId===id))return;const now=Date.now();earlyBuzzes.push({socketId:id,name:p.name,teamId:p.teamId||'',timeMs:0,serverTimestamp:now});p.lockedUntil=now+earlyBuzzPenaltySeconds*1000;labRecord('early',id,'Frühstart simuliert');broadcastState();return;}
  if(action==='buzz'||action==='auto'&&roundOpen&&(!quiz||quiz.mode==='buzzer')){if(!buzzes.some(x=>x.socketId===id)){if(action==='auto'&&(Math.random()>labChance(b)*.7+b.risk*.3||p.teamId&&b.tactics>.65&&[...labBots.values()].some(t=>t.id!==id&&connectedPlayers.get(t.id)?.teamId===p.teamId&&connectedPlayers.get(t.id)?.online&&!connectedPlayers.get(t.id)?.buzzerLocked&&(connectedPlayers.get(t.id)?.lockedUntil||0)<=Date.now()&&(!quiz||quiz.eligible.includes(t.id))&&labChance(t)>labChance(b)+.15&&t.next>Date.now()-2500)))return;await automationStep({action:'buzzer-simulate',arg:id});labRecord('buzz',id,'Buzzer');if(Math.random()<b.chat*.4)labSay(b,'buzz');}return;}
  if(special?.phase==='select'){const rw=special.rows.get(id);if(rw&&!rw.locked){lockHidden(rw);if([...special.rows.values()].every(r=>r.locked))special.phase='locked';specialBroadcast();labRecord('answer',id,'Versteckte Frage bearbeitet');return;}}
- if(wager?.round?.phase==='bet'&&wager.ids.includes(id)&&wager.round.actor!==id&&!wager.round.bets[id]){const r=wager.round;if(action==='manual'&&manualValue&&typeof manualValue==='object'){wagerSubmit(id,{id:r.id,...manualValue});labRecord('bet',id,'Manueller Einsatz');return;}const n=r.opening[id],good=action==='correct'||action!=='wrong'&&Math.random()<labChance(b,{categories:r.category?[r.category]:[]}),pick=action==='manual'?Number(manualValue):good&&r.correct.length?r.correct[crypto.randomInt(r.correct.length)]:crypto.randomInt(r.options.length),amount=wager.full||action==='allin'?n:Math.round(n*b.risk*100)/100;const allocation=r.options.map((_,i)=>i===pick?amount:0);if(wager.mode==='distribution'&&wager.full&&b.risk<.45&&r.options.length>1&&action!=='allin'){let half=Math.floor(n*50)/100;allocation[pick]=half;allocation[(pick+1)%r.options.length]=Math.round((n-half)*100)/100;}wagerSubmit(id,{id:r.id,pick,amount,alloc:allocation,confidence:Math.round(50+b.confidence*50)});labRecord('bet',id,'Einsatz eingeloggt');if(Math.random()<b.chat*.6)labSay(b,'risk');return;}
+ if(wager?.round?.phase==='bet'&&wager.ids.includes(id)&&wager.round.actor!==id&&!wager.round.bets[id]){const r=wager.round;if(action==='manual'&&manualValue&&typeof manualValue==='object'){wagerSubmit(id,{id:r.id,...manualValue});labRecord('bet',id,'Manueller Einsatz');return;}const n=r.opening[id],good=action==='correct'||action!=='wrong'&&Math.random()<labChance(b,{categories:r.category?[r.category]:[]}),pick=action==='manual'?Number(manualValue):good&&r.correct.length?r.correct[crypto.randomInt(r.correct.length)]:(()=>{const wrong=r.options.map((_,i)=>i).filter(i=>!r.correct.includes(i));return wrong.length?wrong[crypto.randomInt(wrong.length)]:crypto.randomInt(r.options.length);})(),amount=wager.full||action==='allin'?n:Math.round(n*b.risk*100)/100;const allocation=r.options.map((_,i)=>i===pick?amount:0);if(wager.mode==='distribution'&&wager.full&&b.risk<.45&&r.options.length>1&&action!=='allin'){let half=Math.floor(n*50)/100;allocation[pick]=half;allocation[(pick+1)%r.options.length]=Math.round((n-half)*100)/100;}wagerSubmit(id,{id:r.id,pick,amount,alloc:allocation,confidence:Math.round(50+b.confidence*50)});labRecord('bet',id,'Einsatz eingeloggt');if(Math.random()<b.chat*.6)labSay(b,'risk');return;}
  if(wager?.round?.phase==='answer'&&wager.round.actor===id&&!wager.round.answer){wagerSubmit(id,{id:wager.round.id,answer:action==='manual'?String(manualValue):'Simulierte Antwort'});labRecord('answer',id,'Vertrauensfrage');return;}
  if(!quiz?.open||!quiz.eligible.includes(id))return;
- if(quiz.mode==='multi'){const list=quiz.multiAnswers.get(id)||[],step=quiz.multiSteps[list.length];if(step){list.push({value:normalizeAnswer(step,action==='manual'?manualValue:botValue(step,b,action)),at:Date.now()});quiz.multiAnswers.set(id,list);quizBroadcast();labRecord('answer',id,'Stufe '+list.length+': '+labAnswerText(step,list.at(-1).value));}return;}
+ if(quiz.mode==='multi'){const list=quiz.multiAnswers.get(id)||[],step=quiz.multiSteps[list.length];if(step){list.push({value:normalizeAnswer(step,action==='manual'?manualValue:botValue({...step,question:step.question||step.prompt||quiz.question,categories:step.categories||quiz.categories},b,action)),at:Date.now()});quiz.multiAnswers.set(id,list);quizBroadcast();labRecord('answer',id,'Stufe '+list.length+': '+labAnswerText(step,list.at(-1).value));}return;}
  if(['buzzer','manual'].includes(quiz.mode)||quiz.answers.has(id)&&!quiz.allowChange)return;
  if(action==='auto'&&quiz.answers.has(id))return;
  const value=normalizeAnswer(quiz,action==='manual'?manualValue:botValue(quiz,b,action));quiz.answers.set(id,{value});if(quiz.mode==='writebuzz'){const t=Date.now();buzzes.push({socketId:id,name:p.name,teamId:p.teamId||'',timeMs:t-quiz.startedAt,serverTimestamp:t});broadcastState();}quizBroadcast();labRecord('answer',id,labAnswerText(quiz,value));if(Math.random()<b.chat*.25)labSay(b,labChance(b)>.6?'buzz':'wait');
@@ -901,7 +992,7 @@ function labMonitor(){
 if(isLab){setInterval(()=>{try{labMonitor();}catch(e){labRecord('error','','Diagnose: '+e.message);}},3000).unref();process.on('disconnect',()=>process.exit(0));setInterval(()=>{if(labOptions.paused)return;const now=Date.now(),phase=labPhaseKey();for(const [id,b] of labBots){const p=connectedPlayers.get(id);if(!p)continue;if(b.reconnectAt&&b.reconnectAt<=now){p.online=true;delete p.offlineSince;delete b.reconnectAt;broadcastState();}if(b.phase!==phase){b.phase=phase;b.next=now+labDelay(b);}if(b.auto&&b.next<=now&&b.skip!==phase){b.next=now+labDelay(b);botAct(id,'auto').catch(e=>{if(!/Buzzer|freigegeben|bereits|gesperrt/i.test(e.message))labRecord('error',id,e.message);});}}
  if((labOptions.events||labOptions.mode==='stress')&&now-labLastEvent>Math.max(5000,35000/labOptions.speed)&&labBots.size){labLastEvent=now;try{labEvent('random');}catch{}}},300).unref();}
 
-// 1.3.49 – independently timed command game. Only the server knows the expected action.
+// 1.3.50 – independently timed command game. Only the server knows the expected action.
 let command43=null,command43Timer=null,command43Auto=null;
 const cmdNum=(v,d,min,max)=>v!==''&&v!=null&&Number.isFinite(+v)?Math.max(min,Math.min(max,+v)):d;
 const cmdText=(v,n=160)=>String(v??'').trim().slice(0,n);
