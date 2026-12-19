@@ -17,19 +17,21 @@ window.openShowlexPanel46=openCard;
 $43('command43Shortcut').onclick=()=>openCard('command43');
 
 // Live category selection is shared by the test controller and all its shortcuts.
-function categories(){return state.lab40?.categories||[];}
-function activeCats(){return (state.lab40?.options?.category||[]).filter(c=>categories().includes(c));}
-function favoriteCats(){return state.lab40?.favorites||[];}
-function chooseCategories(values){return lab('options',{category:[...new Set(values)].filter(c=>categories().includes(c))});}
+function categoryState48(){return state.lab?state.lab40:state.knowledge48;}
+function categoryCall48(p){return state.lab?lab('options',p):qcall('host-knowledge48',p);}
+function categories(){return categoryState48()?.categories||[];}
+function activeCats(){return (categoryState48()?.options?.category||[]).filter(c=>categories().includes(c));}
+function favoriteCats(){return categoryState48()?.favorites||[];}
+function chooseCategories(values){return categoryCall48({category:[...new Set(values)].filter(c=>categories().includes(c))});}
 function categoryButtons(root,values,toggle){
  const line=div(root,'cat43-buttons');for(const c of values){const b=btn(line,c,()=>toggle(c));const on=activeCats().includes(c);b.classList.toggle('cat43-selected',on);b.setAttribute('aria-pressed',String(on));}return line;
 }
 let categorySig='';
 function renderCategories(){
- const visible=role==='host'&&!!state.lab&&!!state.lab40;
+ const visible=role==='host'&&!!categoryState48();
  $43('float-category-btn').hidden=!visible;$43('quizCategory43').hidden=!visible;
  if(!visible){$43('float-category').hidden=true;return;}
- const sig=JSON.stringify([categories(),activeCats(),favoriteCats()]);if(sig===categorySig)return;categorySig=sig;
+ const sig=JSON.stringify([profileId,categories(),activeCats(),favoriteCats()]);if(sig===categorySig)return;categorySig=sig;
  const chosen=activeCats(),favs=favoriteCats(),all=categories(),label=chosen.length?chosen.join(' + '):'Allgemeinwissen (Standard)';
  $43('float-category-btn').textContent='🧠 '+(chosen.length>1?chosen.length+' Gebiete':chosen[0]||'Allgemeinwissen');$43('float-category-btn').title='Aktive Wissensgebiete: '+label;
  function paint(root,full){
@@ -38,7 +40,7 @@ function renderCategories(){
   if(favs.length)categoryButtons(root,favs,c=>chooseCategories([c]));
   else if(!full)qel('p','Favoriten über die Kategorie-Blase festlegen.',root).className='small';
   if(full){qel('p','Mehrere Gebiete kombinieren – Auswahl gilt bis zur nächsten Änderung.',root).className='small';categoryButtons(root,all,c=>chooseCategories(chosen.includes(c)?chosen.filter(x=>x!==c):[...chosen,c]));
-   const d=detail(root,'⭐ Favoriten verwalten');for(const c of all){const cb=check(d,c,favs.includes(c));cb.onchange=()=>lab('options',{favorites:cb.checked?[...favs,c]:favs.filter(x=>x!==c)});}
+   const d=detail(root,'⭐ Favoriten verwalten');for(const c of all){const cb=check(d,c,favs.includes(c));cb.onchange=()=>categoryCall48({favorites:cb.checked?[...favs,c]:favs.filter(x=>x!==c)});}
   }
  }
  paint($43('quizCategory43'),false);paint($43('floatCategoryContent43'),true);
@@ -51,7 +53,8 @@ window.renderLabCategory43=function(root){
  if(favoriteCats().length)categoryButtons(root,favoriteCats(),c=>chooseCategories([c]));
 };
 window.taskCategory43=function(root,catFields,selected){
- const box=div(root,'cat43-task');qel('strong','🧠 Wissensgebiete für Testkandidaten',box);const info=qel('p','',box);info.className='small';
+ selected=selected.map(c=>c==='Film & Serien'||c==='Film'?'Filme & Serien':c);
+ const box=div(root,'cat43-task');qel('strong','🧠 Wissensgebiete',box);const info=qel('p','',box);info.className='small';
  const use=check(box,'Globale Schnellwahl übernehmen',selected.length===0);const picker=div(box,'cat43-buttons');
  for(const c of categories()){
   const l=qel('label',undefined,picker);l.className='task-toggle cat43-check';const e=qel('input',undefined,l);e.type='checkbox';e.checked=selected.includes(c);qel('span',c,l);catFields.push([c,e]);e.onchange=()=>info.textContent='Eigene Auswahl: '+catFields.filter(x=>x[1].checked).map(x=>x[0]).join(' + ');

@@ -1366,8 +1366,15 @@
     },
     {
       "group": "🎮 Spiele & besondere Spielmodi",
-      "id": "game-select",
+      "id": "game-current-selection",
       "label": "Spiel aus Bibliothek übernehmen",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🎮 Spiele & besondere Spielmodi",
+      "id": "game-select",
+      "label": "Bestimmtes Spiel aus Bibliothek übernehmen",
       "fields": [
         {
           "key": "arg",
