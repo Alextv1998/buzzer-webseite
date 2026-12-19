@@ -17,18 +17,18 @@ window.openShowlexPanel46=openCard;
 $43('command43Shortcut').onclick=()=>openCard('command43');
 
 // Live category selection is shared by the test controller and all its shortcuts.
-function categoryState48(){return state.lab?state.lab40:state.knowledge48;}
+function categoryState48(){return state.lab?state.lab40:null;}
 function categoryCall48(p){return state.lab?lab('options',p):qcall('host-knowledge48',p);}
-function categories(){return categoryState48()?.categories||[];}
+function categories(){return [...(categoryState48()?.categories||[])].sort((a,b)=>a.localeCompare(b,"de-AT"));}
 function activeCats(){return (categoryState48()?.options?.category||[]).filter(c=>categories().includes(c));}
-function favoriteCats(){return categoryState48()?.favorites||[];}
+function favoriteCats(){return [...(categoryState48()?.favorites||[])].sort((a,b)=>a.localeCompare(b,"de-AT"));}
 function chooseCategories(values){return categoryCall48({category:[...new Set(values)].filter(c=>categories().includes(c))});}
 function categoryButtons(root,values,toggle){
  const line=div(root,'cat43-buttons');for(const c of values){const b=btn(line,c,()=>toggle(c));const on=activeCats().includes(c);b.classList.toggle('cat43-selected',on);b.setAttribute('aria-pressed',String(on));}return line;
 }
 let categorySig='';
 function renderCategories(){
- const visible=role==='host'&&!!categoryState48();
+ const visible=role==='host'&&!!state.lab&&!!categoryState48();
  $43('float-category-btn').hidden=!visible;$43('quizCategory43').hidden=!visible;
  if(!visible){$43('float-category').hidden=true;return;}
  const sig=JSON.stringify([profileId,categories(),activeCats(),favoriteCats()]);if(sig===categorySig)return;categorySig=sig;
