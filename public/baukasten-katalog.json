@@ -2077,6 +2077,11 @@
       "id": "counter-threshold-down",
       "label": "Counter unterschreitet Schwelle",
       "group": "Counter"
+    },
+    {
+      "id": "library-game-activated51",
+      "label": "Spiel aus Bibliothek übernommen",
+      "group": "Spiel"
     }
   ]
 }

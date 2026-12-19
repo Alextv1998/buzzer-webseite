@@ -222,13 +222,14 @@ async function activateLibraryGame48(id){
  if(profiles.active().id!==profile)throw Error('Showprofil wurde gewechselt');
  currentGameName=String(g.name||'').trim().slice(0,80);currentGameRules=String(g.playerRules||'').trim().slice(0,1500);
  broadcastState();
+ emitRule('library-game-activated51',{target:g.id,name:g.name});
  for(const sock of io.sockets.sockets.values())if(sock.data.isHost)sock.emit('library-game-activated48',{id:g.id,name:g.name,rules:g.playerRules||'',answerMode:g.answerMode||''});
  return {};
 }
 function stateFor(socket){
  const state=publicState(),host=socket.data.isHost,id=playerId(socket),settings=profiles.active().settings||{},v=visibility39(metricById('round')),vis=v.foreign?'all':v.own?'own':'host';
  if(!host){state.players=state.players.map(p=>({...p,score:(p.id===id?v.own:v.foreign)?p.score:null}));const team=connectedPlayers.get(id)?.teamId;state.teams=state.teams.map(t=>({...t,score:(team===t.id?v.own:v.foreign)?t.score:null}));}
- return {...state,knowledge48:host&&isLab?knowledgeView48():undefined,bubbleOverlay49:host?settings.bubbleOverlay49||{}:undefined,selectedLibraryGame48:host?profiles.active().settings?.selectedLibraryGame48||'':undefined,counters47:host?counterList47():publicCounters47('players'),volumes47:settings.volumes47||{},soundLinks47:host?settings.soundLinks47||{}:undefined,specialLabels46:host?settings.specialLabels46||{}:undefined,command43:cmdView(host,id),lab:isLab,neutral:neutralState('player'),neutralSettings:host?neutralConfig():undefined,currencySettings:host?Object.fromEntries([metricById('round'),...metrics()].map(m=>[m.id,visibility39(m)])):undefined,bots:host&&isLab?[...labBots.values()]:undefined,lab40:host&&isLab?labView():undefined,wager:wagerView(socket),roundVisibility:vis,hideRanking:settings.hideRanking!==false,buzzerSound:settings.buzzerSound!==false,chat:chatConfig(),metrics:metricState(host,id),buzzDelayUntil:host?buzzDelayUntil:undefined,scoreHistory:host?scoreHistory.slice(-15).reverse():[]};
+ return {...state,knowledge48:host&&isLab?knowledgeView48():undefined,bubbleOverlay49:host?settings.bubbleOverlay49||{}:undefined,bubbleOrder51:host?settings.bubbleOrder51||[]:undefined,selectedLibraryGame48:host?profiles.active().settings?.selectedLibraryGame48||'':undefined,counters47:host?counterList47():publicCounters47('players'),volumes47:settings.volumes47||{},soundLinks47:host?settings.soundLinks47||{}:undefined,specialLabels46:host?settings.specialLabels46||{}:undefined,command43:cmdView(host,id),lab:isLab,neutral:neutralState('player'),neutralSettings:host?neutralConfig():undefined,currencySettings:host?Object.fromEntries([metricById('round'),...metrics()].map(m=>[m.id,visibility39(m)])):undefined,bots:host&&isLab?[...labBots.values()]:undefined,lab40:host&&isLab?labView():undefined,wager:wagerView(socket),roundVisibility:vis,hideRanking:settings.hideRanking!==false,buzzerSound:settings.buzzerSound!==false,chat:chatConfig(),metrics:metricState(host,id),buzzDelayUntil:host?buzzDelayUntil:undefined,scoreHistory:host?scoreHistory.slice(-15).reverse():[]};
 }
 // Durable active-session checkpoint; tokens are stored only as SHA-256 hashes.
 const requestResults=new Map();let queueLocked=false, snapshotTimer=null, snapshotFlight=Promise.resolve(),snapshotInFlight=false,snapshotDirty=false;
@@ -992,7 +993,7 @@ function labMonitor(){
 if(isLab){setInterval(()=>{try{labMonitor();}catch(e){labRecord('error','','Diagnose: '+e.message);}},3000).unref();process.on('disconnect',()=>process.exit(0));setInterval(()=>{if(labOptions.paused)return;const now=Date.now(),phase=labPhaseKey();for(const [id,b] of labBots){const p=connectedPlayers.get(id);if(!p)continue;if(b.reconnectAt&&b.reconnectAt<=now){p.online=true;delete p.offlineSince;delete b.reconnectAt;broadcastState();}if(b.phase!==phase){b.phase=phase;b.next=now+labDelay(b);}if(b.auto&&b.next<=now&&b.skip!==phase){b.next=now+labDelay(b);botAct(id,'auto').catch(e=>{if(!/Buzzer|freigegeben|bereits|gesperrt/i.test(e.message))labRecord('error',id,e.message);});}}
  if((labOptions.events||labOptions.mode==='stress')&&now-labLastEvent>Math.max(5000,35000/labOptions.speed)&&labBots.size){labLastEvent=now;try{labEvent('random');}catch{}}},300).unref();}
 
-// 1.3.50 – independently timed command game. Only the server knows the expected action.
+// 1.3.51 – independently timed command game. Only the server knows the expected action.
 let command43=null,command43Timer=null,command43Auto=null;
 const cmdNum=(v,d,min,max)=>v!==''&&v!=null&&Number.isFinite(+v)?Math.max(min,Math.min(max,+v)):d;
 const cmdText=(v,n=160)=>String(v??'').trim().slice(0,n);
@@ -1189,7 +1190,6 @@ io.on('connection', (socket) => {
   handle('host-volume47',async p=>{const val=n=>Math.max(0,Math.min(100,Number.isFinite(Number(n))?Number(n):100));await profileSetting(s=>s.volumes47={buzzer:val(p.buzzer),soundboard:val(p.soundboard),timer:val(p.timer),individual:Object.fromEntries(sounds47.map(k=>[k,val(p.individual?.[k])]))});return {};});
   handle('host-sound-link47',async p=>{if(!Object.hasOwn(buttonNames47,p.key))throw Error('Aktion fehlt');await profileSetting(s=>{const a=s.soundLinks47??={};if(!p.sound)delete a[p.key];else{if(!sounds47.includes(p.sound)||!['before','after'].includes(p.when)||!['host','players','both'].includes(p.audience))throw Error('Ungültiger Sound');a[p.key]={sound:p.sound,when:p.when,audience:p.audience};}});return {};});
   handle('host-currency39',async p=>{const m=metricById(p.id);await profileSetting(s=>{const current=visibility39(m);const next=['own','foreign','obs'].includes(p.key)&&typeof p.value==='boolean'?{...current,[p.key]:p.value}:p;writeVisibility(s,m,next);});for(const h of io.sockets.sockets.values())if(h.data.isHost)h.emit('stage-settings-changed');return {};});
-  handle('host-show-title40',async p=>{const name=String(p.name||'').trim().slice(0,80);if(!name)throw Error('Showtitel fehlt');const id=profiles.active().id;await profiles.change(d=>{const x=d.profiles.find(t=>t.id===id);x.name=name;});broadcastState();return {...profiles.list(),showName:name};});
   handle('host-rank-reward39',async p=>rankReward(p));
   handle('host-neutral39',async p=>{if(p.action==='show'){neutralOverride=p.value===true?true:p.value===false?false:null;neutralEpoch=Date.now();broadcastState();return {};}await profileSetting(s=>{const c=neutralConfig();if(p.action==='save'){if(!['player','obs'].includes(p.audience))throw Error('Ziel fehlt');c[p.audience]=normalizeNeutral(p.config);}else if(p.action==='template'){const name=String(p.name||'').trim().slice(0,80);if(!name)throw Error('Vorlagenname fehlt');c.templates=c.templates.filter(t=>t.name!==name);if(!p.remove){if(c.templates.length>=30)throw Error('Maximal 30 Vorlagen');c.templates.push({name,player:c.player,obs:c.obs});}}else if(p.action==='load'){const t=c.templates.find(t=>t.name===p.name);if(!t)throw Error('Vorlage fehlt');c.player=t.player;c.obs=t.obs;}else throw Error('Unbekannte Aktion');s.neutral39=c;});neutralEpoch=Date.now();broadcastState();return {};});
   handle('host-special-labels46',async p=>{
@@ -1269,6 +1269,12 @@ io.on('connection', (socket) => {
     if(typeof p.visible!=='boolean'||!Array.isArray(p.keys)||!p.keys.length||p.keys.length>150||p.keys.some(k=>!valid.has(k)))throw Error('Ungültige Bubble-Auswahl');
     await profileSetting(s=>{const hidden=s.bubbleOverlay49??={};for(const k of p.keys){if(p.visible)delete hidden[k];else hidden[k]=false;}});
     return {};
+  });
+  handle('host-bubble-order51',async p=>{
+    const standard=['chat','sound','points','game','timer','counter','deck','media','journal','category'];
+    const valid=new Set([...standard,...[...extraTimers.keys()].map(id=>'timer:'+id),...counterList47().map(c=>'counter:'+c.id)]);
+    if(!Array.isArray(p.order)||!p.order.length||p.order.length>150||p.order.some(k=>!valid.has(k))||new Set(p.order).size!==p.order.length)throw Error('Ungültige Bubble-Reihenfolge');
+    await profileSetting(s=>{s.bubbleOrder51=p.order.slice();});return {};
   });
   handle('host-library-pick48',async p=>{const id=String(p.id||'');if(id&&!(profiles.active().settings?.games||[]).some(g=>g.id===id))throw Error('Spiel fehlt');await profileSetting(s=>s.selectedLibraryGame48=id);return {};});
   handle('host-library-play48',async p=>activateLibraryGame48(p.id));

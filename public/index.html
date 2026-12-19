@@ -294,10 +294,23 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
 </style><style>.quick-line{display:flex;align-items:center;flex-wrap:wrap;gap:var(--panel-gap,12px);padding:10px 0;border-bottom:1px solid #39465a}.quick-line strong{flex:1 1 90px;overflow-wrap:anywhere}.quick-line input{width:75px;min-width:0}.quick-line button{min-height:36px}.dash-card[data-card=players] thead{display:none!important}.dash-card[data-card=players] tbody td:not(:empty):before{display:block;font-size:12px;color:#aab5c5;margin-bottom:5px}.dash-card[data-card=players] tbody td:nth-child(1):before{content:'Spieler / Nickname'}.dash-card[data-card=players] tbody td:nth-child(2):before{content:'Team'}.dash-card[data-card=players] tbody td:nth-child(3):before{content:'Punkte'}.dash-card[data-card=players] tbody td:nth-child(4):before{content:'Ändern'}.dash-card[data-card=players] tbody td:nth-child(5):before{content:'Setzen'}.dash-card[data-card=players] tbody td:nth-child(6):before{content:'Avatar / Tribüne'}.dash-card[data-card=players] tbody td:nth-child(7):before{content:'Buzzer'}.dash-card[data-card=players] tbody td:nth-child(8):before{content:'Aktion'}</style><style>.buzz-lock-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:var(--panel-gap,12px);margin:10px 0 14px}.buzz-lock-grid button{width:100%;min-width:0;min-height:36px;padding:8px 12px;white-space:normal;overflow-wrap:anywhere;color:white}.buzz-lock-grid .lock-on{background:#a32e35}.buzz-lock-grid .lock-off{background:#237a45}</style>
 <style>.floating-tool{position:fixed;z-index:2000;right:24px;bottom:85px;width:420px;height:480px;max-width:95vw;max-height:85vh;min-width:260px;min-height:180px;background:#202938;border:1px solid #64748b;border-radius:12px;box-shadow:0 12px 40px #0008;resize:both;overflow:hidden;padding:12px;box-sizing:border-box;--panel-gap:12px}.floating-tool[hidden]{display:none!important}.floating-tool header{display:flex;justify-content:space-between;align-items:center;cursor:move;touch-action:none;font-weight:bold;padding-bottom:8px}.float-body{height:calc(100% - 45px);overflow:auto}.float-launch{position:fixed;bottom:18px;right:20px;display:flex;gap:12px;z-index:2001}.float-launch button{border-radius:50px;min-width:48px;min-height:48px}.currency-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.currency-box{background:#151e2c;border-radius:8px;padding:8px;text-align:center}.currency-controls{display:flex;justify-content:center;gap:6px;margin-top:8px}.currency-controls button{padding:7px;min-width:32px}.currency-row{margin-bottom:12px}#playerTable tr td.all-currencies{grid-column:1/-1!important}#playerTable tr td.all-currencies:before{content:none!important}#playerTable tr td:nth-child(4),#playerTable tr td:nth-child(5),#playerTable tr td:nth-child(6){grid-column:span 4!important}#playerTable tr td:nth-child(4):before{content:'Avatar / Tribüne'}#playerTable tr td:nth-child(5):before{content:'Buzzer'}#playerTable tr td:nth-child(6):before{content:'Aktion'}</style><style>#playerTable tr{display:flex!important;flex-wrap:wrap!important;gap:12px!important;align-items:end}#playerTable tr td:nth-child(1){flex:2 1 200px!important}#playerTable tr td:nth-child(2){flex:1 1 150px!important}#playerTable tr td:nth-child(3),#playerTable tr td:nth-child(4),#playerTable tr td:nth-child(5){flex:0 0 auto!important;text-align:left!important;font-size:inherit!important}#playerTable tr td:nth-child(3):before{content:'Avatar / Tribüne'!important}#playerTable tr td:nth-child(4):before{content:'Buzzer'!important}#playerTable tr td:nth-child(5):before{content:'Kicken'!important}#playerTable tr td.all-currencies{flex:1 0 100%!important}#playerTable tr td.all-currencies:before{content:none!important}</style><style>
 .extra-timer-bubbles{display:flex;flex-direction:column;gap:8px;align-items:flex-end}.extra-timer-bubbles button{white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis;min-height:36px;border-radius:20px}.extra-timer-window{resize:both;overflow:auto}.deck-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px;margin:12px 0}.deck-tile{min-width:0;padding:12px;border:1px solid #3e4b60;border-radius:12px;background:#1a2535;display:flex;flex-direction:column;gap:8px;overflow-wrap:anywhere}.deck-tile.large{grid-column:span 2}.deck-run{width:100%;min-height:54px;font-size:16px;font-weight:800;white-space:normal;color:white;border:1px solid #ffffff33}.deck-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.deck-tools button{min-height:36px;padding:8px 14px}.deck-rules{display:flex;flex-direction:column;gap:12px;margin:12px 0}.deck-rule-title{display:flex;align-items:center;justify-content:space-between;gap:12px}.deck-when{color:#7dd3fc;font-weight:700}.deck-then{color:#86efac;font-weight:700}.deck-else{color:#fbbf24;font-weight:700}.deck-info{color:#9eafc5}.deck-error{color:#fecaca;background:#7f1d1d;padding:10px;border-radius:8px}.deck-editor{width:min(760px,94vw)}.deck-editor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px}.deck-editor .special-form{gap:12px}.deck-editor .deck-step{margin:12px 0;padding:14px}.deck-editor .special-row{padding:14px}.deck-editor details{padding:12px;border:1px solid #43536c;border-radius:10px}.deck-editor select,.deck-editor input{width:100%;min-height:42px}
-</style><link rel="stylesheet" href="neutral39.css?v=1.3.50"><style>.answer47-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px;margin-top:16px}.answer47-section{background:#182230;border:1px solid #3c4656;border-radius:10px;padding:14px;min-width:0}.answer47-section h3{margin:0 0 12px;font-size:1rem}.answer47-section .controls{gap:10px;flex-wrap:wrap}.answer47-section button{margin:3px 0}.float-launch{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 30px)}.tooltip47{position:fixed;z-index:9999;background:#101722;color:white;padding:8px 12px;border:1px solid #67778e;border-radius:8px;pointer-events:none;white-space:nowrap;box-shadow:0 4px 15px #0008}.counter47-public{display:flex;flex-wrap:wrap;gap:8px}.counter47-public strong{padding:10px;border:1px solid currentColor;border-radius:8px}.counter47-row{padding:12px;margin:12px 0;border:1px solid #53617a;border-radius:9px}.counter47-row .controls{gap:12px;flex-wrap:wrap}.counter47-row strong{font-size:1.5rem}</style><style>.library-row button.library-title{text-align:left;display:flex;flex-direction:column;align-items:flex-start;background:transparent;border:1px solid transparent;padding:8px;cursor:pointer;width:100%;min-width:0}.library-row.library-selected48{border-color:#60a5fa;background:#233b56}.library-row.library-selected48 button.library-title{border-color:#60a5fa}.library-title:focus-visible{outline:2px solid #60a5fa}</style><style>.float-launch .bubble-hidden49{display:none!important}.bubble49-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin:12px 0}.bubble49-grid button{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:12px;min-height:44px;padding:10px 12px;border:1px solid #53617a;border-radius:9px;white-space:normal}.bubble49-grid button[aria-pressed=true]{background:#163e32;border-color:#33936c}.bubble49-grid button[aria-pressed=false]{background:#30242c;border-color:#86535c}.bubble49-state{font-size:.8rem;font-weight:bold;flex-shrink:0}.bubble49-tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.bubble49-tools button{min-height:40px}.bubble49-group{margin:12px 0 0}</style><style>.answer47-grid{grid-template-columns:minmax(0,1fr);grid-auto-flow:row;align-items:start}.dash-card[data-card=quizanswers] .panel-body46{container-type:inline-size;container-name:answer50}.answer50-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}.answer50-head h3{margin:0;flex:1 1 130px}.answer50-tools{display:flex;flex-wrap:wrap;gap:5px}.answer50-tools .answer50-control{min-width:30px;min-height:32px;padding:4px 8px;margin:0;font-size:14px}.answer50-tools [data-answer-action50=drag]{cursor:grab}.answer50-tools button:disabled{opacity:.42;cursor:default}.answer-drop-before50{outline:2px solid #60a5fa;box-shadow:0 -4px 0 #60a5fa}.answer-drop-after50{outline:2px solid #60a5fa;box-shadow:0 4px 0 #60a5fa}@container answer50 (min-width:640px){.answer47-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.answer47-section[data-width50="2"],.answer47-section[data-width50="3"]{grid-column:span 2}}@container answer50 (min-width:1000px){.answer47-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.answer47-section[data-width50="2"]{grid-column:span 2}.answer47-section[data-width50="3"]{grid-column:span 3}}</style></head>
+</style><link rel="stylesheet" href="neutral39.css?v=1.3.51"><style>.answer47-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px;margin-top:16px}.answer47-section{background:#182230;border:1px solid #3c4656;border-radius:10px;padding:14px;min-width:0}.answer47-section h3{margin:0 0 12px;font-size:1rem}.answer47-section .controls{gap:10px;flex-wrap:wrap}.answer47-section button{margin:3px 0}.float-launch{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 30px)}.tooltip47{position:fixed;z-index:9999;background:#101722;color:white;padding:8px 12px;border:1px solid #67778e;border-radius:8px;pointer-events:none;white-space:nowrap;box-shadow:0 4px 15px #0008}.counter47-public{display:flex;flex-wrap:wrap;gap:8px}.counter47-public strong{padding:10px;border:1px solid currentColor;border-radius:8px}.counter47-row{padding:12px;margin:12px 0;border:1px solid #53617a;border-radius:9px}.counter47-row .controls{gap:12px;flex-wrap:wrap}.counter47-row strong{font-size:1.5rem}</style><style>.library-row button.library-title{text-align:left;display:flex;flex-direction:column;align-items:flex-start;background:transparent;border:1px solid transparent;padding:8px;cursor:pointer;width:100%;min-width:0}.library-row.library-selected48{border-color:#60a5fa;background:#233b56}.library-row.library-selected48 button.library-title{border-color:#60a5fa}.library-title:focus-visible{outline:2px solid #60a5fa}</style><style>.float-launch .bubble-hidden49{display:none!important}.bubble49-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin:12px 0}.bubble49-grid button{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:12px;min-height:44px;padding:10px 12px;border:1px solid #53617a;border-radius:9px;white-space:normal}.bubble49-grid button[aria-pressed=true]{background:#163e32;border-color:#33936c}.bubble49-grid button[aria-pressed=false]{background:#30242c;border-color:#86535c}.bubble49-state{font-size:.8rem;font-weight:bold;flex-shrink:0}.bubble49-tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.bubble49-tools button{min-height:40px}.bubble49-group{margin:12px 0 0}</style><style>.answer47-grid{grid-template-columns:minmax(0,1fr);grid-auto-flow:row;align-items:start}.dash-card[data-card=quizanswers] .panel-body46{container-type:inline-size;container-name:answer50}.answer50-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}.answer50-head h3{margin:0;flex:1 1 130px}.answer50-tools{display:flex;flex-wrap:wrap;gap:5px}.answer50-tools .answer50-control{min-width:30px;min-height:32px;padding:4px 8px;margin:0;font-size:14px}.answer50-tools [data-answer-action50=drag]{cursor:grab}.answer50-tools button:disabled{opacity:.42;cursor:default}.answer-drop-before50{outline:2px solid #60a5fa;box-shadow:0 -4px 0 #60a5fa}.answer-drop-after50{outline:2px solid #60a5fa;box-shadow:0 4px 0 #60a5fa}@container answer50 (min-width:640px){.answer47-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.answer47-section[data-width50="2"],.answer47-section[data-width50="3"]{grid-column:span 2}}@container answer50 (min-width:1000px){.answer47-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.answer47-section[data-width50="2"]{grid-column:span 2}.answer47-section[data-width50="3"]{grid-column:span 3}}</style><style>
+#extraTimerBubbles,#counterBubbles47{display:contents}
+.bubble51-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.bubble51-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px;border:1px solid #3c4656;border-radius:9px;background:#182230}
+.bubble51-row button{min-height:36px;margin:0;padding:7px 12px}
+.bubble51-row .bubble51-grip{cursor:grab;padding:7px 11px;font-size:1.2rem}
+.bubble51-name{flex:1;min-width:100px;overflow-wrap:anywhere}
+.bubble51-actions{display:flex;align-items:center;gap:7px}
+.bubble51-toggle{min-width:57px}
+.bubble51-toggle[aria-pressed="true"]{background:#17603f;color:white}
+.bubble51-toggle[aria-pressed="false"]{background:#63323b;color:white}
+.bubble51-before{box-shadow:0 -3px #60a5fa}.bubble51-after{box-shadow:0 3px #60a5fa}
+</style>
+</head>
 <body>
   <main class="wrap">
-    <div class="brand-title">SHOWLEX</div><small id="brandVersion">Version wird geladen …</small><div id="activeShowName"></div><div id="connectionNotice" role="status" hidden></div>
+    <div class="brand-title">SHOWLEX</div><small id="brandVersion">Version wird geladen …</small><div id="connectionNotice" role="status" hidden></div>
     <p>Live-Reihenfolge, Reaktionszeit und Punkte für Quiz, Gameshows und Musikspiele.</p>
 
     <section id="chooser" class="card">
@@ -350,7 +363,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
           <button id="resetLayout" class="small-button">Layout zurücksetzen</button>
           <div class="panel-manager"><select id="hiddenPanelSelect" aria-label="Panel hinzufügen"><option value="">Panel hinzufügen …</option></select><button id="restorePanel" class="small-button">Hinzufügen</button></div>
         </div>
-        <div class="show-admin"><span id="profileStatus"></span><details id="adminMenu"><summary aria-label="Verwaltungsmenü">☰</summary><div class="admin-dropdown"><select id="showProfile"></select><button id="showSelect">Show öffnen</button><button id="showCreate">Neu</button><button id="showDuplicate">Duplizieren</button><button id="showTitleMenu41">Showtitel ändern</button><button id="showRename">Showprofil einstellen</button><button id="showDelete">Löschen</button><button id="showBackup">Backup</button><button id="showUpdate">Update installieren</button><input id="updateFile" type="file" accept=".zip" hidden><button id="serverRestart">Server neu starten</button><button id="serverDeploy">Neuesten Commit deployen</button><span id="systemStatus" role="status"></span></div></details></div>
+        <div class="show-admin"><span id="profileStatus"></span><details id="adminMenu"><summary aria-label="Verwaltungsmenü">☰</summary><div class="admin-dropdown"><select id="showProfile"></select><button id="showSelect">Show öffnen</button><button id="showCreate">Neu</button><button id="showDuplicate">Duplizieren</button><button id="showRename">Profil verwalten</button><button id="showDelete">Löschen</button><button id="showBackup">Backup</button><button id="showUpdate">Update installieren</button><input id="updateFile" type="file" accept=".zip" hidden><button id="serverRestart">Server neu starten</button><button id="serverDeploy">Neuesten Commit deployen</button><span id="systemStatus" role="status"></span></div></details></div>
       </div>
 
       <div class="workspace-bar">
@@ -378,7 +391,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
 
         <section class="dash-card" data-card="settings" data-size="medium">
           <div class="dash-head"><h3>⚙️ Einstellungen</h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
-          <div class="controls"><button id="showTitle40">Showtitel ändern</button><button id="currency40Open">Punktesichtbarkeit</button></div><div class="points-panel"><label for="pointValue">Punkte pro Klick:</label><input id="pointValue" class="inline-input" type="number" min="0" max="9999" step="1" value="1"><button id="setPointValue" class="small-button">Übernehmen</button><span class="small" id="pointValueSaved">Gespeichert: 1</span></div>
+          <div class="controls"><button id="currency40Open">Punktesichtbarkeit</button></div><div class="points-panel"><label for="pointValue">Punkte pro Klick:</label><input id="pointValue" class="inline-input" type="number" min="0" max="9999" step="1" value="1"><button id="setPointValue" class="small-button">Übernehmen</button><span class="small" id="pointValueSaved">Gespeichert: 1</span></div>
           <div class="points-panel"><label for="earlyPenalty">Frühstart-Sperre:</label><input id="earlyPenalty" class="inline-input" type="number" min="0" max="60" step="0.5" value="0"><span>Sek.</span><button id="setEarlyPenalty" class="small-button">Übernehmen</button><span class="small" id="earlyPenaltySaved">0 Sekunden</span></div>
         <h4>Teams verwalten</h4>
           <div class="points-panel"><input id="newTeamName" class="name-input" maxlength="30" placeholder="Neues Team (optional)"><button id="addTeam" class="small-button">Team hinzufügen</button></div>
@@ -463,16 +476,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
     </section>
   </main>
 
-  <dialog id="showTitleDialog42" class="task-editor" style="box-sizing:border-box;width:min(460px,calc(100vw - 24px));">
-  <form id="showTitleForm42">
-    <h3 style="margin:0">Showtitel ändern</h3>
-    <label for="showTitleInput42">Neuer Showtitel</label>
-    <input id="showTitleInput42" type="text" maxlength="80" required autocomplete="off" style="width:100%;box-sizing:border-box">
-    <p class="small" style="margin:0">Ändert nur den Titel der aktiven Show. Spieler, Punkte und Layout bleiben erhalten.</p>
-    <div id="showTitleStatus42" role="status" aria-live="polite"></div>
-    <div class="controls"><button id="showTitleSave42" type="submit">Speichern</button><button id="showTitleCancel42" type="button">Schließen</button></div>
-  </form>
-</dialog>
+  
 <script src="/socket.io/socket.io.js"></script><script src="neutral39.js"></script>
   <script>
     const socket = io(window.showlexSocketOptions); const labStorage=showlexStorage(localStorage),labSession=showlexStorage(sessionStorage);
@@ -1031,38 +1035,12 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
     window.addEventListener('scroll',positionAdminMenu,{passive:true});
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&adminDetails.open){adminDetails.open=false;adminSummary.focus();}});
     document.addEventListener('click',e=>{if(!adminDetails.contains(e.target))adminDetails.open=false;});
-    function openShowTitle42(){
-      adminDetails.open=false;
-      const d=$('showTitleDialog42'),input=$('showTitleInput42');
-      if(d.open)return;
-      input.value=state.showName||$('activeShowName').textContent||'';
-      $('showTitleStatus42').textContent='';
-      $('showTitleSave42').disabled=false;
-      d.showModal();input.focus();input.select();
-    }
-    $('showTitleMenu41').onclick=openShowTitle42;
-    $('showTitle40').onclick=openShowTitle42;
-    $('showTitleCancel42').onclick=()=>$('showTitleDialog42').close();
-    $('showTitleForm42').addEventListener('submit',async e=>{
-      e.preventDefault();
-      const input=$('showTitleInput42'),status=$('showTitleStatus42'),button=$('showTitleSave42'),name=input.value.trim();
-      if(!name){status.textContent='Bitte einen Showtitel eingeben.';input.focus();return;}
-      button.disabled=true;status.textContent='Wird gespeichert …';
-      try{
-        const r=await rpc('host-show-title40',{name});
-        const select=$('showProfile');
-        if(Array.isArray(r.profiles)){select.replaceChildren(...r.profiles.map(x=>new Option(x.name,x.id)));select.value=r.active;}
-        $('activeShowName').textContent=r.showName||name;
-        status.textContent='✓ Showtitel gespeichert.';
-      }catch(err){status.textContent='Speichern fehlgeschlagen: '+err.message;}
-      finally{button.disabled=false;}
-    });
     function rpc(event,payload={}){return acknowledged(event,payload);}
     async function profileAction(action,id,name,color){try{saveDashboardLayout();profileSwitching=true;await saveChain;await rpc('host-profile-action',{action,id,name,color});if(action==='reset'&&id==='musiklex'){for(const k of [LAYOUT_STATE_KEY,LAYOUT_BACKUP_KEY,'buzzer-dashboard-layout-v3','buzzer-workspaces-v1','buzzer-layout-locked'])labStorage.removeItem(k);}location.reload();}catch(e){profileSwitching=false;alert(e.message);}}
     $('showSelect').onclick=()=>profileAction('select',$('showProfile').value);
-    $('showCreate').onclick=()=>{const n=prompt('Showname');if(n)profileAction('create',null,n);};
+    $('showCreate').onclick=()=>{const n=prompt('Profilname');if(n)profileAction('create',null,n);};
     $('showDuplicate').onclick=()=>{const n=prompt('Name der Kopie');if(n)profileAction('duplicate',$('showProfile').value,n);};
-    $('showRename').onclick=()=>{const n=prompt('Showname',$('showProfile').selectedOptions[0].text);if(n)profileAction('rename',$('showProfile').value,n,prompt('Farbe als Hex-Code (optional)')||'');};
+    $('showRename').onclick=()=>{const n=prompt('Profilname',$('showProfile').selectedOptions[0].text);if(n)profileAction('rename',$('showProfile').value,n,prompt('Farbe als Hex-Code (optional)')||'');};
     $('showDelete').onclick=()=>{if(confirm('Profil löschen?'))profileAction('delete',$('showProfile').value);};
     $('showBackup').onclick=async()=>{try{saveDashboardLayout();await saveChain;const r=await rpc('host-backup');const u=URL.createObjectURL(new Blob([JSON.stringify(r.data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='showlex-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}catch(e){alert(e.message);}};
     $('showUpdate').onclick=()=>{if(confirm('Update-Manager: Wähle eine vertrauenswürdige SHOWLEX-Update-ZIP. Vorher empfiehlt sich ein Backup. Render übernimmt anschließend das Deployment.'))$('updateFile').click();};
@@ -1234,7 +1212,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
     });
 
     socket.on('state', nextState => {
-      if(!sessionReady&&role!==null)return;state = nextState; $('activeShowName').textContent=state.showName||''; $('activeShowName').style.color=state.showColor||'';
+      if(!sessionReady&&role!==null)return;state = nextState;
       stateReceivedAt = performance.now();
       timerStateReceivedAt = performance.now();
       const myBuzz = state.buzzes.find(b => b.socketId === playerSocketId);
@@ -1398,9 +1376,10 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
     async function qcall(event,p){try{return await rpc(event,p);}catch(e){alert(e.message);}}
     const qModes={buzzer:'Buzzer',single:'Multiple Choice',multiple:'Mehrfachauswahl',text:'Freitext',number:'Zahleneingabe',manual:'Mündlich',drawing:'Handschrift / Zeichnung',hybrid:'Freitext oder Zeichnung',writebuzz:'Schreiben & Buzzern',multi:'Mehrstufige Aufgabe',wander:'Die wandernde Frage','hidden-question':'Die versteckte Frage'};
     $('quizNew').onclick=()=>openTaskEditor();$('quizEdit43Btn').onclick=()=>quizState?.open&&openTaskEditor(quizState);$('queueNext43').onclick=()=>$('queueNext').click();
+    function playNextQuestion51(){ensureAudio();socket.emit('host-play-sound',{sound:'nextQuestion',share:$('soundSharePlayers').checked});}
     function openTaskEditor(edit=null,queued=null,prepare=false){
       if(!edit&&!queued&&!prepare&&['multi','wander','hidden-question'].includes(lastQuizMode)){openSpecialEditor(lastQuizMode);return;}
-      const existing=document.querySelector('dialog.task-editor[open]');if(existing){existing.focus();return;}const d=qel('dialog',undefined,document.body);const f=qel('form',undefined,d);d.className='task-editor';qel('h3',edit?'Aufgabe bearbeiten':queued?'Vorbereitete Aufgabe bearbeiten':'Neue Aufgabe',f);
+      const existing=document.querySelector('dialog.task-editor[open]');if(existing){existing.focus();return;}const d=qel('dialog',undefined,document.body);const f=qel('form',undefined,d);d.className='task-editor';qel('h3',edit?'Aufgabe bearbeiten':queued?'Vorbereitete Aufgabe bearbeiten':'Neue Aufgabe',f);if(!edit&&!queued)qb(f,'🔊 Nächste Fragenrunde',playNextQuestion51);
       const field=(parent,label,tag,value='')=>{const l=qel('label',label,parent),e=qel(tag,undefined,l);e.value=value;return e;};
       const mode=field(f,'Antwortmodus','select');for(const [v,t] of Object.entries(qModes))if(!['multi','wander','hidden-question'].includes(v))mode.add(new Option(t,v));mode.value=['multi','wander','hidden-question'].includes(lastQuizMode)?'buzzer':lastQuizMode;
       const question=field(f,'Frage / Aufgabe (optional)','textarea');question.required=false;const catFields=[];if(state.lab&&state.lab40){window.taskCategory43?.(f,catFields,edit?.categories||queued?.task?.categories||[]);}
@@ -1811,7 +1790,7 @@ function loadJournal(){socket.emit('host-journal-get',{},r=>{if(!r?.ok){$('journ
 socket.on('host-journal-entry',e=>{journalEntries.push(e);journalEntries=journalEntries.slice(-1500);if(!$('float-journal').hidden)paintJournal();});socket.on('host-journal-warning',m=>{$('journalStatus').textContent=m;});$('float-journal-btn').addEventListener('click',loadJournal);$('journalRefresh').onclick=loadJournal;$('journalSearch').oninput=paintJournal;$('journalLevel').onchange=paintJournal;$('journalExport').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(journalEntries,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='SHOWLEX-Logbuch.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
 </script>
 <script>
-// SHOWLEX 1.3.50: timer, question variants and staged answers.
+// SHOWLEX 1.3.51: timer, question variants and staged answers.
 let generalTimerView=null,generalTimerAt=performance.now(),specialView=null,specialTicker=null,hiddenBusy=false;
 function timerSeconds(ms){const secs=Math.max(0,Math.ceil(ms/1000));const h=Math.floor(secs/3600),m=Math.floor(secs/60)%60,s=secs%60;return (h?String(h).padStart(2,'0')+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
 function generalPaint(){
@@ -1848,7 +1827,7 @@ function openSpecialEditor(kind){
 }
 $('multiNew').onclick=()=>openMultiEditor();$('wanderNew').onclick=()=>openWanderEditor();$('hiddenNew').onclick=()=>openHiddenEditor();
 function openWanderEditor(){
- const x=advancedDialog('Die wandernde Frage');if(!x)return;const {d,f}=x;
+ const x=advancedDialog('Die wandernde Frage');if(!x)return;const {d,f}=x;qb(f,'🔊 Nächste Fragenrunde',playNextQuestion51);
  qel('p','Die Frage erscheint zunächst mit einem Wort. Du deckst weitere Wörter manuell auf. Richtige Antwort: +1, falsche Antwort: Sperre nur für diese Frage.',f);
  const question=advancedField(f,'Vollständige Frage','textarea'),key=advancedField(f,'Lösung');question.required=key.required=true;
  const targets=chosenTargets(f);const save=qel('button','Frage starten',f);save.type='submit';qb(f,'Abbrechen',()=>d.close());f.onsubmit=async e=>{e.preventDefault();const replaceId=replaceCurrent();if(replaceId===false)return;save.disabled=true;const r=await qcall('host-wander-start',{question:question.value,key:key.value,targets:targets(),replaceId});save.disabled=false;if(r)d.close();};d.showModal();
@@ -1856,7 +1835,7 @@ function openWanderEditor(){
 function openHiddenEditor(){
  if(specialView&&specialView.phase==='select'){alert('Anführerphase läuft bereits.');return;}
  if(!state.players.length){alert('Bitte zuerst Spieler verbinden.');return;}
- const x=advancedDialog('Die versteckte Frage – Anführerphase');if(!x)return;const {d,f}=x;
+ const x=advancedDialog('Die versteckte Frage – Anführerphase');if(!x)return;const {d,f}=x;qb(f,'🔊 Nächste Fragenrunde',playNextQuestion51);
  qel('p','Je eine Frage und Originallösung pro Spieler. Die Spieler sehen nur ihre eigene Frage ohne Lösung; sie erhalten 60 Sekunden für 1–3 entfernte Wörter.',f);
  const items=state.players.map(p=>{const row=qel('section',undefined,f);row.className='special-row special-form';qel('h4',p.name,row);const question=advancedField(row,'Frage','textarea'),key=advancedField(row,'Originallösung');question.required=key.required=true;const protectedWords=new Set(),words=qel('div',undefined,row);words.className='special-wrap';qel('p','Wichtige Wörter schützen: anklicken (🔒).',row).className='small';question.oninput=()=>{protectedWords.clear();words.replaceChildren();for(const [i,w] of (question.value.trim().match(/\S+|\s+/gu)||[]).entries()){if(!/[\p{L}\p{N}]/u.test(w))continue;const b=qb(words,w,()=>{if(protectedWords.has(i))protectedWords.delete(i);else protectedWords.add(i);b.textContent=(protectedWords.has(i)?'🔒 ':'')+w;b.classList.toggle('lock-on',protectedWords.has(i));});b.className='special-word';}};return {id:p.id,question,key,protectedWords};});
  const l=qel('label',undefined,f);l.className='task-toggle';const live=qel('input',undefined,l);live.type='checkbox';live.checked=true;qel('span','Liveauswahl beim SL anzeigen',l);
@@ -1898,7 +1877,7 @@ setInterval(()=>{if(specialView?.phase==='select'){const h=$('hiddenHostTime'),p
 
 const stagedModes={single:'Multiple Choice',multiple:'Mehrfachauswahl',text:'Freitext',number:'Zahleneingabe',drawing:'Handschrift / Zeichnung',hybrid:'Freitext oder Zeichnung',writebuzz:'Schreiben & Buzzern (Einlogg-Reihenfolge)'};
 function openMultiEditor(){
- const x=advancedDialog('Mehrstufige Aufgabe');if(!x)return;const {d,f}=x;
+ const x=advancedDialog('Mehrstufige Aufgabe');if(!x)return;const {d,f}=x;qb(f,'🔊 Nächste Fragenrunde',playNextQuestion51);
  const title=advancedField(f,'Aufgabentitel','input','Mehrstufige Aufgabe');const body=qel('div',undefined,f);let rows=[];
  function add(){
   if(rows.length>=8)return;
@@ -4074,6 +4053,11 @@ const deckCatalog={
       "group": "Spiel"
     },
     {
+      "id": "library-game-activated51",
+      "label": "Spiel aus Bibliothek übernommen",
+      "group": "Spiel"
+    },
+    {
       "id": "button-action",
       "label": "SL-Aktion ausgeführt",
       "group": "Steuerung"
@@ -4244,41 +4228,62 @@ const launcher47=document.querySelector('.float-launch');launcher47.addEventList
 const bubbleLabels49={chat:'💬 Chat',sound:'🔊 Soundboard',points:'🏆 Rundenpunkte',game:'🎮 Aktuelles Spiel',timer:'⏱️ Allgemeiner Timer',counter:'🔢 Counter',deck:'🎛️ Steuerungsbaukasten',media:'🎵 Mediensteuerung',journal:'📋 Logbuch',category:'🧠 Wissensgebiete'};
 let bubbleSig49='',bubbleBusy49=false;
 function bubbles49(){
- const base=Object.entries(bubbleLabels49).filter(([k])=>k!=='category'||state.lab);
- const timers=extraTimerList.map(t=>['timer:'+t.id,'⏱️ '+t.name]);
+ const base=k=>[k,bubbleLabels49[k]];
  const counters=(state.counters47||[]).map(c=>['counter:'+c.id,'🔢 '+c.name]);
- return {base,timers,counters};
+ const timers=extraTimerList.map(t=>['timer:'+t.id,'⏱️ '+t.name]);
+ const defaults=[base('counter'),...counters,base('category'),...timers,...['deck','media','timer','journal','game','points','sound','chat'].map(base)];
+ const names=new Map(defaults), saved=Array.isArray(state.bubbleOrder51)?state.bubbleOrder51:[];
+ const keys=[...new Set([...saved,...names.keys()])].filter(k=>names.has(k));
+ return keys.map(k=>[k,names.get(k)]);
 }
 function bubbleVisible49(key){return state.bubbleOverlay49?.[key]!==false;}
 function applyBubbles49(){
+ const positions=new Map(bubbles49().map(([k],i)=>[k,i]));
  for(const key of Object.keys(bubbleLabels49)){
-  const b=$('float-'+key+'-btn');b?.classList.toggle('bubble-hidden49',!bubbleVisible49(key)||key==='category'&&!state.lab);
+  const b=$('float-'+key+'-btn');if(!b)continue;b.classList.toggle('bubble-hidden49',!bubbleVisible49(key)||key==='category'&&!state.lab);b.style.order=positions.get(key)??999;
  }
- for(const b of document.querySelectorAll('.float-launch [data-bubble-key49]'))b.classList.toggle('bubble-hidden49',!bubbleVisible49(b.dataset.bubbleKey49));
+ for(const b of document.querySelectorAll('.float-launch [data-bubble-key49]')){const k=b.dataset.bubbleKey49;b.classList.toggle('bubble-hidden49',!bubbleVisible49(k));b.style.order=positions.get(k)??999;}
  for(const id of ['extraTimerBubbles','counterBubbles47']){const el=$(id);el.classList.toggle('bubble-hidden49',![...el.children].some(b=>!b.classList.contains('bubble-hidden49')));}
 }
-
 async function setBubbles49(keys,visible){
  if(bubbleBusy49||!keys.length)return;tooltip47.hidden=true;bubbleBusy49=true;renderBubbleOverlay49(true);
  try{await qcall('host-bubble-overlay49',{keys,visible});}finally{bubbleBusy49=false;renderBubbleOverlay49(true);}
 }
+async function bubbleMove51(key,target,after=false){
+ if(bubbleBusy49||key===target)return;
+ const order=bubbles49().map(([k])=>k);if(!order.includes(key)||!order.includes(target))return;
+ order.splice(order.indexOf(key),1);order.splice(order.indexOf(target)+(after?1:0),0,key);
+ if(order.join('|')===bubbles49().map(([k])=>k).join('|'))return;
+ bubbleBusy49=true;tooltip47.hidden=true;renderBubbleOverlay49(true);
+ try{await qcall('host-bubble-order51',{order});}finally{bubbleBusy49=false;renderBubbleOverlay49(true);}
+}
 function renderBubbleOverlay49(force=false){
  if(role!=='host')return;
  applyBubbles49();
- const groups=bubbles49(),sig=JSON.stringify([profileId,state.lab,groups,state.bubbleOverlay49,bubbleBusy49]);if(!force&&sig===bubbleSig49)return;bubbleSig49=sig;
+ const rows=bubbles49().filter(([k])=>k!=='category'||state.lab),sig=JSON.stringify([profileId,state.lab,rows,state.bubbleOverlay49,bubbleBusy49]);if(!force&&sig===bubbleSig49)return;bubbleSig49=sig;
  const root=$('bubbleOverlay49Content');root.replaceChildren();
- const all=[...groups.base,...groups.timers,...groups.counters].map(([key])=>key);
+ const all=rows.map(([key])=>key);
  const tools=qel('div',undefined,root);tools.className='bubble49-tools';
  qb(tools,'Alle einblenden',()=>setBubbles49(all,true)).disabled=bubbleBusy49;
  qb(tools,'Alle ausblenden',()=>setBubbles49(all,false)).disabled=bubbleBusy49;
- function group(label,rows){
-  if(!rows.length)return;if(label)qel('h4',label,root).className='bubble49-group';
-  const grid=qel('div',undefined,root);grid.className='bubble49-grid';
-  for(const [key,name] of rows){const on=bubbleVisible49(key),b=qb(grid,'',()=>setBubbles49([key],!on));b.disabled=bubbleBusy49;b.setAttribute('aria-pressed',String(on));qel('span',name,b);qel('span',on?'EIN':'AUS',b).className='bubble49-state';}
- }
- group('',groups.base);group('Weitere Timer',groups.timers);group('Einzelne Counter',groups.counters);
+ const list=qel('div',undefined,root);list.className='bubble51-list';
+ rows.forEach(([key,name],i)=>{
+  const row=qel('div',undefined,list);row.className='bubble51-row';row.dataset.bubbleOrderKey51=key;
+  const grip=qb(row,'⠿',()=>{});grip.className='bubble51-grip';grip.draggable=!bubbleBusy49;grip.title='Zum Verschieben ziehen';grip.setAttribute('aria-label',name+' verschieben');grip.disabled=bubbleBusy49;
+  qel('span',name,row).className='bubble51-name';
+  const actions=qel('div',undefined,row);actions.className='bubble51-actions';
+  const up=qb(actions,'↑',()=>bubbleMove51(key,rows[i-1]?.[0]));up.disabled=bubbleBusy49||i===0;up.title='Nach vorne';
+  const down=qb(actions,'↓',()=>bubbleMove51(key,rows[i+1]?.[0],true));down.disabled=bubbleBusy49||i===rows.length-1;down.title='Nach hinten';
+  const on=bubbleVisible49(key),b=qb(actions,on?'EIN':'AUS',()=>setBubbles49([key],!on));b.disabled=bubbleBusy49;b.setAttribute('aria-pressed',String(on));b.className='bubble51-toggle';
+ });
  if(dashboardInitialized)syncAllMirrors();
 }
+let bubbleDrag51=null;
+function bubbleClearDrag51(){document.querySelectorAll('.bubble51-before,.bubble51-after').forEach(el=>el.classList.remove('bubble51-before','bubble51-after'));}
+document.addEventListener('dragstart',e=>{const h=e.target.closest('.bubble51-grip'),r=h?.closest('.bubble51-row');if(!r||bubbleBusy49)return;bubbleDrag51=r.dataset.bubbleOrderKey51;e.dataTransfer.setData('text/plain',bubbleDrag51);e.dataTransfer.effectAllowed='move';e.stopPropagation();},true);
+document.addEventListener('dragover',e=>{const r=e.target.closest('.bubble51-row');if(!bubbleDrag51||!r)return;e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='move';bubbleClearDrag51();r.classList.add(e.clientY>r.getBoundingClientRect().top+r.offsetHeight/2?'bubble51-after':'bubble51-before');},true);
+document.addEventListener('drop',e=>{const r=e.target.closest('.bubble51-row');if(!bubbleDrag51||!r)return;e.preventDefault();e.stopPropagation();const key=bubbleDrag51,after=e.clientY>r.getBoundingClientRect().top+r.offsetHeight/2;bubbleDrag51=null;bubbleClearDrag51();bubbleMove51(key,r.dataset.bubbleOrderKey51,after);},true);
+document.addEventListener('dragend',()=>{bubbleDrag51=null;bubbleClearDrag51();},true);
 window.renderBubbleOverlay49=renderBubbleOverlay49;
 socket.on('state',()=>renderBubbleOverlay49());
 const answerKeys50=['editor','queue','grade','options','obs','players'];
@@ -4306,5 +4311,5 @@ document.addEventListener('dragstart',e=>{const b=e.target.closest('[data-answer
 document.addEventListener('dragover',e=>{const t=e.target.closest('[data-answer-key50]');if(!answerDrag50||!t||t.closest('.dash-card')!==answerDrag50.card||panelTabLocked46(answerDrag50.card))return;e.preventDefault();e.dataTransfer.dropEffect='move';const r=t.getBoundingClientRect();const after=e.clientY>r.top+r.height/2;for(const x of answerDrag50.card.querySelectorAll('.answer-drop-before50,.answer-drop-after50'))x.classList.remove('answer-drop-before50','answer-drop-after50');t.classList.add(after?'answer-drop-after50':'answer-drop-before50');},true);
 document.addEventListener('drop',e=>{const t=e.target.closest('[data-answer-key50]');if(!answerDrag50||!t||t.closest('.dash-card')!==answerDrag50.card)return;e.preventDefault();const {card,key}=answerDrag50,r=t.getBoundingClientRect();answerDrag50=null;for(const x of card.querySelectorAll('.answer-drop-before50,.answer-drop-after50'))x.classList.remove('answer-drop-before50','answer-drop-after50');if(!panelTabLocked46(card))changeAnswerLayout50(key,'drop',t.dataset.answerKey50,e.clientY>r.top+r.height/2);},true);
 document.addEventListener('dragend',()=>{answerDrag50=null;for(const x of document.querySelectorAll('.answer-drop-before50,.answer-drop-after50'))x.classList.remove('answer-drop-before50','answer-drop-after50');},true);
-</script><script src="host43.js?v=1.3.50"></script><script src="host39.js?v=1.3.50"></script></body>
+</script><script src="host43.js?v=1.3.51"></script><script src="host39.js?v=1.3.51"></script></body>
 </html>
