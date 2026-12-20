@@ -495,6 +495,43 @@ const mediaFiles=new Map();
 // Host-local media mixer. Only metadata is saved in profiles; full-size files stay in browser storage.
 const defaults54=()=>[{id:'background',name:'Hintergrundmusik',volume:70,buzz:false,duck:false},{id:'probe',name:'Hörproben',volume:100,buzz:true,duck:false},{id:'voice',name:'Soundeffekte / Ansagen',volume:100,buzz:false,duck:true}];
 let mediaOwner54=null;
+const relays55=new Map();
+function audience55(x,fallback={host:true,all:false,players:[],teams:[]}){
+ if(!x||typeof x!=='object')return fallback;
+ const ids=v=>[...new Set(Array.isArray(v)?v.filter(x=>typeof x==='string'&&x.length<=100).slice(0,200):[])];
+ return {host:x.host!==false,all:!!x.all,players:ids(x.players),teams:ids(x.teams)};
+}
+function relayStop55(key){const old=relays55.get(key);if(!old)return;for(const sock of old.sockets)sock.emit('media55-output',{action:'stop',channel:key});relays55.delete(key);}
+function relayClear55(){for(const key of relays55.keys())relayStop55(key);}
+function relay55(socket,p){
+ if(!socket.data.isHost||socket.id!==mediaOwner54||p.profile!==profiles.active().id)throw Error('Medienplayer nicht aktiv');
+ const key=mediaId54(p.channel);
+ if(p.action==='stop'){relayStop55(key);return {};}
+ if(p.action==='state'){
+  const r=relays55.get(key);if(!r||r.token!==p.token)return {};
+  const data={action:'state',channel:key,token:r.token,playing:!!p.playing,position:mediaNumber54(p.position,0,86400),volume:mediaNumber54(p.volume,0,400),seek:!!p.seek};
+  for(const sock of r.sockets)sock.emit('media55-output',data);return {};
+ }
+ if(p.action!=='play')throw Error('Unbekannte Medienaktion');
+ const config=mediaConfig54(),item=config.items.find(x=>x.id===p.id),c=config.channels.find(x=>x.id===key);
+ if(!item||!c)throw Error('Medium oder Kanal fehlt');
+ relayStop55(key);
+ const a=audience55(item.audience||c.audience),sockets=[...playerSockets.entries()].filter(([id,sock])=>{const player=connectedPlayers.get(id);return player?.online&&sock.connected&&(a.all||a.players.includes(id)||a.teams.includes(player.teamId));}).map(x=>x[1]);
+ if(!sockets.length)return {};
+ if(!['audio','video'].includes(item.type))throw Error('Spieler-Ausgabe nur für Audio und direkte Videos verfügbar');
+ let bytes=null,url=item.url,mime='';
+ if(item.source==='local'){
+  if(!Buffer.isBuffer(p.bytes)||p.bytes.length<1||p.bytes.length>6*1024*1024)throw Error('Spieler-Ausgabe: lokale Datei maximal 6 MB');
+  mime=String(p.mime||'');if(!/^(audio|video)\/[a-zA-Z0-9.+-]+$/.test(mime))throw Error('Audio-/Videodateityp nicht unterstützt');
+  bytes=p.bytes;url='';
+ }
+ if(item.source==='temporary'&&!mediaFiles.has(url.split('/').pop()))throw Error('Temporäre Datei nicht mehr verfügbar');
+ const token=mediaId54(p.token);
+ relays55.set(key,{sockets,token});
+ const data={action:'play',channel:key,token,url,bytes,mime,name:item.name,start:item.start,end:item.end,rate:item.rate,volume:mediaNumber54(p.volume,0,400)};
+ for(const sock of sockets)sock.emit('media55-output',data);
+ return {recipients:sockets.length};
+}
 function mediaConfig54(){
  const local=profiles.active().settings?.media54||{},global=profiles.data.media54Global||{};
  return {items:[...(global.items||[]),...(local.items||[])],playlists:[...(global.playlists||[]),...(local.playlists||[])],channels:local.channels||defaults54(),owner:mediaOwner54};
@@ -518,7 +555,7 @@ function normalizeMedia54(p){
  else {const link=new URL(String(p.url));if(!['http:','https:'].includes(link.protocol)||link.href.length>2500)throw Error('HTTP(S)-Medienlink erforderlich');url=link.href;}
  const start=mediaNumber54(p.start??0,0,86400),end=p.end==null||p.end===''?null:mediaNumber54(p.end,0,86400);
  if(end!==null&&end<=start)throw Error('Ende muss nach Start liegen');
- return {id,name,type,source,scope,url,blobId,start,end,rate:mediaNumber54(p.rate??1,.25,4),volume:mediaNumber54(p.volume??100,0,100),folder:mediaText54(p.folder),tags:mediaText54(p.tags,300),favorite:!!p.favorite};
+ return {id,name,type,source,scope,url,blobId,start,end,rate:mediaNumber54(p.rate??1,.25,4),volume:mediaNumber54(p.volume??100,0,200),audience:p.audience?audience55(p.audience):null,folder:mediaText54(p.folder),tags:mediaText54(p.tags,300),favorite:!!p.favorite};
 }
 async function saveMedia54(p){
  const action=p.action;const active=profiles.active().id;
@@ -527,7 +564,7 @@ async function saveMedia54(p){
   const profile=d.profiles.find(x=>x.id===active);profile.settings||={};const local=profile.settings.media54??={},global=d.media54Global??={};
   if(action==='channels'){
    if(!Array.isArray(p.items)||p.items.length<1||p.items.length>24)throw Error('1–24 Kanäle erforderlich');
-   const channels=p.items.map(x=>({id:mediaId54(x.id),name:mediaText54(x.name,60),volume:mediaNumber54(x.volume,0,100),buzz:!!x.buzz,duck:!!x.duck}));
+   const channels=p.items.map(x=>({id:mediaId54(x.id),name:mediaText54(x.name,60),volume:mediaNumber54(x.volume,0,200),audience:audience55(x.audience),buzz:!!x.buzz,duck:!!x.duck}));
    if(channels.some(x=>!x.name)||new Set(channels.map(x=>x.id)).size!==channels.length)throw Error('Ungültige Kanäle');local.channels=channels;return;
   }
   if(action==='copy'){
@@ -1083,7 +1120,7 @@ function labMonitor(){
 if(isLab){setInterval(()=>{try{labMonitor();}catch(e){labRecord('error','','Diagnose: '+e.message);}},3000).unref();process.on('disconnect',()=>process.exit(0));setInterval(()=>{if(labOptions.paused)return;const now=Date.now(),phase=labPhaseKey();for(const [id,b] of labBots){const p=connectedPlayers.get(id);if(!p)continue;if(b.reconnectAt&&b.reconnectAt<=now){p.online=true;delete p.offlineSince;delete b.reconnectAt;broadcastState();}if(b.phase!==phase){b.phase=phase;b.next=now+labDelay(b);}if(b.auto&&b.next<=now&&b.skip!==phase){b.next=now+labDelay(b);botAct(id,'auto').catch(e=>{if(!/Buzzer|freigegeben|bereits|gesperrt/i.test(e.message))labRecord('error',id,e.message);});}}
  if((labOptions.events||labOptions.mode==='stress')&&now-labLastEvent>Math.max(5000,35000/labOptions.speed)&&labBots.size){labLastEvent=now;try{labEvent('random');}catch{}}},300).unref();}
 
-// 1.3.54 – independently timed command game. Only the server knows the expected action.
+// 1.3.55 – independently timed command game. Only the server knows the expected action.
 let command43=null,command43Timer=null,command43Auto=null;
 const cmdNum=(v,d,min,max)=>v!==''&&v!=null&&Number.isFinite(+v)?Math.max(min,Math.min(max,+v)):d;
 const cmdText=(v,n=160)=>String(v??'').trim().slice(0,n);
@@ -1260,7 +1297,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('host-resume',({token}={})=>{const key=tokenHash(token);if(key&&hostTokens.get(key)>Date.now()&&!socket.data.playerId)issueHost(socket,token);else socket.emit('host-auth-result',{ok:false,resume:true});});
-  socket.on('host-logout',()=>{hostTokens.delete(socket.data.hostKey);socket.data.isHost=false;delete socket.data.hostKey;});
+  socket.on('host-logout',()=>{if(mediaOwner54===socket.id){relayClear55();mediaOwner54=null;}hostTokens.delete(socket.data.hostKey);socket.data.isHost=false;delete socket.data.hostKey;});
   // Each acknowledged mutation carries a unique request ID. Replays return the original result.
   const handle=(event,fn,legacy=false)=>{if(event.startsWith('host-'))automationHandlers.set(event,fn);return socket.on(event,async(payload,meta,ack)=>{
     if(typeof payload==='function'){ack=payload;payload=undefined;meta=null;}
@@ -1297,7 +1334,8 @@ io.on('connection', (socket) => {
   socket.on('media-obs',()=>{if(!socket.data.playerId&&!socket.data.isHost){socket.data.mediaOBS=true;socket.emit('media-state',mediaView());}});
   handle('host-media54-get',async()=>mediaConfig54());
   handle('host-media54-save',async p=>saveMedia54(p));
-  handle('host-media54-claim',async()=>{const old=mediaHost54();if(old&&old.id!==socket.id)old.emit('media54-release');mediaOwner54=socket.id;return mediaConfig54();});
+  handle('host-media54-claim',async()=>{const old=mediaHost54();if(old&&old.id!==socket.id){relayClear55();old.emit('media54-release');}mediaOwner54=socket.id;return mediaConfig54();});
+  socket.on('host-media55-relay',(p,ack)=>{try{const result=relay55(socket,p||{});if(typeof ack==='function')ack({ok:true,...result});}catch(e){if(typeof ack==='function')ack({ok:false,error:e.message});}});
   handle('host-media54-ended',async p=>{if(socket.id!==mediaOwner54)throw Error('Medienplayer nicht aktiv');emitRule('media-end',{target:String(p.id||''),channel:String(p.channel||'')});return {};});
   handle('host-media54-command',async p=>commandMedia54(p));
   handle('host-media-list',async()=>({items:[...mediaLibrary(),...[...mediaFiles.values()].map(({bytes,mime,...m})=>m)],state:mediaView()}));
@@ -1935,6 +1973,7 @@ const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(!a||
   });
 
   socket.on('disconnect', (reason) => {
+    if(mediaOwner54===socket.id){relayClear55();mediaOwner54=null;}
     const id=socket.data.playerId,p=connectedPlayers.get(id);
     journalAdd('WARNUNG','Verbindung','Socket getrennt',{socket:socket.id,player:p?.name,reason});
     if(p&&playerSockets.get(id)===socket){playerSockets.delete(id);p.online=false;p.offlineSince=Date.now();broadcastState();quizBroadcast();specialBroadcast();}
