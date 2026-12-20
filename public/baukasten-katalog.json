@@ -1909,6 +1909,177 @@
       "label": "Spielerauswahl abbrechen",
       "fields": [],
       "manual": false
+    },
+    {
+      "group": "🎵 Medien – SL-Mischpult",
+      "id": "media54-play",
+      "label": "Medium auf SL-Kanal abspielen",
+      "fields": [
+        {
+          "key": "channel",
+          "label": "Medienkanal",
+          "type": "channel54"
+        },
+        {
+          "key": "arg",
+          "label": "Medium",
+          "type": "media54"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎵 Medien – SL-Mischpult",
+      "id": "media54-playlist",
+      "label": "Playlist auf SL-Kanal laden und starten",
+      "fields": [
+        {
+          "key": "channel",
+          "label": "Medienkanal",
+          "type": "channel54"
+        },
+        {
+          "key": "arg",
+          "label": "Playlist",
+          "type": "playlist54"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎵 Medien – SL-Mischpult",
+      "id": "media54-pause",
+      "label": "SL-Kanal pausieren",
+      "fields": [
+        {
+          "key": "channel",
+          "label": "Medienkanal",
+          "type": "channel54"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎵 Medien – SL-Mischpult",
+      "id": "media54-resume",
+      "label": "SL-Kanal fortsetzen",
+      "fields": [
+        {
+          "key": "channel",
+          "label": "Medienkanal",
+          "type": "channel54"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎵 Medien – SL-Mischpult",
+      "id": "media54-stop",
+      "label": "SL-Kanal stoppen",
+      "fields": [
+        {
+          "key": "channel",
+          "label": "Medienkanal",
+          "type": "channel54"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎵 Medien – SL-Mischpult",
+      "id": "media54-next",
+      "label": "Nächstes Medium",
+      "fields": [
+        {
+          "key": "channel",
+          "label": "Medienkanal",
+          "type": "channel54"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎵 Medien – SL-Mischpult",
+      "id": "media54-previous",
+      "label": "Vorheriges Medium",
+      "fields": [
+        {
+          "key": "channel",
+          "label": "Medienkanal",
+          "type": "channel54"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎵 Medien – SL-Mischpult",
+      "id": "media54-seek",
+      "label": "SL-Kanal: Zeitposition setzen",
+      "fields": [
+        {
+          "key": "channel",
+          "label": "Medienkanal",
+          "type": "channel54"
+        },
+        {
+          "key": "value",
+          "label": "Sekunden",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎵 Medien – SL-Mischpult",
+      "id": "media54-volume",
+      "label": "SL-Kanal: Lautstärke setzen",
+      "fields": [
+        {
+          "key": "channel",
+          "label": "Medienkanal",
+          "type": "channel54"
+        },
+        {
+          "key": "value",
+          "label": "Prozent",
+          "type": "number",
+          "default": 80
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎵 Medien – SL-Mischpult",
+      "id": "media54-fade",
+      "label": "SL-Kanal: Lautstärke überblenden",
+      "fields": [
+        {
+          "key": "channel",
+          "label": "Medienkanal",
+          "type": "channel54"
+        },
+        {
+          "key": "value",
+          "label": "Ziel-Lautstärke in Prozent",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "key": "seconds",
+          "label": "Dauer in Sekunden",
+          "type": "number",
+          "default": 2
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎵 Medien – SL-Mischpult",
+      "id": "media54-all-stop",
+      "label": "Alle SL-Medien stoppen",
+      "fields": [],
+      "manual": false
     }
   ],
   "triggers": [
