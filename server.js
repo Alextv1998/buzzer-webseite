@@ -993,7 +993,7 @@ function labMonitor(){
 if(isLab){setInterval(()=>{try{labMonitor();}catch(e){labRecord('error','','Diagnose: '+e.message);}},3000).unref();process.on('disconnect',()=>process.exit(0));setInterval(()=>{if(labOptions.paused)return;const now=Date.now(),phase=labPhaseKey();for(const [id,b] of labBots){const p=connectedPlayers.get(id);if(!p)continue;if(b.reconnectAt&&b.reconnectAt<=now){p.online=true;delete p.offlineSince;delete b.reconnectAt;broadcastState();}if(b.phase!==phase){b.phase=phase;b.next=now+labDelay(b);}if(b.auto&&b.next<=now&&b.skip!==phase){b.next=now+labDelay(b);botAct(id,'auto').catch(e=>{if(!/Buzzer|freigegeben|bereits|gesperrt/i.test(e.message))labRecord('error',id,e.message);});}}
  if((labOptions.events||labOptions.mode==='stress')&&now-labLastEvent>Math.max(5000,35000/labOptions.speed)&&labBots.size){labLastEvent=now;try{labEvent('random');}catch{}}},300).unref();}
 
-// 1.3.51 – independently timed command game. Only the server knows the expected action.
+// 1.3.52 – independently timed command game. Only the server knows the expected action.
 let command43=null,command43Timer=null,command43Auto=null;
 const cmdNum=(v,d,min,max)=>v!==''&&v!=null&&Number.isFinite(+v)?Math.max(min,Math.min(max,+v)):d;
 const cmdText=(v,n=160)=>String(v??'').trim().slice(0,n);
