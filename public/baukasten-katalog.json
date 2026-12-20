@@ -1860,6 +1860,55 @@
           "type": "counter"
         }
       ]
+    },
+    {
+      "group": "🎮 Spiele & besondere Spielmodi",
+      "id": "game-choice-offer53",
+      "label": "Spielvorschläge an Spieler senden",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "target"
+        },
+        {
+          "key": "value",
+          "label": "Anzahl Vorschläge",
+          "type": "number",
+          "default": 3
+        },
+        {
+          "key": "other",
+          "label": "Gruppe (optional)",
+          "type": "group53"
+        },
+        {
+          "key": "flag",
+          "label": "Gespielte ausschließen",
+          "type": "toggle",
+          "default": "on"
+        },
+        {
+          "key": "auto",
+          "label": "Automatisch übernehmen",
+          "type": "toggle",
+          "default": "off"
+        },
+        {
+          "key": "seconds",
+          "label": "Zeitlimit in Sekunden (0 = keines)",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🎮 Spiele & besondere Spielmodi",
+      "id": "game-choice-cancel53",
+      "label": "Spielerauswahl abbrechen",
+      "fields": [],
+      "manual": false
     }
   ],
   "triggers": [
@@ -2081,6 +2130,11 @@
     {
       "id": "library-game-activated51",
       "label": "Spiel aus Bibliothek übernommen",
+      "group": "Spiel"
+    },
+    {
+      "id": "game-choice-selected53",
+      "label": "Spieler hat nächstes Spiel gewählt",
       "group": "Spiel"
     }
   ]
