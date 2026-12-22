@@ -167,7 +167,58 @@ function stageSettings(){return normalizeStage(profiles.active().settings?.stage
 let stageRevealTimer=null;
 function stageQuiz(){if(command43){const g=command43,r=g.round,c=g.config,vis=c.reveal!=='secret'||g.revealed||g.ended;return {id:r?.id||'command43',mode:'text',question:g.notice&&Date.now()<g.noticeUntil?g.notice:g.ended?'Spiel beendet – '+g.winner.map(id=>g.members[id]?.name).join(', '):r?.ins.delivery==='written'?cmdPrompt(r.ins,c):r?'Mündliche Anweisung':c.name,options:[],open:r?.phase==='open',revealed:!!r&&r.phase==='settled'&&vis,key:null,answers:r&&r.phase==='settled'&&vis&&c.showTimes?Object.entries(r.records).map(([id,x])=>({id,submitted:true,visible:true,value:x.doneAt!=null?((x.doneAt-r.started)/1000).toFixed(2)+' s':x.error?'Fehler':'Keine Aktion',grade:c.showActions?(g.lastResult?.penalties.includes(id)?'red':'green'):undefined})):[]};}if(!quiz)return null;if(quiz.mode==='multi'){const q=quiz,i=q.multiObs,step=q.multiSteps[i];return {id:q.id,mode:step?.mode||'text',question:step?.question||q.question,options:step?.options||[],open:q.open,revealed:!!step,key:step?.key??null,answers:[...q.multiAnswers].flatMap(([id,items])=>items[i]?[{id,submitted:true,visible:true,value:items[i].value,grade:items[i].graded===undefined?undefined:items[i].graded?'green':'red'}]:[])};}const cfg=stageSettings(),visibility=quiz.stageVisibility||cfg.answerVisibility,mode=quiz.stageRevealMode||cfg.revealMode;const ids=[...quiz.answers.keys()];const allowed=new Set([...ids.slice(0,quiz.revealed?(mode==='all'?ids.length:quiz.stageCount||0):0),...(quiz.stageShown||[])]);const answers=ids.map(id=>{const a=quiz.answers.get(id),show=visibility==='immediate'||(visibility==='closed'&&!quiz.open)||allowed.has(id);return {id,submitted:true,visible:show,value:show?a.value:undefined,grade:show&&a.graded!==undefined?(quiz.estimate?.mode==='ranking'?rankColor(a):a.partial?'orange':a.graded?'green':'red'):undefined};});if(quiz.open&&cfg.liveDrawing)for(const [id,value] of quiz.liveDrawings||[]){if(value&&!quiz.answers.has(id)&&quiz.eligible.includes(id))answers.push({id,visible:true,value,live:true});}return {id:quiz.id,mode:quiz.mode,question:quiz.question,options:quiz.options,open:quiz.open,revealed:quiz.revealed,key:quiz.revealed?quiz.key:null,answers};}
 function stageRevealStart(){clearInterval(stageRevealTimer);if(!quiz?.revealed)return;const id=quiz.id;const cfg=stageSettings();if((quiz.stageRevealMode||cfg.revealMode)!=='step')return;quiz.stageCount=Math.max(1,quiz.stageCount||0);stageRevealTimer=setInterval(()=>{if(!quiz||quiz.id!==id||quiz.stageCount>=quiz.answers.size){clearInterval(stageRevealTimer);return;}quiz.stageCount++;stageSync();},(quiz.stageDelay||cfg.revealDelay)*1000);}
-function stageSync(){syncNeutral();const state=publicState();const stage=stageSettings();const visible=[...(visibility39(metricById('round')).obs?['base']:[]),...metrics().filter(m=>visibility39(m).obs).map(m=>m.id)];stage.obsMetricIds=[...(stage.obsMetricIds||[]).filter(id=>visible.includes(id)),...visible.filter(id=>!stage.obsMetricIds?.includes(id))];const data={counters47:publicCounters47('obs'),neutral:neutralState('obs'),wager:wager?.showOBS?wagerView(null,true):null,quiz:stageQuiz(),settings:stage,showName:state.showName,showColor:state.showColor,game:state.currentGameName,currentGameRules:state.currentGameRules,players:state.players.map(({id,name,score,teamId,avatar,tribuneVisible,color})=>({id,name,score:visibility39(metricById('round')).obs?score:null,teamId,color,obsValues:metrics().filter(m=>visibility39(m).obs).map(m=>({id:m.id,name:m.name,color:m.color,value:m.scope==='team'?(teamId?valueOf(m,teamId):null):valueOf(m,id)})),avatar:tribuneVisible?avatar:'',third:(()=>{const m=metrics().find(m=>m.scope==='player'&&m.name.toLowerCase()===stageSettings().thirdName.toLowerCase());return m&&visibility39(m).obs?valueOf(m,id):null;})(),extra:(()=>{const m=metrics().find(m=>m.scope==='player'&&m.name.toLowerCase()===stageSettings().metricName.toLowerCase());return m&&visibility39(m).obs?valueOf(m,id):null;})()})),teams:state.teams.map(({id,name,color,score})=>({id,name,color,score:visibility39(metricById('round')).obs?score:null})),buzzes:state.buzzes.map(({socketId})=>socketId)};for(const sock of io.sockets.sockets.values())if(sock.data.stageOBS)sock.emit('stage-state',data);}
+function stageSync(){syncNeutral();const state=publicState();const stage=stageSettings();const visible=[...(visibility39(metricById('round')).obs?['base']:[]),...metrics().filter(m=>visibility39(m).obs).map(m=>m.id)];stage.obsMetricIds=[...(stage.obsMetricIds||[]).filter(id=>visible.includes(id)),...visible.filter(id=>!stage.obsMetricIds?.includes(id))];const data={counters47:publicCounters47('obs'),neutral:neutralState('obs'),wager:wager?.showOBS?wagerView(null,true):null,quiz:stageQuiz(),settings:stage,showName:state.showName,showColor:state.showColor,game:state.currentGameName,currentGameRules:state.currentGameRules,players:state.players.map(({id,name,score,teamId,avatar,tribuneVisible,color})=>({id,name,score:visibility39(metricById('round')).obs?score:null,teamId,color,obsValues:metrics().filter(m=>visibility39(m).obs).map(m=>({id:m.id,name:m.name,color:m.color,value:m.scope==='team'?(teamId?valueOf(m,teamId):null):valueOf(m,id)})),avatar:tribuneVisible?avatar:'',third:(()=>{const m=metrics().find(m=>m.scope==='player'&&m.name.toLowerCase()===stageSettings().thirdName.toLowerCase());return m&&visibility39(m).obs?valueOf(m,id):null;})(),extra:(()=>{const m=metrics().find(m=>m.scope==='player'&&m.name.toLowerCase()===stageSettings().metricName.toLowerCase());return m&&visibility39(m).obs?valueOf(m,id):null;})()})),teams:state.teams.map(({id,name,color,score})=>({id,name,color,score:visibility39(metricById('round')).obs?score:null})),buzzes:state.buzzes.map(({socketId})=>socketId)};for(const sock of io.sockets.sockets.values())if(sock.data.stageOBS)sock.emit('stage-state',data);studio60Sync(data,state);}
+// Broadcast-Studio 1.3.60 — drafts never go to public browser sources.
+const studio60=require('./public/studio60-core.js');
+function studio60MetricWrite(m,id,n,changes){if(m.id==='round'){const p=connectedPlayers.get(id);const before=p.score,after=bounded(m,n);if(before!==after){p.score=after;changes.push({metric:m.id,target:id,before,after});}}else setMetric(m,id,n,changes);}
+function studio60Model(){const p=profiles.active(),s=studio60.collection(p.settings?.studio60||{});return {profile:p.id,showName:p.name,...s,global:studio60.scope(profiles.data.studio60Global||{}),metrics:[{id:'round',name:'Rundenpunkte'},...metrics().map(({id,name})=>({id,name}))]};}
+function studio60Data(data,state){
+ const base=metricById('round'),pub=visibility39(base).obs;
+ const allowed=metrics().filter(m=>visibility39(m).obs);
+ const baseRating=p=>pub?[{id:'round',name:data.settings.pointsName||base.name,color:data.settings.pointsColor,value:p.score}]:[];
+ const main=timerView();
+ return {showName:data.showName,game:data.game,rules:data.currentGameRules,quiz:data.quiz,players:data.players.map(p=>{
+  const original=state.players.find(x=>x.id===p.id)||{};
+  return {id:p.id,name:p.name,color:data.teams.find(t=>t.id===p.teamId)?.color||p.color,teamId:p.teamId,avatar:p.avatar,ratings:[...baseRating(p),...p.obsValues],online:original.online!==false,locked:!!original.buzzerLocked||original.lockRemainingMs>0};
+ }),teams:data.teams.map(t=>({...t,ratings:[...baseRating(t),...allowed.filter(m=>m.scope==='team').map(m=>({id:m.id,name:m.name,color:m.color,value:valueOf(m,t.id)}))]})),
+ buzzes:state.buzzes.map(b=>({id:b.socketId,ms:b.timeMs})),timer:main.obs?{remaining:main.remaining,duration:main.duration,running:main.running,mode:main.mode}:null};
+}
+function studio60Sync(data,state){
+ const sockets=[...io.sockets.sockets.values()].filter(s=>s.data.studio60Output||s.data.studio60Preview&&s.data.isHost);
+ if(!sockets.length)return;
+ const p=profiles.active(),published=studio60.collection(p.settings?.studio60||{}).published,safe=studio60Data(data,state);
+ for(const sock of sockets){
+  if(sock.data.studio60Preview&&sock.data.isHost)sock.emit('studio60-preview',{profile:p.id,data:safe});
+  const sub=sock.data.studio60Output;if(!sub)continue;
+  const lay=sub.profile===p.id?published.find(x=>x.id===sub.layout):null;
+  const output=lay?studio60.source(lay,sub.element):null;
+  sock.emit('studio60-output',output?{layout:output,data:safe}:{layout:null,data:null});
+ }
+}
+async function studio60Action(p){
+ const active=profiles.active().id;if(p.action==='get')return studio60Model();
+ if(p.profile!==active)throw Error('Show gewechselt – Studio neu laden.');
+ await profiles.change(d=>{
+  if(d.active!==active)throw Error('Show gewechselt – Studio neu laden.');
+  const show=d.profiles.find(x=>x.id===active);show.settings||={};
+  const old=studio60.collection(show.settings.studio60||{});
+  if(p.revision!==old.revision)throw Error('Studio wurde in einem anderen Fenster geändert. Neu laden.');
+  const next=studio60.collection({...p.model,published:old.published,revision:old.revision+1});
+  if(p.action==='publish'){
+   const lay=next.layouts.find(x=>x.id===p.layout);if(!lay)throw Error('Layout fehlt');
+   const global=p.globalChanged?studio60.scope(p.global):studio60.scope(d.studio60Global||{}),design=studio60.resolve(global,next.show,next.games[lay.game],lay);
+   // Freeze inherited design at publication, to prevent draft edits from leaking.
+   for(const e of lay.elements)if(e.type==='timer'&&e.startOnPublish){e.started=Date.now();e.startOnPublish=false;}
+   const published=studio60.layout({...lay,theme:'',style:design});
+   next.published=old.published.filter(x=>x.id!==lay.id);next.published.push(published);
+  }else if(p.action==='unpublish'){next.published=old.published.filter(x=>x.id!==p.layout);}
+  else if(p.action==='delete'){next.published=old.published.filter(x=>x.id!==p.layout);next.layouts=next.layouts.filter(x=>x.id!==p.layout);}
+  else if(p.action!=='save')throw Error('Unbekannte Studioaktion');
+  if(JSON.stringify(next).length>2e6)throw Error('Studio-Speicherlimit erreicht');
+  if(p.globalChanged){if(JSON.stringify(studio60.scope(d.studio60Global||{}))!==JSON.stringify(studio60.scope(p.globalBase||{})))throw Error('Globales Design wurde geändert. Studio neu laden.');d.studio60Global=studio60.scope(p.global);}show.settings.studio60=next;
+ });stageSync();return studio60Model();
+}
+
 // Bounded diagnostic journal; never record raw event payloads or credentials.
 let journal=[], journalPending=[], journalTimer=null, journalSaving=false;
 const journalLimit=1500;
@@ -662,6 +713,7 @@ function metricReferences58(settings,globalDeck,id){
  const names=[];
  for(const d of [...(globalDeck||[]),...(settings.controlDeck||[])])if(has(d))names.push('Baukasten: '+d.name);
  for(const game of settings.games||[])if(has(game))names.push('Spiel: '+game.name);
+ if((settings.studio60?.layouts||[]).some(l=>l.elements?.some(e=>e.metric===id))||(settings.studio60?.published||[]).some(l=>l.elements?.some(e=>e.metric===id))||(settings.studio60?.templates||[]).some(l=>l.elements?.some(e=>e.metric===id)))names.push('Broadcast-Studio');
  if(has(settings.command43))names.push('„Simon sagt“ – Einstellungen/Vorlagen');
  if(prompter57?.metric===id)names.push('laufender Teleprompter');
  if(wager?.metric===id)names.push('Einsatzspiel');
@@ -1021,7 +1073,7 @@ let generalAlarm=null;
 function timerValue(t=generalTimer){return t.started===null?t.value:t.mode==='down'?Math.max(0,t.value-(Date.now()-t.started)):t.value+Date.now()-t.started;}
 function timerView(){return {...generalTimer,remaining:timerValue(),running:generalTimer.started!==null,serverNow:Date.now()};}
 function sendTimer(sock){sendExtraTimers(sock);const host=sock.data.isHost,player=!!sock.data.playerId,obs=sock.data.stageOBS;const t=timerView();if(host||(player&&t.players)||(obs&&t.obs))sock.emit('general-timer',t);else sock.emit('general-timer',null);}
-function timerBroadcast(){for(const sock of io.sockets.sockets.values())sendTimer(sock);snapshotSoon();}
+function timerBroadcast(){for(const sock of io.sockets.sockets.values())sendTimer(sock);if([...io.sockets.sockets.values()].some(s=>s.data.studio60Output||s.data.studio60Preview))stageSync();snapshotSoon();}
 function armGeneralTimer(){
  clearTimeout(generalAlarm);generalAlarm=null;
  if(generalTimer.mode==='down'&&generalTimer.started!==null)generalAlarm=setTimeout(()=>{
@@ -1683,13 +1735,13 @@ io.on('connection', (socket) => {
   socket.on('host-login', (password) => {
     const supplied = Buffer.from(passwordHash(password), 'utf8');
     const expected = Buffer.from(HOST_PASSWORD_HASH, 'utf8');
-    const ok = !socket.data.playerId&&!socket.data.mediaOBS&&!socket.data.stageOBS&&!socket.data.broadcastOBS && supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+    const ok = !socket.data.playerId&&!socket.data.mediaOBS&&!socket.data.stageOBS&&!socket.data.broadcastOBS&&!socket.data.studio60Output && supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
     socket.data.isHost = false;
     journalAdd(ok?"OK":"WARNUNG","Verbindung",ok?"SL angemeldet":"SL-Anmeldung fehlgeschlagen");
     if(ok)issueHost(socket,newToken());else socket.emit('host-auth-result',{ok:false});
   });
 
-  socket.on('host-resume',({token}={})=>{const key=tokenHash(token);if(key&&hostTokens.get(key)>Date.now()&&!socket.data.playerId)issueHost(socket,token);else socket.emit('host-auth-result',{ok:false,resume:true});});
+  socket.on('host-resume',({token}={})=>{const key=tokenHash(token);if(key&&hostTokens.get(key)>Date.now()&&!socket.data.playerId&&!socket.data.studio60Output)issueHost(socket,token);else socket.emit('host-auth-result',{ok:false,resume:true});});
   socket.on('host-logout',()=>{if(mediaOwner54===socket.id){relayClear55();mediaOwner54=null;}hostTokens.delete(socket.data.hostKey);socket.data.isHost=false;delete socket.data.hostKey;});
   // Each acknowledged mutation carries a unique request ID. Replays return the original result.
   const handle=(event,fn,legacy=false)=>{if(event.startsWith('host-'))automationHandlers.set(event,fn);return socket.on(event,async(payload,meta,ack)=>{
@@ -1707,6 +1759,8 @@ io.on('connection', (socket) => {
   });};
   const legacy=(event,fn)=>handle(event,fn,true);
   handle('host-prompter57',async p=>prompterAction57(p));
+  handle('host-studio60',async p=>{socket.data.studio60Preview=true;const r=await studio60Action(p);stageSync();return r;});
+  socket.on('studio60-subscribe',p=>{if(socket.data.playerId||socket.data.isHost)return;const profile=studio60.id(p?.profile),layout=studio60.id(p?.layout),element=studio60.id(p?.element);if(!profile||!layout||p?.element&&!element)return;socket.data.studio60Output={profile,layout,element};stageSync();});
   handle('host-counter47',async p=>counterAction47(p));
   handle('host-volume47',async p=>{const val=n=>Math.max(0,Math.min(100,Number.isFinite(Number(n))?Number(n):100));await profileSetting(s=>s.volumes47={buzzer:val(p.buzzer),soundboard:val(p.soundboard),timer:val(p.timer),individual:Object.fromEntries(sounds47.map(k=>[k,val(p.individual?.[k])]))});return {};});
   handle('host-sound-link47',async p=>{if(!Object.hasOwn(buttonNames47,p.key))throw Error('Aktion fehlt');await profileSetting(s=>{const a=s.soundLinks47??={};if(!p.sound)delete a[p.key];else{if(!sounds47.includes(p.sound)||!['before','after'].includes(p.when)||!['host','players','both'].includes(p.audience))throw Error('Ungültiger Sound');a[p.key]={sound:p.sound,when:p.when,audience:p.audience};}});return {};});
@@ -1950,14 +2004,14 @@ const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(!a||
     }
     scoreHistory.length=0;for(const m of metrics())for(const t of targets(m)){const k=valueKey(m,t.id);if(customValues.has(k))customValues.set(k,bounded(m,customValues.get(k)));}broadcastState();return {};
   });
-  handle('host-metric-value',async p=>{const m=metrics().find(x=>x.id===p.id);if(!m)throw Error('Wertung fehlt');const ts=targets(m).filter(t=>p.target==='all'||t.id===p.target);if(!ts.length)throw Error('Teilnehmer fehlt');const changes=[];
+  handle('host-metric-value',async p=>{if(!p.id)throw Error('Wertung fehlt');const m=metricById(p.id);const ts=targets(m).filter(t=>p.target==='all'||t.id===p.target);if(!ts.length)throw Error('Teilnehmer fehlt');const changes=[];
     if(!['add','subtract','set','reset','transfer'].includes(p.action))throw Error('Unbekannte Aktion');
     if(p.action==='set'&&!Number.isFinite(Number(p.value)))throw Error('Ungültiger Wert');
-    if(p.action==='transfer'){const dest=metrics().find(x=>x.id===p.destination&&x.scope===m.scope&&x.id!==m.id);const factor=Number(p.value);if(!dest||!Number.isFinite(factor)||Math.abs(factor)>1e6)throw Error('Ungültige Übertragung');for(const t of ts)setMetric(dest,t.id,valueOf(dest,t.id)+valueOf(m,t.id)*factor,changes);}
-    else for(const t of ts)setMetric(m,t.id,p.action==='reset'?m.start:p.action==='set'?Number(p.value):valueOf(m,t.id)+(p.action==='add'?m.step:-m.step),changes);
+    if(p.action==='transfer'){const dest=[metricById('round'),...metrics()].find(x=>x.id===p.destination&&x.scope===m.scope&&x.id!==m.id);const factor=Number(p.value);if(!dest||!Number.isFinite(factor)||Math.abs(factor)>1e6)throw Error('Ungültige Übertragung');for(const t of ts)studio60MetricWrite(dest,t.id,scoreGet(dest,t.id)+scoreGet(m,t.id)*factor,changes);}
+    else for(const t of ts)studio60MetricWrite(m,t.id,p.action==='reset'?m.start:p.action==='set'?Number(p.value):scoreGet(m,t.id)+(p.action==='add'?m.step:-m.step),changes);
     record(changes);broadcastState();return {};
   });
-  handle('host-metric-undo',async()=>{const h=scoreHistory.pop();if(h&&h.profile===profiles.active().id)for(const c of h.changes)customValues.set(c.key,c.before);broadcastState();return {};});
+  handle('host-metric-undo',async()=>{const h=scoreHistory.pop();if(h&&h.profile===profiles.active().id)for(const c of h.changes){if(c.metric==='round'){const t=connectedPlayers.get(c.target);if(t)t.score=c.before;}else customValues.set(c.key,c.before);}broadcastState();return {};});
   handle('host-save-teams',async()=>{const id=profiles.active().id;const snapshot=teams.map(({id,name,color})=>({id,name,color}));await profiles.change(d=>{const p=d.profiles.find(x=>x.id===id);p.settings ||= {};p.settings.teams=snapshot;});return {};});
   handle('host-backup',async()=>({data:profiles.data}));
   let maintenancePending=false;
