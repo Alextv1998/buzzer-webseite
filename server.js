@@ -941,7 +941,11 @@ function relay55(socket,p){
 }
 function mediaConfig54(){
  const local=profiles.active().settings?.media54||{},global=profiles.data.media54Global||{};
- return {items:[...(global.items||[]),...(local.items||[])],playlists:[...(global.playlists||[]),...(local.playlists||[])],channels:local.channels||defaults54(),owner:mediaOwner54,studio140:local.studio140||{}};
+ return {items:[...(global.items||[]),...(local.items||[])],playlists:[...playlistList142(global.playlists,'global'),...playlistList142(local.playlists,'show')],folders142:{show:Array.isArray(local.folders142)?local.folders142:[],global:Array.isArray(global.folders142)?global.folders142:[]},channels:local.channels||defaults54(),owner:mediaOwner54,studio140:local.studio140||{}};
+}
+function playlistList142(value,scope){
+ const list=Array.isArray(value)?value:Object.entries(value||{}).map(([id,p])=>({...p,id:p?.id||id}));
+ return list.filter(p=>p&&typeof p==='object'&&p.id).map(p=>({...p,scope:p.scope||scope,name:String(p.name||p.id),ids:Array.isArray(p.ids)?p.ids:Array.isArray(p.mediaIds)?p.mediaIds:[]}));
 }
 function mediaHost54(){const h=io.sockets.sockets.get(mediaOwner54);return h?.data.isHost?h:null;}
 async function commandMedia54(p){
@@ -1011,24 +1015,57 @@ function mediaFolder58(name,path=''){
  const parts=String(path).split(/[\\/]/).slice(0,-1).filter(x=>x&&x!=='.'&&x!=='..');
  return mediaText54(parts.join(' / ').replace(/[\x00-\x1f]/g,''));
 }
+function folderPath142(v){
+ const path=String(v??'').split(/[\\/]/).map(x=>x.trim()).filter(Boolean);
+ if(path.some(x=>x==='.'||x==='..'||/[\x00-\x1f]/.test(x))||path.join(' / ').length>120)throw Error('Ungültiger Ordnername (maximal 120 Zeichen).');
+ return path.join(' / ');
+}
+function oldFolder142(v){try{return folderPath142(v);}catch{return String(v||'').trim();}}
+function folderUnder142(path,parent){return path===parent||path.startsWith(parent+' / ');}
+function folderPaths142(cfg){
+ const set=new Set();for(const raw of [...(cfg.folders142||[]),...(cfg.items||[]).map(x=>x.folder)]){const p=oldFolder142(raw);if(!p)continue;const parts=p.split(' / ');for(let i=1;i<=parts.length;i++)set.add(parts.slice(0,i).join(' / '));}return set;
+}
+function folderAction142(local,global,p){
+ const kind=p.kind,scope=p.scope;if(!['show','global','all'].includes(scope))throw Error('Ungültiger Ordnerbereich');
+ const configs=scope==='all'?[local,global]:[scope==='global'?global:local];
+ const from=folderPath142(p.from),to=folderPath142(p.to);
+ if(kind==='create'){if(!to||scope==='all')throw Error('Ordnername und Bereich sind erforderlich');const cfg=configs[0];if(folderPaths142(cfg).has(to))throw Error('Ordner existiert bereits');if((cfg.folders142||[]).length>=2000)throw Error('Ordnerlimit erreicht');cfg.folders142=[...(cfg.folders142||[]),to];return;}
+ if(!from||!['move','remove'].includes(kind))throw Error('Ungültige Ordneraktion');
+ if(kind==='move'&&(!to||folderUnder142(to,from)))throw Error('Ein Ordner kann nicht in sich selbst verschoben werden.');
+ if(!configs.some(cfg=>folderPaths142(cfg).has(from)))throw Error('Ordner fehlt.');
+ if(kind==='move'&&configs.some(cfg=>folderPaths142(cfg).has(to)))throw Error('Zielordner existiert bereits.');
+ const parent=from.split(' / ').slice(0,-1).join(' / ');
+ const remap=path=>kind==='remove'?parent:to+path.slice(from.length);
+ const plans=configs.map(cfg=>{const exists=folderPaths142(cfg).has(from);if(!exists)return null;
+ const items=(cfg.items||[]).map(x=>{const path=oldFolder142(x.folder);return folderUnder142(path,from)?{...x,folder:folderPath142(remap(path))}:x;});
+ const dirs=(cfg.folders142||[]).map(oldFolder142).filter(x=>kind!=='remove'||!folderUnder142(x,from)).map(x=>folderUnder142(x,from)?folderPath142(remap(x)):x);
+ if(kind==='move')dirs.push(to);return {cfg,items,dirs:[...new Set(dirs)]};});
+ for(const plan of plans){if(plan){plan.cfg.items=plan.items;plan.cfg.folders142=plan.dirs;}}
+}
+function selectedMedia142(local,global,p){
+ if(!Array.isArray(p.ids)||!p.ids.length||p.ids.length>4000)throw Error('Mindestens ein Medium auswählen.');
+ const ids=new Set(p.ids.map(mediaId54));const items=[...(local.items||[]),...(global.items||[])].filter(x=>ids.has(x.id));
+ if(items.length!==ids.size)throw Error('Mindestens ein Medium fehlt – Bibliothek bitte neu laden.');return items;
+}
 function bulkMedia58(local,global,p){
  if(!Array.isArray(p.ids)||!p.ids.length||p.ids.length>4000)throw Error('Mindestens ein Medium auswählen.');
  const ids=new Set(p.ids.map(mediaId54)),patch=p.patch;
- if(!patch||typeof patch!=='object'||Array.isArray(patch)||!Object.keys(patch).length||Object.keys(patch).some(k=>!['folder','autoFolder','volume','audience','tags','tagMode'].includes(k)))throw Error('Ungültige Massenbearbeitung.');
+ if(!patch||typeof patch!=='object'||Array.isArray(patch)||!Object.keys(patch).length||Object.keys(patch).some(k=>!['folder','autoFolder','volume','audience','tags','tagMode','favorite'].includes(k)))throw Error('Ungültige Massenbearbeitung.');
  if('folder'in patch&&'autoFolder'in patch)throw Error('Ordner nur auf eine Art ändern.');
  if('autoFolder'in patch&&!['unfiled','all'].includes(patch.autoFolder))throw Error('Ungültige Ordneroption.');
- if('tagMode'in patch&&(!('tags'in patch)||!['add','replace'].includes(patch.tagMode)))throw Error('Ungültiger Schlagwortmodus.');
+ if('tagMode'in patch&&(!('tags'in patch)||!['add','replace','remove'].includes(patch.tagMode)))throw Error('Ungültiger Schlagwortmodus.');
  if('audience'in patch&&patch.audience!==null&&(!patch.audience||typeof patch.audience!=='object'||Array.isArray(patch.audience)))throw Error('Ungültige Empfänger.');
  const common={};
  if('volume'in patch)common.volume=mediaNumber54(patch.volume,0,400);
  if('audience'in patch)common.audience=patch.audience===null?null:audience55(patch.audience);
- if('folder'in patch)common.folder=mediaText54(patch.folder);
+ if('folder'in patch)common.folder=folderPath142(patch.folder);
+ if('favorite'in patch)common.favorite=!!patch.favorite;
  const found=new Set();
  const update=x=>{
   if(!ids.has(x.id))return x;
   found.add(x.id);const item={...x,...common};
   if(patch.autoFolder&&(patch.autoFolder==='all'||!x.folder)){const inferred=mediaFolder58(x.name);if(inferred)item.folder=inferred;}
-  if('tags'in patch){const tags=mediaText54(patch.tags,300);item.tags=patch.tagMode==='add'?mediaText54([...new Set([x.tags||'',tags].flatMap(t=>t.split(',').map(a=>a.trim()).filter(Boolean)))].join(', '),300):tags;}
+  if('tags'in patch){const tags=mediaText54(patch.tags,300);item.tags=patch.tagMode==='add'?mediaText54([...new Set([x.tags||'',tags].flatMap(t=>t.split(',').map(a=>a.trim()).filter(Boolean)))].join(', '),300):patch.tagMode==='remove'?mediaText54(String(x.tags||'').split(',').map(a=>a.trim()).filter(a=>a&&!tags.split(',').map(t=>t.trim()).includes(a)).join(', '),300):tags;}
   return item;
  };
  const l=(local.items||[]).map(update),g=(global.items||[]).map(update);
@@ -1046,8 +1083,23 @@ async function saveMedia54(p){
    if(!Array.isArray(p.items)||p.items.length>200)throw Error('Ungültiger Playlist-Import');
    const known=new Set([...(local.items||[]),...(global.items||[])].map(x=>x.id));
    const entries=p.items.map(x=>normalizePlaylist140({...x,id:crypto.randomUUID(),scope:'show',ids:(x.ids||[]).filter(i=>known.has(i))}));
-   if((local.playlists||[]).length+entries.length>2000)throw Error('Playlistlimit erreicht');
-   local.playlists=[...(local.playlists||[]),...entries];return;
+   if(playlistList142(local.playlists,'show').length+entries.length>2000)throw Error('Playlistlimit erreicht');
+   local.playlists=[...playlistList142(local.playlists,'show'),...entries];return;
+  }
+  if(action==='folder142'){folderAction142(local,global,p);return;}
+  if(action==='bulk-delete142'){const ids=new Set(selectedMedia142(local,global,p).map(x=>x.id));for(const cfg of [local,global])cfg.items=(cfg.items||[]).filter(x=>!ids.has(x.id));return;}
+  if(action==='bulk-copy142'){
+   const items=selectedMedia142(local,global,p),targets=[...new Set(Array.isArray(p.targets)?p.targets:[])].map(id=>d.profiles.find(x=>x.id===id&&x.id!==active));if(!targets.length||targets.some(x=>!x))throw Error('Zielshow fehlt');
+   for(const target of targets)if((target.settings?.media54?.items||[]).length+items.length>2000)throw Error('Medienlimit in Zielshow erreicht');
+   for(const target of targets){target.settings||={};const cfg=target.settings.media54??={};cfg.items=[...(cfg.items||[]),...items.map(x=>({...x,id:crypto.randomUUID(),scope:'show'}))];}return;
+  }
+  if(action==='playlist-add142'){
+   const items=selectedMedia142(local,global,p),id=mediaId54(p.id);
+   const target=[local,global].find(cfg=>playlistList142(cfg.playlists,cfg===global?'global':'show').some(x=>x.id===id));if(!target)throw Error('Playlist fehlt.');
+   const lists=playlistList142(target.playlists,target===global?'global':'show'),entry=lists.find(x=>x.id===id);
+   if(target===global&&items.some(x=>x.scope!=='global'))throw Error('Globale Playlists können nur globale Medien aufnehmen.');
+   const ids=[...entry.ids,...items.map(x=>x.id).filter(i=>!entry.ids.includes(i))];if(ids.length>500)throw Error('Maximal 500 Medien pro Playlist');
+   target.playlists=lists.map(x=>x.id===id?{...x,ids}:x);return;
   }
   if(action==='bulk-edit'){bulkMedia58(local,global,p);return;}
   if(action==='import-files'){
@@ -1068,12 +1120,12 @@ async function saveMedia54(p){
    target.settings||={};const cfg=target.settings.media54??={},list=cfg.items??=[];if(list.length>=2000)throw Error('Medienlimit erreicht');list.push({...item,id:crypto.randomUUID(),scope:'show'});return;
   }
   const key=action==='playlist'||action==='delete-playlist'?'playlists':'items';
-  if(action==='delete'||action==='delete-playlist'){for(const cfg of [local,global])cfg[key]=(cfg[key]||[]).filter(x=>x.id!==p.id);return;}
+  if(action==='delete'||action==='delete-playlist'){for(const cfg of [local,global])cfg[key]=(key==='playlists'?playlistList142(cfg[key],cfg===global?'global':'show'):(cfg[key]||[])).filter(x=>x.id!==p.id);return;}
   if(!['item','playlist'].includes(action))throw Error('Unbekannte Medienaktion');
   let entry;if(action==='item'){entry=normalizeMedia54(p.item);if(p.autoFolder&&!entry.folder)entry.folder=mediaFolder58(entry.name,p.relativePath);}else{
    entry=normalizePlaylist140(p.item);
   }
-  for(const cfg of [local,global])cfg[key]=(cfg[key]||[]).filter(x=>x.id!==entry.id);
+  for(const cfg of [local,global])cfg[key]=(key==='playlists'?playlistList142(cfg[key],cfg===global?'global':'show'):(cfg[key]||[])).filter(x=>x.id!==entry.id);
   const cfg=entry.scope==='global'?global:local,list=cfg[key]??=[];if(list.length>=2000)throw Error('Medienlimit erreicht');list.push(entry);
  });
  return mediaConfig54();
