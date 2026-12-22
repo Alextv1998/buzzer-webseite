@@ -1,4 +1,4 @@
-/* SHOWLEX 1.4.3 – profile-scoped dashboard links. */
+/* SHOWLEX 1.4.4 – profile-scoped dashboard links. */
 (function(){
 'use strict';
 const links=()=>Array.isArray(state.links143)?state.links143:[];
