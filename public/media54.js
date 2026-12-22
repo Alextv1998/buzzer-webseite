@@ -175,10 +175,10 @@ function panelButtonPlaceholder(){tab140='Bibliothek';window.openShowlexPanel46?
 const unfiled142='\u0000ohne';
 const folder142=v=>String(v||'').split(/[\\/]/).map(x=>x.trim()).filter(Boolean).join(' / ');
 const folderContains142=(path,parent)=>path===parent||path.startsWith(parent+' / ');
-function folderList142(){
+function folderList142(all=false){
  const paths=new Set();const add=v=>{const parts=folder142(v).split(' / ').filter(Boolean);for(let i=1;i<=parts.length;i++)paths.add(parts.slice(0,i).join(' / '));};
- for(const m of cfg.items)if(!scopeFilter||m.scope===scopeFilter)add(m.folder);
- for(const scope of ['show','global'])if(!scopeFilter||scopeFilter===scope)for(const v of cfg.folders142?.[scope]||[])add(v);
+ for(const m of cfg.items)if(all||!scopeFilter||m.scope===scopeFilter)add(m.folder);
+ for(const scope of ['show','global'])if(all||!scopeFilter||scopeFilter===scope)for(const v of cfg.folders142?.[scope]||[])add(v);
  return [...paths].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}));
 }
 function confirmGlobal142(ids){return !ids.some(id=>byId(id)?.scope==='global')||confirm('Auch globale Medien für alle Shows ändern?');}
@@ -207,7 +207,7 @@ function copyShows142(ids){const x=editor('Medien in andere Shows kopieren');if(
 function libraryArea(root,compact){
  if(!root)return;const listScroll=root.querySelector('.m54-list')?.scrollTop||0;root.replaceChildren();const a=buttons(root);qb(a,'＋ Link / Datei',()=>itemEditor());
  for(const dir of [false,true]){const label=qel('label',dir?'📁 Ordner importieren':'📂 Dateien importieren',a);label.className='m54-file';const files=qel('input',undefined,label);files.type='file';files.accept='audio/*,video/*,image/*,.mp3,.wav,.ogg,.mp4,.webm,.m4a,.flac';files.multiple=true;if(dir)files.webkitdirectory=true;files.onchange=safe(async()=>{try{await importFiles58([...files.files],dir);}finally{files.value='';}});}
- qb(a,'＋ Playlist',()=>playlistEditor());qb(a,'↻',safe(load));qb(a,'Gespielte zurücksetzen',()=>{played.clear();saveStudio140({history:[]}).catch(err);paintLists();});
+ qb(a,'↻',safe(load));qb(a,'Gespielte zurücksetzen',()=>{played.clear();saveStudio140({history:[]}).catch(err);paintLists();});
  const target=select(root,'Zielkanal',cfg.channels.map(c=>[c.id,c.name]),destination);target.onchange=()=>{destination=target.value;paint();};
  const search=qel('input',undefined,root);search.type='search';search.placeholder='Name, Schlagwort, Ordner suchen';search.value=filter;search.oninput=()=>{filter=search.value;drawRows();};
  const row=buttons(root);
@@ -220,17 +220,16 @@ function libraryArea(root,compact){
  qb(selection,'Auswahl aufheben',()=>{selected58.clear();paintLists();});
  const mass=qb(selection,'Auswahl bearbeiten',()=>bulkEditor58([...selected58]));
  const move=qb(selection,'Verschieben',safe(async()=>{const to=prompt('Zielordner (leer = ohne Ordner)\n'+folderList142().join('\n'),folder&&folder!==unfiled142?folder:'');if(to!==null)await moveItems142([...selected58],folder142(to));}));
- const add=qb(selection,'＋ Playlist',()=>assignPlaylist142([...selected58]));const copy=qb(selection,'In Shows kopieren',()=>copyShows142([...selected58]));
+ const copy=qb(selection,'In Shows kopieren',()=>copyShows142([...selected58]));
  const del=qb(selection,'Auswahl löschen',safe(async()=>{const ids=[...selected58];if(!confirm(ids.length+' Medien aus der Bibliothek entfernen? Playlist-Einträge bleiben als nicht verfügbar erhalten.'))return;if(!confirmGlobal142(ids))return;await save({action:'bulk-delete142',ids});}));
  const list=qel('div',undefined,files);list.className='m54-list';
- function selectionStatus(){count.textContent=selected58.size+' ausgewählt';for(const b of [mass,move,add,copy,del])b.disabled=!selected58.size;}
+ function selectionStatus(){count.textContent=selected58.size+' ausgewählt';for(const b of [mass,move,copy,del])b.disabled=!selected58.size;}
  function drawRows(){list.replaceChildren();selectionStatus();for(const m of visible()){
  const line=qel('div',undefined,list);line.className='m54-row';line.draggable=true;line.ondragstart=e=>{if(e.target.closest?.('button,input,select')){e.preventDefault();return;}e.dataTransfer.setData('application/x-showlex-media',JSON.stringify(selected58.has(m.id)?[...selected58]:[m.id]));e.dataTransfer.effectAllowed='move';};const label=qel('label',undefined,line);label.className='m58-select';const c=qel('input',undefined,label);c.type='checkbox';c.checked=selected58.has(m.id);c.setAttribute('aria-label',m.name+' auswählen');c.onchange=()=>{if(c.checked)selected58.add(m.id);else selected58.delete(m.id);paintLists();};
  const info=qel('div',undefined,line);info.className='m58-info';const title=qel('strong',(played.has(m.id)?'✓ ':'')+m.name,info);title.dataset.m55Item=m.id;qel('small',[m.scope==='global'?'Global':'Show',m.source,m.folder,m.tags].filter(Boolean).join(' · '),info);
  const tools=buttons(line);qb(tools,'▶',safe(async()=>{await claim();getRun(destination).mode='manual';getRun(destination).event140=false;await playItem(destination,m);})).title='Abspielen';qb(tools,'＋',()=>{const r=getRun(destination);r.queue.push(m.id);paintMixer();}).title='In Warteschlange';qb(tools,'🎧',safe(async()=>{await claim();await playItem('preview',m);})).title='Vorschau (SL-Ton)';qb(tools,m.favorite?'★':'☆',safe(()=>save({action:'item',item:{...m,favorite:!m.favorite}}))).title='Favorit hinzufügen oder entfernen';qb(tools,'✎',()=>itemEditor(m)).title='Medium bearbeiten und Empfänger einstellen';qb(tools,'⇢',safe(async()=>{const options=[...$('showProfile').options].filter(x=>x.value!==profileId);const n=prompt('Ziel-Show auswählen:\n'+options.map((x,i)=>(i+1)+': '+x.text).join('\n'));const o=options[Number(n)-1];if(o)await save({action:'copy',id:m.id,target:o.value});})).title='Medium in andere Show kopieren';qb(tools,'×',safe(async()=>{if(confirm(m.name+' entfernen?'))await save({action:'delete',id:m.id});})).title='Medium aus Bibliothek entfernen';
  }if(!list.children.length)qel('p','Keine Medien gefunden.',list);}
- drawRows();list.scrollTop=listScroll;const pl=select(root,'Playlist',[['','Playlist auswählen'],...cfg.playlists.map(p=>[p.id,p.name+' ('+p.ids.length+')'])],playlistId);pl.onchange=()=>playlistId=pl.value;
- const play=buttons(root);qb(play,'Playlist starten',safe(async()=>{await claim();await startPlaylist(destination,cfg.playlists.find(x=>x.id===pl.value));}));qb(play,'Playlist bearbeiten',()=>{const p=cfg.playlists.find(x=>x.id===pl.value);if(p)playlistEditor(p);});qb(play,'Playlist löschen',safe(async()=>{if(pl.value&&confirm('Playlist löschen?'))await save({action:'delete-playlist',id:pl.value});}));qb(play,'Vorschau stoppen',()=>{const r=runs.get('preview');if(r)dispose(r);});
+ drawRows();list.scrollTop=listScroll;qb(root,'Vorschau stoppen',()=>{const r=runs.get('preview');if(r)dispose(r);});
 }
 function markPlayed55(){for(const e of document.querySelectorAll('[data-m55-item]')){const m=byId(e.dataset.m55Item);if(m)e.textContent=(played.has(m.id)?'✓ ':'')+m.name;}}
 function mirrors141(){if(dashboardInitialized)attempt141(syncAllMirrors);}
@@ -377,15 +376,36 @@ function sound140(root){
  qel('h4','Eigene Sounds und Ereignisse',root);qb(root,'＋ Soundereignis',()=>eventEditor140());for(const e of studio140().events){const b=qel('section',undefined,root);b.className='m140-section';qel('strong',e.name+(e.enabled?'':' (inaktiv)'),b);qel('small',(eventNames140.find(x=>x[0]===e.event)?.[1]||e.event)+' · '+e.ids.length+' Sounds',b);const a=buttons(b);qb(a,'▶ Test',safe(async()=>{await claim();playEvent140(e);}));qb(a,'Bearbeiten',()=>eventEditor140(e));qb(a,'Löschen',safe(async()=>{if(confirm(e.name+' löschen?'))await saveStudio140({events:studio140().events.filter(x=>x.id!==e.id)});}));}
 }
 function export140(data,name){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
-function playlists140(root){
- root.replaceChildren();const a=buttons(root);qb(a,'＋ Playlist',()=>playlistEditor());qb(a,'↻ Playlists neu laden',safe(load));qb(a,'JSON exportieren',()=>export140({version:1,playlists:cfg.playlists},'SHOWLEX-Playlists.json'));
- const label=qel('label','JSON importieren',a),file=qel('input',undefined,label);file.type='file';file.accept='.json';file.onchange=safe(async()=>{if(!file.files[0])return;const data=JSON.parse(await file.files[0].text());if(!Array.isArray(data.playlists))throw Error('Keine Playlists enthalten');await save({action:'import-playlists140',items:data.playlists});});
- const controls=qel('div',undefined,root),list=qel('div',undefined,root);list.className='m142-playlists';qel('strong',cfg.playlists.length+' Playlists · aktuelle Show und global',list);
- if(!cfg.playlists.length)qel('p',loadedProfile===profileId?'Keine gespeicherten Playlists für diese Show gefunden. Prüfe gegebenenfalls das Showprofil.':'Playlists werden geladen …',list);
- let dest=null;
- for(const p of cfg.playlists){const b=qel('section',undefined,list);b.className='m140-section';qel('strong',p.name||'Unbenannte Playlist',b);const ids=Array.isArray(p.ids)?p.ids:[];const missing=ids.filter(i=>!byId(i)).length;qel('small',(p.scope==='global'?'Global':'Diese Show')+' · '+(p.filter?'Dynamisch: '+p.filter:ids.length+' Medien')+(missing?' · '+missing+' nicht verfügbar':'')+' · '+(p.mode||'manual'),b);const a=buttons(b);qb(a,'▶ Start',safe(async()=>{await claim();await startPlaylist(dest?.value||destination,p);paintMixer();}));qb(a,'Bearbeiten',()=>playlistEditor(p));qb(a,'Löschen',safe(async()=>{if(confirm(p.name+' entfernen?'))await save({action:'delete-playlist',id:p.id});}));}
- attempt141(()=>{dest=choose140(controls,'Zielkanal',cfg.channels,destination);});
+function counterLinkEditor143(c){
+ const x=editor('Voiceover · '+c.name);if(!x)return;const {d,f}=x,l=c.media143||{};
+ const enabled=check(f,'Automatische Voiceover-Wiedergabe',l.enabled),useFolder=select(f,'Ordner',[['','Alle Ordner'],...folderList142(true).map(v=>[v,v])],l.folder||''),prefix=field(f,'Dateipräfix (z. B. Spiel)',l.prefix??c.name),out=choose140(f,'Ausgabekanal',cfg.channels,l.channel||cfg.channels.find(c=>c.id==='voice')?.id||destination),when=select(f,'Wiedergabe bei',[['up','Erhöhung'],['change','Jeder Änderung (Reset bleibt stumm)']],l.when||'up');
+ qel('p','Dateinamen wie Spiel 1, Spiel_02 oder VO_Spiel_03 werden automatisch dem exakten Counterstand zugeordnet. Manuelle Zuordnungen haben Vorrang. Bei doppelten Treffern oder fehlendem Sound wird nichts abgespielt.',f);
+ const mapping={...(l.mapping||{})},n=field(f,'Soundnummer',Math.max(0,Number(c.value)||0),'number'),pick=choose140(f,'Manueller Sound',cfg.items.filter(m=>['audio','video'].includes(m.type))),rows=qel('div',undefined,f);
+ function draw(){rows.replaceChildren();for(const [v,id] of Object.entries(mapping).sort((a,b)=>Number(a[0])-Number(b[0]))){const a=buttons(rows);qel('span',v+' → '+(byId(id)?.name||'Nicht verfügbar'),a);qb(a,'×',()=>{delete mapping[v];draw();});}}
+ qb(f,'Nummer zuweisen',()=>{const v=Number(n.value);if(Number.isSafeInteger(v)&&v>=0&&pick.value){mapping[String(v)]=pick.value;draw();}});draw();
+ footer(f,d,async()=>{await rpc('host-counter47',{id:c.id,action:'media-link143',link:{enabled:enabled.checked,folder:useFolder.value,prefix:prefix.value,channel:out.value,when:when.value,mapping}});});
 }
+async function counterAct143(c,action,value){
+ if((action==='media-test143'||(c.media143?.enabled&&action!=='reset'))&&!owned)await claim();
+ const r=await rpc('host-counter47',{id:c.id,action,value});
+ if(r.media143)for(const e of document.querySelectorAll('[data-counter143-status]'))e.textContent=r.media143;
+ return r;
+}
+function counters143(root){
+ root.replaceChildren();const a=buttons(root);qb(a,'＋ Counter',()=>counterEditor47());qb(a,'Audio aktivieren',safe(claim));qel('small','Die Counter sind dieselben wie im Steuerungs- und Regelbaukasten und in den Counter-Bubbles.',root);
+ const status=qel('p','',root);status.dataset.counter143Status='';
+ const list=state.counters47||[];if(!list.length)qel('p','Noch keine Counter. Erstelle z. B. einen Spiel-Counter mit Startwert 0 und Schrittweite 1.',root);
+ for(const c of list){const b=qel('section',undefined,root);b.className='m140-section m143-counter';const head=buttons(b);qel('strong',c.name,head).style.color=c.color;const value=qel('strong',String(c.value),head);value.className='m143-counter-value';
+ const a=buttons(b);qb(a,'−'+c.step,safe(()=>counterAct143(c,'subtract')));qb(a,'+'+c.step,safe(()=>counterAct143(c,'add')));qb(a,'Setzen',safe(async()=>{const v=prompt('Neuer Counterstand',c.value);if(v!==null&&v.trim()&&Number.isFinite(Number(v)))await counterAct143(c,'set',Number(v));}));qb(a,'Reset',safe(()=>counterAct143(c,'reset')));
+ qb(a,'Bearbeiten',()=>counterEditor47(c));qb(a,'Voiceover konfigurieren',()=>counterLinkEditor143(c));if(c.media143?.enabled)qb(a,'🔊 Aktuellen Sound testen',safe(()=>counterAct143(c,'media-test143')));
+ qb(a,bubbleVisible49('counter:'+c.id)?'Bubble ausblenden':'Bubble einblenden',()=>setBubbles49(['counter:'+c.id],!bubbleVisible49('counter:'+c.id)));
+ qb(a,'Löschen',safe(async()=>{if(confirm(c.name+' löschen?'))await counterAct143(c,'delete');}));
+ qel('small',c.media143?.enabled?'Voiceover aktiv · '+(c.media143.prefix||'Manuelle Zuordnung')+(c.media143.folder?' · '+c.media143.folder:''):'Voiceover aus',b);}
+}
+window.counterLinkEditor143=counterLinkEditor143;window.counterAct143=counterAct143;
+socket.on('media143-counter',p=>{if(owned&&role==='host'&&p.profile===profileId)exec({action:'play',channel:p.channel,id:p.id}).catch(err);});
+let counterSig143='';
+socket.on('state',()=>{if(role!=='host'||tab140!=='Counter')return;const sig=JSON.stringify([state.counters47,state.bubbleOverlay49]);if(sig===counterSig143)return;counterSig143=sig;attempt141(paintCenter140);mirrors141();});
 function queue140(root){
  root.replaceChildren();for(const c of cfg.channels){const r=getRun(c.id),b=qel('section',undefined,root);b.className='m140-section';qel('strong',c.name,b);const a=buttons(b),pick=choose140(a,'Medium',cfg.items);qb(a,'＋',()=>{if(pick.value)r.queue.push(pick.value);paintMixer();});const mode=select(a,'Modus',[['manual','Manuell'],['auto','Automatisch'],['repeat','Wiederholung'],['shuffle','Zufällig']],r.mode);mode.onchange=()=>{r.mode=mode.value;if(r.mode==='shuffle'){const rest=r.queue.splice(r.index+1);r.queue.push(...shuffle(rest));}paintMixer();};qb(a,'Weiter',safe(async()=>{await claim();await next(r,1,true,r.mode==='repeat');paintMixer();}));qb(a,'Leeren',()=>{r.queue=[];r.index=-1;paintMixer();});
  const move=(i,j)=>{if(j<0||j>=r.queue.length||i===j)return;const v=r.queue.splice(i,1)[0];r.queue.splice(j,0,v);if(r.index===i)r.index=j;else if(i<r.index&&j>=r.index)r.index--;else if(i>r.index&&j<=r.index)r.index++;paintMixer();};
@@ -417,13 +437,14 @@ function settings140(root){
  qel('h4','Verlauf',root);for(const i of st.history.slice(-25).reverse())qel('div',byId(i)?.name||i,root);qb(root,'Verlauf löschen',safe(async()=>{if(confirm('Medienverlauf löschen?')){played.clear();await saveStudio140({history:[]});}}));
  qel('small','Mediensteuerung über Steuerungs- und Regelbaukasten: Kanal, Medium, Playlist, Pause, Stop, Fade usw. Externe HTTP-Steuerung: POST /api/media-control mit Bearer-Schlüssel (Servervariable SHOWLEX_MEDIA_CONTROL_KEY, mindestens 24 Zeichen) und JSON action, channel, id, value, seconds. OBS-WebSocket bleibt deaktiviert.',root);
 }
+window.openMediaTab143=n=>{if(['Bibliothek','Player','Mixer','Soundboard','Counter','Warteschlange','Editor','Einstellungen'].includes(n)){tab140=n;paintCenter140();mirrors141();}};
 function paintCenter140(){
  if(role!=='host')return;const root=$('media140Center');if(!root)return;
- const views={'Bibliothek':null,'Player':player140,'Mixer':mixer140,'Soundboard':sound140,'Playlists':playlists140,'Warteschlange':queue140,'Editor':editor140,'Einstellungen':settings140};
+ const views={'Bibliothek':null,'Player':player140,'Mixer':mixer140,'Soundboard':sound140,'Counter':counters143,'Warteschlange':queue140,'Editor':editor140,'Einstellungen':settings140};
  root.replaceChildren();
  // Navigation is always the first element, independent of media data and optional panels.
  const tabs=qel('div',undefined,root);tabs.className='m140-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Medienbereiche');
- for(const n of Object.keys(views)){const b=qb(tabs,n,()=>{tab140=n;paintCenter140();mirrors141();if(n==='Playlists')load();});b.dataset.media141Tab=n;b.setAttribute('role','tab');b.setAttribute('aria-selected',String(n===tab140));}
+ for(const n of Object.keys(views)){const b=qb(tabs,n,()=>{tab140=n;paintCenter140();mirrors141();});b.dataset.media141Tab=n;b.setAttribute('role','tab');b.setAttribute('aria-selected',String(n===tab140));}
  const lib=$('media54Library');if(lib)lib.hidden=tab140!=='Bibliothek';
  const diag=qel('p',lastError,root);diag.dataset.m54Error='';diag.className='m54-error';diag.setAttribute('aria-live','polite');
  const mini=qel('div',undefined,root);mini.className='m140-mini';
