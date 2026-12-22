@@ -4,7 +4,9 @@
 const TITLE='Da hab ich Prompter die Antwort vergessen!',W=1280,H=720;
 const root=$('prompter57Host'),overlay=$('prompter57Player'),playerCanvas=$('prompter57Canvas'),playerMsg=$('prompter57Message');
 let autoSound58=true;
-let draft={title:'',text:'',speed:65,font:48,spacing:1.55,orange:true,theme:'random',difficulty:'mix',metric:'round'},templates=[],selectedTemplate='',selectedPlayers=new Map(),templatesProfile=null,v=null,receivedAt=0,mode='',signature='',busy=false,popup=null,popupCanvas=null;
+const themes59=[{"id": "crime", "name": "Kriminalgeschichte"}, {"id": "adventure", "name": "Abenteuergeschichte"}, {"id": "fantasy", "name": "Fantasy & Märchen"}, {"id": "mystery", "name": "Horror & Mystery"}, {"id": "history", "name": "Historische Geschichte"}, {"id": "spy", "name": "Agentengeschichte"}, {"id": "survival", "name": "Überlebensgeschichte"}, {"id": "time", "name": "Zeitreise"}, {"id": "treasure", "name": "Schatzsuche"}, {"id": "comedy", "name": "Alltagskomödie"}, {"id": "absurd", "name": "Absurde Geschichte"}, {"id": "disaster", "name": "Katastrophengeschichte"}, {"id": "animals", "name": "Tiergeschichte"}, {"id": "news", "name": "Nachrichtensendung"}, {"id": "sport", "name": "Sportreportage"}, {"id": "show", "name": "Fernsehshow"}, {"id": "documentary", "name": "Dokumentation"}, {"id": "weather", "name": "Wetterbericht"}, {"id": "advert", "name": "Werbesendung"}, {"id": "cooking", "name": "Kochsendung"}, {"id": "politics", "name": "Politische Rede"}, {"id": "court", "name": "Gerichtsverhandlung"}, {"id": "manual", "name": "Gebrauchsanweisung"}, {"id": "museum", "name": "Museumsführung"}, {"id": "zoo", "name": "Zooführung"}, {"id": "school", "name": "Schulunterricht"}, {"id": "lecture", "name": "Universitätsvorlesung"}, {"id": "press", "name": "Pressekonferenz"}, {"id": "sales", "name": "Verkaufspräsentation"}, {"id": "awards", "name": "Preisverleihung"}, {"id": "radio", "name": "Radiomoderation"}, {"id": "auction", "name": "Auktion"}, {"id": "traffic", "name": "Verkehrsdurchsage"}, {"id": "magic", "name": "Zaubershow"}, {"id": "lab", "name": "Experiment im Labor"}, {"id": "eyewitness", "name": "Historischer Augenzeugenbericht"}, {"id": "standup", "name": "Stand-up-Comedy"}];
+const defaultGen59=()=>({mode:'random',theme:'crime',enabled:themes59.map(t=>t.id),knowledge:'mixed',count:15,actualTheme:null});
+let draft={title:'',text:'',speed:65,font:48,spacing:1.55,orange:true,theme:'random',difficulty:'mix',metric:'round',gen:defaultGen59()},templates=[],selectedTemplate='',selectedPlayers=new Map(),templatesProfile=null,v=null,receivedAt=0,mode='',signature='',busy=false,popup=null,popupCanvas=null;
 const cfg=()=>({speed:Number(draft.speed),font:Number(draft.font),spacing:Number(draft.spacing),orange:draft.orange});
 const row=p=>{const e=qel('div',undefined,p);e.className='controls p57-row';return e;};
 const select=(p,label,values,current)=>{const e=advancedField(p,label,'select');for(const [id,name] of values)e.add(new Option(name,id));e.value=current;return e;};
@@ -13,7 +15,24 @@ const button=(p,label,fn,disabled=false)=>{const b=qb(p,label,fn);b.disabled=dis
 const error=msg=>{const e=$('prompter57Error');if(e)e.textContent=String(msg||'');};
 async function call(action,extra={}){if(busy)return null;busy=true;try{error('');const r=await rpc('host-prompter57',{action,...extra});return r;}catch(e){error(e.message);return null;}finally{busy=false;}}
 async function readTemplates(force=false){if(role!=='host'||!sessionReady||!profileId||(!force&&templatesProfile===profileId))return;const profile=profileId;const r=await call('templates');if(!r||profileId!==profile||role!=='host')return;templatesProfile=profile;templates=r.templates||[];if(!v?.host)renderSetup(true);}
-function loadDraft(t){draft={...draft,title:t.title||'',text:t.text||'',...(t.config||{})};}
+function loadDraft(t){const base=defaultGen59(),g=t.generator||{};draft={...draft,title:t.title||'',text:t.text||'',...(t.config||{}),gen:{...base,...g,enabled:Array.isArray(g.enabled)?g.enabled.filter(id=>themes59.some(t=>t.id===id)):base.enabled,count:Math.max(5,Math.min(30,Number(g.count)||15))}};}
+const gaps59=text=>[...String(text).matchAll(/\[\[([^\[\]\n]+)\]\]/g)];
+function draftGen59(){return {...draft.gen};}
+function editorTools59(parent,text,count){
+ const controls=row(parent),gaps=select(controls,'Wissenslücke austauschen',[],'0'),sections=select(controls,'Abschnitt neu generieren',[],'0');
+ const edit=async(action,idx)=>{const index=Number(idx.value);if(!idx.value&&idx.value!=='0')return;if(!confirm(action==='replace-gap'?'Ausgewählte Wissensfrage samt Lösung ersetzen?':'Nur den ausgewählten Abschnitt neu generieren?'))return;
+  const before=draft.text,r=await call(action,{text:before,generator:draftGen59(),index});
+  if(r&&draft.text===before){draft.text=r.text;draft.gen={...draft.gen,...r.generator};text.value=r.text;refresh();error('Text aktualisiert.');updateMirrors();}
+ };
+ button(controls,'Lücke austauschen',()=>edit('replace-gap',gaps));button(controls,'Abschnitt neu generieren',()=>edit('replace-section',sections));
+ const refresh=()=>{
+  const gi=gaps.value,si=sections.value,ms=gaps59(draft.text);
+  gaps.replaceChildren();for(const [i,m] of ms.entries())gaps.add(new Option((i+1)+'. '+m[1],String(i)));if(ms.some((m,i)=>String(i)===gi))gaps.value=gi;
+  sections.replaceChildren();for(const [i,section] of draft.text.split(/\n[ \t]*\n(?:[ \t]*\n)*/).entries())sections.add(new Option((i+1)+'. '+section.replace(/\[\[.*?\]\]/g,'…').slice(0,65),String(i)));if([...sections.options].some(o=>o.value===si))sections.value=si;
+  count.textContent=ms.length+' Wissenslücken · erlaubt: 5–30';
+ };
+ refresh();return refresh;
+}
 function updateMirrors(){if(dashboardInitialized)syncAllMirrors();}
 function renderSetup(force=false){
  if(mode==='setup'&&!force){renderTargets();renderMetric58();return;}mode='setup';signature='';const previous=root.querySelector('.p57-scroll')?.scrollTop||0;root.replaceChildren();
@@ -23,22 +42,35 @@ function renderSetup(force=false){
  const choice=row(root),saved=select(choice,'Gespeicherte Geschichten',[['','– Text auswählen –'],...templates.map(t=>[t.id,t.title])],selectedTemplate);
  saved.onchange=()=>{selectedTemplate=saved.value;};button(choice,'Laden',()=>{const t=templates.find(x=>x.id===saved.value);if(!t)return;if(draft.text&&draft.text!==t.text&&!confirm('Aktuellen Entwurf durch gespeicherten Text ersetzen?'))return;loadDraft(t);selectedTemplate=t.id;renderSetup(true);});
  button(choice,'Löschen',async()=>{const t=templates.find(x=>x.id===saved.value);if(!t||!confirm('Gespeicherten Text „'+t.title+'“ löschen?'))return;const r=await call('delete-template',{template:t.id});if(r){templates=r.templates;selectedTemplate='';renderSetup(true);}});
- const gen=row(root),theme=select(gen,'Handlung',[['random','Zufällig'],['travel','Die chaotische Weltreise'],['studio','Die absurdeste TV-Show'],['hotel','Das Hotel des Wahnsinns']],draft.theme),difficulty=select(gen,'Schwierigkeit',[['mix','Gemischt'],['easy','Leichter'],['hard','Schwieriger']],draft.difficulty);
- theme.onchange=()=>draft.theme=theme.value;difficulty.onchange=()=>draft.difficulty=difficulty.value;
- button(gen,'Neue Geschichte generieren',async()=>{if(draft.text&&!confirm('Aktuellen Entwurf durch die neue Geschichte ersetzen?'))return;const r=await call('generate',{theme:theme.value,difficulty:difficulty.value});if(r){loadDraft(r);selectedTemplate='';renderSetup(true);}}).classList.add('primary');
+ const gen=row(root),opt=draft.gen;
+ const selection=select(gen,'Handlungsauswahl',[['random','Alle zufällig'],['direct','Gezielt auswählen'],['filtered','Aus aktivierten Typen zufällig']],opt.mode);
+ const theme=select(gen,'Handlungstyp',themes59.map(t=>[t.id,t.name]),opt.theme==='random'?'crime':opt.theme);
+ const knowledge=select(gen,'Wissensverteilung',[['thematic','Nur thematisch passend'],['general','Allgemeinwissen'],['mixed','Überwiegend thematisch + Allgemeinwissen']],opt.knowledge);
+ const number=field(gen,'Wissenslücken (5–30)','input',opt.count);number.type='number';number.min=5;number.max=30;number.step=1;
+ theme.onchange=()=>opt.theme=theme.value;knowledge.onchange=()=>opt.knowledge=knowledge.value;number.oninput=()=>opt.count=Number(number.value);
+ const details=qel('details',undefined,root);details.className='p59-themes';details.open=opt.mode==='filtered';const headline=qel('summary','',details);
+ const all=row(details),checklist=qel('div',undefined,details);checklist.className='p59-grid';
+ const checks=[];function checkStatus(){headline.textContent=opt.enabled.length+' von '+themes59.length+' Handlungen aktiviert';}
+ function enableAll(value){opt.enabled=value?themes59.map(t=>t.id):[];for(const [id,ck] of checks)ck.checked=value;checkStatus();}
+ button(all,'Alle aktivieren',()=>enableAll(true));button(all,'Alle deaktivieren',()=>enableAll(false));
+ for(const t of themes59){const l=qel('label',undefined,checklist);l.className='task-toggle';const c=qel('input',undefined,l);c.type='checkbox';c.checked=opt.enabled.includes(t.id);c.onchange=()=>{opt.enabled=c.checked?[...new Set([...opt.enabled,t.id])]:opt.enabled.filter(id=>id!==t.id);checkStatus();};checks.push([t.id,c]);qel('span',t.name,l);}
+ function updateMode(){opt.mode=selection.value;if(opt.mode==='direct')opt.theme=theme.value;theme.parentElement.hidden=opt.mode!=='direct';details.hidden=opt.mode!=='filtered';if(opt.mode==='filtered')details.open=true;checkStatus();}
+ selection.onchange=updateMode;updateMode();
+ button(gen,'Neue Geschichte generieren',async()=>{if(draft.text&&!confirm('Aktuellen Entwurf durch die neue Geschichte ersetzen?'))return;const r=await call('generate',draftGen59());if(r){loadDraft(r);selectedTemplate='';renderSetup(true);}}).classList.add('primary');
+ qel('small','Gemischte Schwierigkeit. Fragen werden erst beim ersten Start als gespielt gespeichert, showübergreifend.',root);
+ if(opt.actualTheme)qel('small','Aktueller Text: '+(themes59.find(t=>t.id===opt.actualTheme)?.name||opt.actualTheme),root);
  const title=field(root,'Titel','input',draft.title);title.maxLength=100;title.oninput=()=>draft.title=title.value;
- qel('p','Genau 15 Lösungen zwischen doppelte eckige Klammern schreiben, z. B. „Die Hauptstadt Österreichs ist [[Wien]].“',root).className='small';
- const text=field(root,'Text','textarea',draft.text);text.className='p57-editor';text.maxLength=22000;text.oninput=()=>{draft.text=text.value;count.textContent=blankCount();};
- const blankCount=()=>[...draft.text.matchAll(/\[\[([^\[\]\n]+)\]\]/g)].filter(m=>m[1].trim()).length+' / 15 Lücken';
- const count=qel('small',blankCount(),root);
- const saveRow=row(root);button(saveRow,'Als neuen Text speichern',async()=>{const r=await call('save-template',{title:draft.title,text:draft.text,config:cfg()});if(r){templates=r.templates;selectedTemplate=templates.at(-1)?.id||'';renderSetup(true);error('Text gespeichert.');}});
- button(saveRow,'Gespeicherten Text aktualisieren',async()=>{const t=templates.find(x=>x.id===selectedTemplate);if(!t){error('Zuerst einen gespeicherten Text auswählen.');return;}if(!confirm('„'+t.title+'“ überschreiben?'))return;const r=await call('save-template',{template:t.id,title:draft.title,text:draft.text,config:cfg()});if(r){templates=r.templates;renderSetup(true);error('Text aktualisiert.');}});
- button(saveRow,'Text exportieren',()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({title:draft.title,text:draft.text,config:cfg()},null,2)],{type:'application/json'}));const a=qel('a',undefined,document.body);a.href=u;a.download='SHOWLEX-Prompter-Text.json';a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);});
- const fileLabel=qel('label','Text importieren (.txt / .json)',saveRow),file=qel('input',undefined,fileLabel);file.type='file';file.accept='.txt,.json';file.onchange=async()=>{const f=file.files?.[0];if(!f)return;if(draft.text&&!confirm('Aktuellen Entwurf ersetzen?')){file.value='';return;}try{if(f.size>100000)throw Error('Datei ist zu groß.');const data=await f.text(),t=/\.json$/i.test(f.name)?JSON.parse(data):{text:data};if(typeof t.text!=='string')throw Error('Kein Teleprompter-Text.');loadDraft({title:t.title||f.name.replace(/\.[^.]+$/,''),text:t.text,config:t.config||{speed:t.speed??draft.speed,font:t.size??draft.font}});selectedTemplate='';renderSetup(true);}catch(e){error(e.message);}};
+ qel('p','5 bis 30 Lösungen zwischen doppelte eckige Klammern schreiben, z. B. „Die Hauptstadt Österreichs ist [[Wien]].“',root).className='small';
+ const text=field(root,'Text','textarea',draft.text);text.className='p57-editor';text.maxLength=22000;
+ const count=qel('small','',root);const refreshEdit=editorTools59(root,text,count);text.oninput=()=>{draft.text=text.value;refreshEdit();};
+ const saveRow=row(root);button(saveRow,'Als neuen Text speichern',async()=>{const r=await call('save-template',{title:draft.title,text:draft.text,config:cfg(),generator:draftGen59()});if(r){templates=r.templates;selectedTemplate=templates.at(-1)?.id||'';renderSetup(true);error('Text gespeichert.');}});
+ button(saveRow,'Gespeicherten Text aktualisieren',async()=>{const t=templates.find(x=>x.id===selectedTemplate);if(!t){error('Zuerst einen gespeicherten Text auswählen.');return;}if(!confirm('„'+t.title+'“ überschreiben?'))return;const r=await call('save-template',{template:t.id,title:draft.title,text:draft.text,config:cfg(),generator:draftGen59()});if(r){templates=r.templates;renderSetup(true);error('Text aktualisiert.');}});
+ button(saveRow,'Text exportieren',()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({title:draft.title,text:draft.text,config:cfg(),generator:draftGen59()},null,2)],{type:'application/json'}));const a=qel('a',undefined,document.body);a.href=u;a.download='SHOWLEX-Prompter-Text.json';a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);});
+ const fileLabel=qel('label','Text importieren (.txt / .json)',saveRow),file=qel('input',undefined,fileLabel);file.type='file';file.accept='.txt,.json';file.onchange=async()=>{const f=file.files?.[0];if(!f)return;if(draft.text&&!confirm('Aktuellen Entwurf ersetzen?')){file.value='';return;}try{if(f.size>100000)throw Error('Datei ist zu groß.');const data=await f.text(),t=/\.json$/i.test(f.name)?JSON.parse(data):{text:data};if(typeof t.text!=='string')throw Error('Kein Teleprompter-Text.');loadDraft({title:t.title||f.name.replace(/\.[^.]+$/,''),text:t.text,config:t.config||{speed:t.speed??draft.speed,font:t.size??draft.font},generator:t.generator});selectedTemplate='';renderSetup(true);}catch(e){error(e.message);}};
  renderConfig(root,draft,(k,value)=>draft[k]=value,false);
  qel('h3','Wertung',root);qel('div',undefined,root).id='prompter58Metric';renderMetric58();
  qel('h3','Teilnehmer',root);qel('div',undefined,root).id='prompter57Targets';renderTargets();
- button(root,'Spiel vorbereiten',async()=>{const players=(state.players||[]).filter(p=>p.online!==false&&selectedPlayers.get(p.id)!==false).map(p=>p.id);if(!players.length){error('Mindestens einen verbundenen Kandidaten auswählen.');return;}await call('prepare',{title:draft.title,text:draft.text,config:cfg(),targets:players,metric:draft.metric});}).classList.add('primary');
+ button(root,'Spiel vorbereiten',async()=>{const players=(state.players||[]).filter(p=>p.online!==false&&selectedPlayers.get(p.id)!==false).map(p=>p.id);if(!players.length){error('Mindestens einen verbundenen Kandidaten auswählen.');return;}await call('prepare',{title:draft.title,text:draft.text,config:cfg(),generator:draftGen59(),targets:players,metric:draft.metric});}).classList.add('primary');
  qel('p','',root).id='prompter57Error';$('prompter57Error').className='p57-error';
  const sc=root.querySelector('.p57-scroll');if(sc)sc.scrollTop=previous;updateMirrors();
 }
@@ -93,9 +125,9 @@ function renderGame(){
  if(v.locked)qel('small','Tempo, Schrift und Zeilenabstand sind für alle Durchgänge gesperrt.',root);
  qel('p','Nur das Kandidatenfenster bzw. die Spieleransicht des aktiven Kandidaten teilen. Andere Kandidaten dürfen währenddessen weder zusehen noch zuhören.',root).className='small';
  qel('h3','Kandidaten',root);
- for(const m of v.members){const line=row(root);line.classList.add('p57-member');qel('strong',m.name+(m.online?'':' (offline)'),line);qel('span',m.score+' / 15 · '+stateLabel(m.phase)+(v.scoreMode==='immediate'?' · '+m.awarded+' verbucht':m.awarded===null?' · nicht übertragen':' · '+m.awarded+' übertragen'),line);button(line,m.id===v.active?'Aktiv':'Auswählen',()=>activeCall('select',{target:m.id}),m.id===v.active||v.phase==='running');}
- const head=row(root);qel('h3','Auswertung – '+member.name,head);qel('strong',member.score+' / 15 Punkte',head);
- qel('small',member.grades.filter(g=>g!==null).length+' / 15 bewertet · '+v.metricName,root);
+ for(const m of v.members){const line=row(root);line.classList.add('p57-member');qel('strong',m.name+(m.online?'':' (offline)'),line);qel('span',m.score+' / '+v.answers.length+' · '+stateLabel(m.phase)+(v.scoreMode==='immediate'?' · '+m.awarded+' verbucht':m.awarded===null?' · nicht übertragen':' · '+m.awarded+' übertragen'),line);button(line,m.id===v.active?'Aktiv':'Auswählen',()=>activeCall('select',{target:m.id}),m.id===v.active||v.phase==='running');}
+ const head=row(root);qel('h3','Auswertung – '+member.name,head);qel('strong',member.score+' / '+v.answers.length+' Punkte',head);
+ qel('small',member.grades.filter(g=>g!==null).length+' / '+v.answers.length+' bewertet · '+v.metricName,root);
  const feedback=row(root);button(feedback,'🔊 Richtig-Sound',()=>sound58('right'));button(feedback,'🔊 Falsch-Sound',()=>sound58('wrong'));
  const soundLabel=qel('label',undefined,feedback);soundLabel.className='task-toggle';const soundCheck=qel('input',undefined,soundLabel);soundCheck.type='checkbox';soundCheck.checked=autoSound58;soundCheck.onchange=()=>autoSound58=soundCheck.checked;qel('span','Sounds automatisch',soundLabel);
  qel('small','Sound nur beim Spielleiter; die Sound-Tasten ändern keine Punkte.',root);
@@ -126,7 +158,7 @@ function frame(){
 function sync(){
  const incoming=state?.prompter57??null,old=v;
  if(role==='host'){
-  v=incoming?.host?incoming:null;receivedAt=performance.now();if(v){renderGame();}else{if(old?.host){draft={...draft,title:old.title,text:old.text,...old.config};}if(popup&&!popup.closed){popup.close();popup=null;popupCanvas=null;}renderSetup();}
+  v=incoming?.host?incoming:null;receivedAt=performance.now();if(v){renderGame();}else{if(old?.host){draft={...draft,title:old.title,text:old.text,...old.config,...(old.generator?{gen:old.generator}:{})};}if(popup&&!popup.closed){popup.close();popup=null;popupCanvas=null;}renderSetup();}
  }else if(role==='player'){
   v=incoming&&!incoming.host?incoming:null;receivedAt=performance.now();overlay.hidden=!v;playerCanvas.hidden=!v?.own;
   playerMsg.hidden=!!v?.own;playerMsg.textContent=v?.waiting?'Warte auf deinen Durchgang …':'';
