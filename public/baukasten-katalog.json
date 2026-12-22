@@ -2042,7 +2042,7 @@
         },
         {
           "key": "value",
-          "label": "Prozent",
+          "label": "Prozent (0–400)",
           "type": "number",
           "default": 80
         }
@@ -2061,7 +2061,7 @@
         },
         {
           "key": "value",
-          "label": "Ziel-Lautstärke in Prozent",
+          "label": "Ziel-Lautstärke (0–400 %)",
           "type": "number",
           "default": 0
         },

@@ -52,7 +52,7 @@ function pause(r){try{r.el?.pause?.();r.yt?.pauseVideo?.();}catch{}r.playing=fal
 function seek(r,time){const n=clamp(time,0,getDuration(r)||86400);if(r.yt)r.yt.seekTo(n,true);else if(r.el&&r.el.tagName!=='IMG')r.el.currentTime=n;remoteState(r,true);}
 function stop(r){pause(r);if(r.item?.type==='image'&&r.node)r.node.hidden=true;try{seek(r,r.start);}catch{}}
 function applyVolumes(){const duck=[...runs.values()].some(r=>r.playing&&!r.muted&&r.volume>0&&r.key!=='preview'&&channel(r.key)?.duck);for(const r of runs.values()){
- const v=clamp((r.volume/100)*(r.item?.volume??100)*(duck && !channel(r.key)?.duck && r.key!=='preview' ? 0.25 : 1)*(r.muted?0:1),0,400);
+ const v=clamp((r.volume/100)*(r.item?.volume??100)*(duck && !channel(r.key)?.duck && r.key!=='preview' ? 0.25 : 1)*(r.muted?0:1),0,800);
  r.level55=v;audioLevel55(r,audience(r).host===false?0:v);remoteState(r);
 }}
 async function resume(r){if(!r.item)throw Error('Kein Medium geladen.');if(!r.remote55&&hasRemote(r)&&['audio','video'].includes(r.item.type))await startRemote(r,r.item,r.item.source==='local'?await blobGet(r.item.blobId||r.item.id):null);if(r.item.type==='image'&&r.node)r.node.hidden=false;if(r.end!=null&&getPosition(r)>=r.end-.05)seek(r,r.start);if(r.yt){r.yt.playVideo();}else if(r.el&&r.el.tagName!=='IMG'){await r.el.play();}r.playing=true;applyVolumes();status();}
@@ -112,8 +112,8 @@ async function exec(p){
  case 'playlist':await startPlaylist(key,cfg.playlists.find(x=>x.id===p.id));break;
  case 'pause':pause(r);break;case 'resume':await resume(r);break;case 'stop':stop(r);break;
  case 'next':await next(r,1,true,r.mode==='repeat');break;case 'previous':await next(r,-1,true,r.mode==='repeat');break;
- case 'seek':seek(r,p.value);break;case 'volume':cancelFade(r);r.volume=clamp(p.value,0,200);applyVolumes();break;
- case 'fade':{cancelFade(r);const from=r.volume,to=clamp(p.value,0,200),duration=clamp(p.seconds,0,60)*1000,start=performance.now();if(!duration){r.volume=to;applyVolumes();break;}r.fade=setInterval(()=>{const t=Math.min(1,(performance.now()-start)/duration);r.volume=from+(to-from)*t;applyVolumes();if(t===1){cancelFade(r);paint();}},50);break;}
+ case 'seek':seek(r,p.value);break;case 'volume':cancelFade(r);r.volume=clamp(p.value,0,400);applyVolumes();break;
+ case 'fade':{cancelFade(r);const from=r.volume,to=clamp(p.value,0,400),duration=clamp(p.seconds,0,60)*1000,start=performance.now();if(!duration){r.volume=to;applyVolumes();break;}r.fade=setInterval(()=>{const t=Math.min(1,(performance.now()-start)/duration);r.volume=from+(to-from)*t;applyVolumes();if(t===1){cancelFade(r);paint();}},50);break;}
  default:throw Error('Medienaktion unbekannt.');
  }status();paintMixer();
 }
@@ -153,7 +153,7 @@ function mixerArea(root,compact){
  const grid=qel('div',undefined,root);grid.className='m54-grid';
  for(const c of cfg.channels){const r=getRun(c.id),card=qel('section',undefined,grid);card.className='m54-card';qel('strong',c.name,card);const a55=c.audience||defaultAudience();qel('small',[a55.host?'SL':'',a55.all?'Alle Spieler':((a55.players?.length||0)+(a55.teams?.length||0)?'Ausgewählte Spieler/Teams':'')].filter(Boolean).join(' · ')||'Kein Empfänger',card);const st=qel('p','',card);st.dataset.m54Status=c.id;
  const a=buttons(card);for(const [act,label] of [['previous','⏮'],['resume','▶'],['pause','⏸'],['stop','■'],['next','⏭']])qb(a,label,safe(async()=>{await claim();await exec({action:act,channel:c.id});})).title=({previous:'Vorheriges Medium',resume:'Wiedergabe starten oder fortsetzen',pause:'Wiedergabe pausieren',stop:'Stoppen und zum Anfang zurücksetzen',next:'Nächstes Medium'})[act];
- const volume=qel('input',undefined,card);volume.type='range';volume.min=0;volume.max=200;volume.value=r.volume;volume.title='Kanal-Lautstärke (0–200 %)';volume.oninput=()=>{cancelFade(r);r.volume=Number(volume.value);applyVolumes();status();};volume.onchange=safe(async()=>{await save({action:'channels',items:cfg.channels.map(x=>x.id===c.id?{...x,volume:r.volume}:x)});});
+ const volume=qel('input',undefined,card);volume.type='range';volume.min=0;volume.max=400;volume.value=r.volume;volume.title='Kanal-Lautstärke (0–400 %)';volume.oninput=()=>{cancelFade(r);r.volume=Number(volume.value);applyVolumes();status();};volume.onchange=safe(async()=>{await save({action:'channels',items:cfg.channels.map(x=>x.id===c.id?{...x,volume:r.volume}:x)});});
  const b=buttons(card);qb(b,r.muted?'🔇 Stumm':'🔊 Ton',()=>{r.muted=!r.muted;applyVolumes();paintMixer();}).title='Kanal stummschalten oder Ton wieder aktivieren';qb(b,c.buzz?'⚡ Buzzer-Pause an':'⚡ Buzzer-Pause aus',safe(async()=>{await save({action:'channels',items:cfg.channels.map(x=>x.id===c.id?{...x,buzz:!x.buzz}:x)});})).title=c.buzz?'Aktiv: Pausiert beim ersten gültigen Buzz. Klicken zum Deaktivieren.':'Inaktiv: Klicken, um beim ersten gültigen Buzz automatisch zu pausieren.';qb(b,'⚙️',()=>channelEditor(c)).title='Kanaleinstellungen und Empfänger bearbeiten';
  const s=buttons(card);const pos=qel('input',undefined,s);pos.type='number';pos.min=0;pos.step=.1;pos.value=Number(getPosition(r).toFixed(1));pos.setAttribute('aria-label','Position in Sekunden');qb(s,'Springen',safe(async()=>{await claim();await exec({action:'seek',channel:c.id,value:Number(pos.value)});}));
  if(r.queue.length){qel('small','Warteschlange · '+Math.max(0,r.index+1)+'/'+r.queue.length+' · '+r.mode,card);const queue=qel('details',undefined,card);qel('summary','Warteschlange bearbeiten',queue);for(let i=0;i<r.queue.length;i++){const line=buttons(queue);qel('span',(i===r.index?'▶ ':'')+(byId(r.queue[i])?.name||'Nicht verfügbar'),line);qb(line,'×',()=>{r.queue.splice(i,1);if(i<=r.index)r.index--;paintMixer();});}qb(queue,'Leeren',()=>{r.queue=[];r.index=-1;paintMixer();});}
@@ -203,7 +203,7 @@ function itemEditor(m={}){
  const file=field(f,'Datei auswählen / neu zuordnen','','file');file.accept='audio/*,video/*,image/*';
  const scope=select(f,'Bibliothek',[['show','Nur diese Show'],['global','Global (alle Shows)']],m.scope||'show');
  const dir=field(f,'Ordner',m.folder),tags=field(f,'Schlagwörter (Komma)',m.tags),start=field(f,'Start (Sekunden)',m.start||0,'number'),end=field(f,'Ende (leer = gesamtes Medium)',m.end??'','number'),rate=field(f,'Geschwindigkeit (0,25–4)',m.rate||1,'number'),vol=field(f,'Medium-Lautstärke (%)',m.volume??100,'number'),favorite=check(f,'Favorit',m.favorite);
- qel('small','Über 100 %: lokale und servereigene Audiodateien. Externe Links/YouTube sind auf 100 % begrenzt. Spieler-Ausgabe lokaler Dateien: maximal 6 MB.',f);const getAudience=recipientsEditor(f,m.audience,true);vol.min=0;vol.max=200;
+ qel('small','Bis 400 % bei lokalen und servereigenen Audiodateien. Externe Links/YouTube sind auf 100 % begrenzt. Spieler-Ausgabe lokaler Dateien: maximal 6 MB.',f);const getAudience=recipientsEditor(f,m.audience,true);vol.min=0;vol.max=400;
  const update=()=>{const kind=source.value;url.parentElement.hidden=!['link','youtube'].includes(kind);file.parentElement.hidden=!['local','temporary'].includes(kind);type.parentElement.hidden=kind==='youtube';};source.onchange=update;update();
  footer(f,d,async()=>{const entry={id:m.id||id(),name:name.value,source:source.value,type:type.value,scope:scope.value,folder:dir.value,tags:tags.value,start:Number(start.value),end:end.value===''?null:Number(end.value),rate:Number(rate.value),volume:Number(vol.value),audience:getAudience(),favorite:favorite.checked};
  const chosen=file.files[0];if(entry.source==='local'){entry.blobId=m.blobId||entry.id;if(chosen){entry.type=fileType(chosen);entry.blobId=id();await blobPut(entry.blobId,chosen);}else if(!m.blobId)throw Error('Bitte eine Datei auswählen.');}
@@ -213,7 +213,7 @@ function itemEditor(m={}){
  });
 }
 function channelEditor(c){const x=editor(c?'Kanal bearbeiten':'Kanal erstellen');if(!x)return;const {d,f}=x;const name=field(f,'Name',c?.name),volume=field(f,'Standardlautstärke (%)',c?.volume??100,'number'),buzz=check(f,'Beim ersten gültigen Buzz pausieren',c?.buzz),duck=check(f,'Andere Kanäle während Wiedergabe leiser machen',c?.duck);
- qel('small','Empfängeränderungen gelten ab der nächsten Wiedergabe. Über 100 % nur bei lokalen/servereigenen Quellen.',f);const getAudience=recipientsEditor(f,c?.audience,false);volume.min=0;volume.max=200;
+ qel('small','Empfängeränderungen gelten ab der nächsten Wiedergabe. Bis 400 % nur bei lokalen/servereigenen Quellen. Zusammengenommene Verstärkung ist auf 800 % begrenzt.',f);const getAudience=recipientsEditor(f,c?.audience,false);volume.min=0;volume.max=400;
  if(c&&cfg.channels.length>1)qb(f,'Kanal löschen',safe(async()=>{if(!confirm('Kanal und seine laufende Wiedergabe entfernen?'))return;await save({action:'channels',items:cfg.channels.filter(x=>x.id!==c.id)});d.close();}));
  footer(f,d,async()=>{const v={id:c?.id||id(),name:name.value,volume:Number(volume.value),audience:getAudience(),buzz:buzz.checked,duck:duck.checked};await save({action:'channels',items:[...cfg.channels.filter(x=>x.id!==v.id),v]});getRun(v.id).volume=v.volume;applyVolumes();paint();});}
 function playlistEditor(p={}){
