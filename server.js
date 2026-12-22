@@ -381,6 +381,22 @@ function prompterPause57(m){if(m?.phase==='running'){m.elapsed=prompterElapsed57
 function prompterClearAlarm57(){clearTimeout(prompterAlarm57);prompterAlarm57=null;}
 function prompterArm57(){prompterClearAlarm57();const m=prompterActive57();if(m?.phase!=='running')return;const id=prompter57.id,mid=m.id;prompterAlarm57=setTimeout(()=>{if(prompter57?.id!==id||prompter57.active!==mid)return;prompterNow57(m);prompterUpdate57();if(m.phase==='running')prompterArm57();},Math.max(1,prompter57.duration-prompterElapsed57(m)));}
 function prompterScore57(m){return m.grades.filter(x=>x==='right').length;}
+// 1.3.58: a grade and its score delta are one atomic host action.
+function prompterApplyGrade58(g,m,grades){
+ if(g.scoreMode!=='immediate'){m.grades=grades;return;}
+ const score=grades.filter(x=>x==='right').length,delta=score-(m.awarded??0);
+ if(delta){
+  const metric=metricById(g.metric),id=m.scoreTarget;
+  if(!targets(metric).some(t=>t.id===id))throw Error('Wertungsziel nicht mehr vorhanden.');
+  const before=scoreGet(metric,id),after=Math.round((before+delta)*100)/100;
+  if(!Number.isFinite(before)||bounded(metric,after)!==after)throw Error('Punktestand außerhalb des erlaubten Bereichs.');
+  scoreWrite(metric,id,after,[],{raw:true});
+  // Old undo entries must not overwrite immediate teleprompter points.
+  for(let i=scoreHistory.length-1;i>=0;i--)if(scoreHistory[i].changes.some(c=>c.metric===metric.id&&c.target===id))scoreHistory.splice(i,1);
+  automationUndo=automationUndo.filter(changes=>!changes.some(c=>c.metric===metric.id&&c.target===id));
+ }
+ m.grades=grades;m.awarded=score;
+}
 function prompterCheck57(){if(prompter57)throw Error('Teleprompter-Spiel zuerst schließen.');}
 function prompterUpdate57(){
  if(prompter57){const g=prompter57;const all=g.members.flatMap(m=>m.grades);statsRounds.set(g.id,{id:g.id,mode:'prompter',question:g.title,closed:g.members.every(m=>m.phase==='finished'),answerCount:all.filter(x=>x!==null).length,correct:all.filter(x=>x==='right').length,wrong:all.filter(x=>x==='wrong'||x==='skip').length,buzzes:[],updated:Date.now()});if(statsRounds.size>500)statsRounds.delete(statsRounds.keys().next().value);}
@@ -392,7 +408,7 @@ function prompterView57(socket){
  const m=prompterActive57();if(!m)return null;
  const now=Date.now(),elapsed=prompterElapsed57(m,now),phase=m.phase==='running'&&elapsed>=g.duration?'finished':m.phase;
  const timing={id:g.id,phase,elapsed,duration:g.duration,config:g.config,active:m.id};
- if(host)return {...timing,host:true,title:g.title,text:g.text,answers:g.answers,lines:g.lines,locked:g.locked,members:g.members.map(x=>({id:x.id,name:connectedPlayers.get(x.id)?.name||x.name,phase:x.id===m.id?phase:x.phase,grades:x.grades,awarded:x.awarded,score:prompterScore57(x),online:connectedPlayers.get(x.id)?.online===true,dummy:!!connectedPlayers.get(x.id)?.dummy,present:connectedPlayers.has(x.id)}))};
+ if(host)return {...timing,host:true,scoreMode:g.scoreMode||'legacy',metric:g.metric||'round',metricName:g.scoreMode==='immediate'?metricById(g.metric).name:'Rundenpunkte',title:g.title,text:g.text,answers:g.answers,lines:g.lines,locked:g.locked,members:g.members.map(x=>({id:x.id,name:connectedPlayers.get(x.id)?.name||x.name,phase:x.id===m.id?phase:x.phase,grades:x.grades,awarded:x.awarded,score:prompterScore57(x),online:connectedPlayers.get(x.id)?.online===true,dummy:!!connectedPlayers.get(x.id)?.dummy,present:connectedPlayers.has(x.id)}))};
  if(id!==m.id)return {id:g.id,waiting:true};
  // Never send the source text, correct answers, grades, or other candidates' state.
  return {id:g.id,own:true,phase,elapsed,duration:g.duration,config:g.config,lines:['running','paused'].includes(phase)?g.lines:undefined};
@@ -427,9 +443,11 @@ async function prompterAction57(p){
   const parsed=prompterText57(p.text),config=prompterSettings57(p.config),layout=prompterLayout57(parsed.masked,config),title=String(p.title||'').trim().slice(0,100)||'Geschichte';
   if(!Array.isArray(p.targets)||!p.targets.length||p.targets.length>100)throw Error('Teilnehmer auswählen.');
   const ids=[...new Set(p.targets)];const participants=ids.map(id=>connectedPlayers.get(id));if(participants.some(x=>!x||x.online===false))throw Error('Alle ausgewählten Kandidaten müssen verbunden sein.');
+  const metric=metricById(p.metric||'round');
+  if(metric.scope==='team'&&participants.some(x=>!getTeam(x.teamId)))throw Error('Für eine Teamwertung benötigen alle Kandidaten ein Team.');
   // No open task was replaced. Stop old early-buzzer delays before displaying the prompter.
   cancelBuzzDelay();roundOpen=false;roundStart=null;answerTimerStartedAt=null;answerTimerBuzzSocketId='';buzzes=[];earlyBuzzes=[];
-  prompter57={id:crypto.randomUUID(),profile:profiles.active().id,title,...parsed,config,...layout,locked:false,active:ids[0],members:participants.map(x=>({id:x.id,name:x.name,phase:'ready',elapsed:0,startAt:null,grades:Array(15).fill(null),awarded:null}))};
+  prompter57={id:crypto.randomUUID(),profile:profiles.active().id,title,...parsed,config,...layout,locked:false,scoreMode:'immediate',metric:metric.id,active:ids[0],members:participants.map(x=>({id:x.id,name:x.name,scoreTarget:metric.scope==='team'?x.teamId:x.id,phase:'ready',elapsed:0,startAt:null,grades:Array(15).fill(null),awarded:0}))};
   currentGameName=PROMPTER_TITLE57;currentGameRules=PROMPTER_RULES57;
   prompterUpdate57();return {};
  }
@@ -454,11 +472,12 @@ async function prompterAction57(p){
   prompterPause57(m);m.phase='finished';m.startAt=null;prompterClearAlarm57();
  }else if(action==='grade'){
   const target=g.members.find(x=>x.id===p.target);if(!target||!Number.isInteger(p.index)||p.index<0||p.index>=15||![null,'right','wrong','skip'].includes(p.value))throw Error('Ungültige Bewertung.');
-  target.grades[p.index]=p.value;
+  const grades=target.grades.slice();grades[p.index]=p.value;prompterApplyGrade58(g,target,grades);
  }else if(action==='clear-grades'){
   if(m.phase==='running')throw Error('Durchgang zuerst pausieren.');
-  m.grades=Array(15).fill(null);
+  prompterApplyGrade58(g,m,Array(15).fill(null));
  }else if(action==='award'){
+  if(g.scoreMode==='immediate')throw Error('Punkte werden bereits sofort verbucht.');
   const target=g.members.find(x=>x.id===p.target),player=target&&connectedPlayers.get(target.id);if(!target||!player||target.phase!=='finished')throw Error('Kandidat muss verbunden und Durchgang beendet sein.');
   if(target.grades.some(x=>x===null))throw Error('Alle Lücken bewerten (übersprungen = 0 Punkte).');
   const score=prompterScore57(target),delta=score-(target.awarded??0),after=player.score+delta;if(after>999999||after< -999999)throw Error('Punktestand außerhalb des erlaubten Bereichs.');
@@ -529,6 +548,17 @@ function normalizeDeck(p){
  d.conditions=conditions.map(c=>{const source=['variable','event-value','event-delta','event-time','event-count','score','players','buzz-count','quiz-open','buzzer-open','counter','rank','correct-count','wrong-count','answered-count','timer-remaining','team-size'].includes(c.source)?c.source:'variable',op=c.op,value=Number(c.value);if(!['eq','ne','gt','gte','lt','lte'].includes(op)||!Number.isFinite(value))throw Error('Ungültige Bedingung');return {source,variable:source==='variable'?validVariable(c.variable):'',metric:String(c.metric||'').slice(0,100),target:String(c.target||'').slice(0,100),op,value};});
  function steps(list,empty=false){if(!Array.isArray(list)||(!empty&&!list.length)||list.length>30)throw Error('1 bis 30 Aktionen erforderlich');return list.map(x=>{const spec=catalogActions.get(x.action);if(!spec)throw Error('Aktion in diesem Baukasten nicht verfügbar');const y={action:x.action};for(const f of spec.fields){const v=x[f.key]??f.default??(f.type==='number'?0:'');if(f.type==='number'){const n=Number(v);if(!Number.isFinite(n)||Math.abs(n)>1e9)throw Error('Ungültiger Aktionswert');y[f.key]=n;}else y[f.key]=String(v).slice(0,2000);}if(x.action==='delay'&&(y.value<0||y.value>60))throw Error('Maximal 60 Sekunden Wartezeit');if(x.action.startsWith('variable-'))validVariable(y.arg);return y;});}
  d.steps=steps(p.steps);d.elseSteps=steps(p.elseSteps||[],true);return d;
+}
+function metricReferences58(settings,globalDeck,id){
+ const has=v=>v===id||(v&&typeof v==='object'&&Object.values(v).some(has));
+ const names=[];
+ for(const d of [...(globalDeck||[]),...(settings.controlDeck||[])])if(has(d))names.push('Baukasten: '+d.name);
+ for(const game of settings.games||[])if(has(game))names.push('Spiel: '+game.name);
+ if(has(settings.command43))names.push('„Simon sagt“ – Einstellungen/Vorlagen');
+ if(prompter57?.metric===id)names.push('laufender Teleprompter');
+ if(wager?.metric===id)names.push('Einsatzspiel');
+ if(command43?.config?.metric===id)names.push('laufendes Anweisungsspiel');
+ return names;
 }
 function metricById(id){if(!id||id==='round')return {id:'round',name:'Rundenpunkte',scope:'player',start:profiles.active().settings?.roundStartPoints||0,min:-999999,max:999999,step:pointValue};const m=metrics().find(x=>x.id===id);if(!m)throw Error('Wertung fehlt – bitte bearbeiten');return m;}
 function scoreGet(m,id){return m.id==='round'?connectedPlayers.get(id)?.score:valueOf(m,id);}
@@ -772,11 +802,51 @@ function normalizeMedia54(p){
  if(end!==null&&end<=start)throw Error('Ende muss nach Start liegen');
  return {id,name,type,source,scope,url,blobId,start,end,rate:mediaNumber54(p.rate??1,.25,4),volume:mediaNumber54(p.volume??100,0,400),audience:p.audience?audience55(p.audience):null,folder:mediaText54(p.folder),tags:mediaText54(p.tags,300),favorite:!!p.favorite};
 }
+function mediaFolder58(name,path=''){
+ const stem=String(name||'').replace(/\.(mp3|wav|ogg|m4a|flac|aac|mp4|webm|mov|png|jpe?g|gif|webp)$/i,'').trim();
+ const m=stem.match(/^(?:(?:voice[ _-]?over|vo)[ _.-]*)?(frage[n]?|gewinnstufe[n]?|spiel[e]?|versuch[e]?)[ _.-]*0*(\d+)$/i);
+ if(m&&Number(m[2])>0){const key=m[1].toLowerCase();return key.startsWith('frage')?'Fragen':key.startsWith('gewinn')?'Gewinnstufen':key.startsWith('spiel')?'Spiele':'Versuche';}
+ const parts=String(path).split(/[\\/]/).slice(0,-1).filter(x=>x&&x!=='.'&&x!=='..');
+ return mediaText54(parts.join(' / ').replace(/[\x00-\x1f]/g,''));
+}
+function bulkMedia58(local,global,p){
+ if(!Array.isArray(p.ids)||!p.ids.length||p.ids.length>4000)throw Error('Mindestens ein Medium auswählen.');
+ const ids=new Set(p.ids.map(mediaId54)),patch=p.patch;
+ if(!patch||typeof patch!=='object'||Array.isArray(patch)||!Object.keys(patch).length||Object.keys(patch).some(k=>!['folder','autoFolder','volume','audience','tags','tagMode'].includes(k)))throw Error('Ungültige Massenbearbeitung.');
+ if('folder'in patch&&'autoFolder'in patch)throw Error('Ordner nur auf eine Art ändern.');
+ if('autoFolder'in patch&&!['unfiled','all'].includes(patch.autoFolder))throw Error('Ungültige Ordneroption.');
+ if('tagMode'in patch&&(!('tags'in patch)||!['add','replace'].includes(patch.tagMode)))throw Error('Ungültiger Schlagwortmodus.');
+ if('audience'in patch&&patch.audience!==null&&(!patch.audience||typeof patch.audience!=='object'||Array.isArray(patch.audience)))throw Error('Ungültige Empfänger.');
+ const common={};
+ if('volume'in patch)common.volume=mediaNumber54(patch.volume,0,400);
+ if('audience'in patch)common.audience=patch.audience===null?null:audience55(patch.audience);
+ if('folder'in patch)common.folder=mediaText54(patch.folder);
+ const found=new Set();
+ const update=x=>{
+  if(!ids.has(x.id))return x;
+  found.add(x.id);const item={...x,...common};
+  if(patch.autoFolder&&(patch.autoFolder==='all'||!x.folder)){const inferred=mediaFolder58(x.name);if(inferred)item.folder=inferred;}
+  if('tags'in patch){const tags=mediaText54(patch.tags,300);item.tags=patch.tagMode==='add'?mediaText54([...new Set([x.tags||'',tags].flatMap(t=>t.split(',').map(a=>a.trim()).filter(Boolean)))].join(', '),300):tags;}
+  return item;
+ };
+ const l=(local.items||[]).map(update),g=(global.items||[]).map(update);
+ if(found.size!==ids.size)throw Error('Mindestens ein Medium fehlt – Bibliothek bitte neu laden.');
+ local.items=l;global.items=g;
+}
 async function saveMedia54(p){
  const action=p.action;const active=profiles.active().id;
  await profiles.change(d=>{
   if(d.active!==active)throw Error('Showprofil wurde gewechselt');
   const profile=d.profiles.find(x=>x.id===active);profile.settings||={};const local=profile.settings.media54??={},global=d.media54Global??={};
+  if(action==='bulk-edit'){bulkMedia58(local,global,p);return;}
+  if(action==='import-files'){
+   if(!Array.isArray(p.items)||!p.items.length||p.items.length>2000)throw Error('1–2000 Dateien erforderlich.');
+   const entries=p.items.map(x=>{const entry=normalizeMedia54(x.item);if(entry.source!=='local'||entry.scope!=='show')throw Error('Nur lokale Dateien dieser Show importieren.');entry.folder=entry.folder||mediaFolder58(entry.name,x.relativePath);return entry;});
+   const known=new Set([...(local.items||[]),...(global.items||[])].map(x=>x.id));
+   for(const e of entries){if(known.has(e.id))throw Error('Datei-ID existiert bereits.');known.add(e.id);}
+   if((local.items||[]).length+entries.length>2000)throw Error('Medienlimit erreicht');
+   local.items=[...(local.items||[]),...entries];return;
+  }
   if(action==='channels'){
    if(!Array.isArray(p.items)||p.items.length<1||p.items.length>24)throw Error('1–24 Kanäle erforderlich');
    const channels=p.items.map(x=>({id:mediaId54(x.id),name:mediaText54(x.name,60),volume:mediaNumber54(x.volume,0,400),audience:audience55(x.audience),buzz:!!x.buzz,duck:!!x.duck}));
@@ -789,7 +859,7 @@ async function saveMedia54(p){
   const key=action==='playlist'||action==='delete-playlist'?'playlists':'items';
   if(action==='delete'||action==='delete-playlist'){for(const cfg of [local,global])cfg[key]=(cfg[key]||[]).filter(x=>x.id!==p.id);return;}
   if(!['item','playlist'].includes(action))throw Error('Unbekannte Medienaktion');
-  let entry;if(action==='item')entry=normalizeMedia54(p.item);else{
+  let entry;if(action==='item'){entry=normalizeMedia54(p.item);if(p.autoFolder&&!entry.folder)entry.folder=mediaFolder58(entry.name,p.relativePath);}else{
    const x=p.item,id=mediaId54(x.id),name=mediaText54(x.name),scope=x.scope==='global'?'global':'show';
    if(!name||!Array.isArray(x.ids)||x.ids.length>500)throw Error('Ungültige Playlist');
    entry={id,name,scope,ids:x.ids.map(mediaId54),mode:['manual','auto','repeat','shuffle'].includes(x.mode)?x.mode:'manual'};
@@ -1750,14 +1820,26 @@ const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(!a||
   handle('host-metric-config',async p=>{
     const profileId=profiles.active().id;
     await profiles.change(d=>{const profile=d.profiles.find(x=>x.id===profileId);profile.settings ||= {};const list=profile.settings.metrics ||= [];const i=list.findIndex(m=>m.id===p.id);
-      if(p.action==='delete'){if(wager?.metric===p.id)throw Error('Bitte Einsatzspiel zuerst entfernen');if(i<0)throw Error('Wertung fehlt');list.splice(i,1);return;}
+      if(p.action==='delete'){
+       if(p.id==='round'||i<0)throw Error('Nur zusätzliche Wertungen können gelöscht werden.');
+       const refs=metricReferences58(profile.settings,d.globalDeck,p.id);
+       if(refs.length)throw Error('Wertung wird noch verwendet: '+refs.join(', ')+'. Bitte Verknüpfungen zuerst entfernen.');
+       list.splice(i,1);if(profile.settings.currency39)delete profile.settings.currency39[p.id];
+       if(Array.isArray(profile.settings.stage?.obsMetricIds))profile.settings.stage.obsMetricIds=profile.settings.stage.obsMetricIds.filter(id=>id!==p.id);
+       return;
+      }
       if(p.action!=='save')throw Error('Unbekannte Aktion');
       const name=cleanName(p.name),unit=String(p.unit||'').slice(0,12),min=Number(p.min),max=Number(p.max),start=Number(p.start),step=Number(p.step);
       if(!name||![min,max,start,step].every(Number.isFinite)||min>max||start<min||start>max||step<=0||Math.max(Math.abs(min),Math.abs(max),step)>1e9)throw Error('Ungültige Einstellungen');
+      if(i>=0&&prompter57?.metric===p.id&&(list[i].min!==min||list[i].max!==max||list[i].start!==start))throw Error('Startwert und Grenzen sind während des Teleprompter-Spiels gesperrt.');
       const scope=p.scope==='team'?'team':'player';if(i>=0&&list[i].scope!==scope)throw Error('Für einen anderen Wertungstyp bitte eine neue Wertung erstellen.');
       const m={id:i>=0?list[i].id:profiles.id(),name,unit,min,max,start,step,scope,visibility:['host','own','all'].includes(p.visibility)?p.visibility:'host',color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#f97316'};
       if(i>=0){const old=list[i];list[i]=m;const v=profile.settings.currency39?.[m.id];if(v&&old.visibility!==m.visibility){v.own=m.visibility!=='host';v.foreign=m.visibility==='all';}}else{if(list.length>=30)throw Error('Maximal 30 zusätzliche Wertungen');list.push(m);}
     });
+    if(p.action==='delete'){
+      for(const key of customValues.keys()){const [profile,metric]=JSON.parse(key);if(profile===profileId&&metric===p.id)customValues.delete(key);}
+      delete automationPolicies[p.id];automationUndo=automationUndo.filter(changes=>!changes.some(c=>c.metric===p.id));
+    }
     scoreHistory.length=0;for(const m of metrics())for(const t of targets(m)){const k=valueKey(m,t.id);if(customValues.has(k))customValues.set(k,bounded(m,customValues.get(k)));}broadcastState();return {};
   });
   handle('host-metric-value',async p=>{const m=metrics().find(x=>x.id===p.id);if(!m)throw Error('Wertung fehlt');const ts=targets(m).filter(t=>p.target==='all'||t.id===p.target);if(!ts.length)throw Error('Teilnehmer fehlt');const changes=[];

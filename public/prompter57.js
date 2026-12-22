@@ -3,7 +3,8 @@
 'use strict';
 const TITLE='Da hab ich Prompter die Antwort vergessen!',W=1280,H=720;
 const root=$('prompter57Host'),overlay=$('prompter57Player'),playerCanvas=$('prompter57Canvas'),playerMsg=$('prompter57Message');
-let draft={title:'',text:'',speed:65,font:48,spacing:1.55,orange:true,theme:'random',difficulty:'mix'},templates=[],selectedTemplate='',selectedPlayers=new Map(),templatesProfile=null,v=null,receivedAt=0,mode='',signature='',busy=false,popup=null,popupCanvas=null;
+let autoSound58=true;
+let draft={title:'',text:'',speed:65,font:48,spacing:1.55,orange:true,theme:'random',difficulty:'mix',metric:'round'},templates=[],selectedTemplate='',selectedPlayers=new Map(),templatesProfile=null,v=null,receivedAt=0,mode='',signature='',busy=false,popup=null,popupCanvas=null;
 const cfg=()=>({speed:Number(draft.speed),font:Number(draft.font),spacing:Number(draft.spacing),orange:draft.orange});
 const row=p=>{const e=qel('div',undefined,p);e.className='controls p57-row';return e;};
 const select=(p,label,values,current)=>{const e=advancedField(p,label,'select');for(const [id,name] of values)e.add(new Option(name,id));e.value=current;return e;};
@@ -15,7 +16,7 @@ async function readTemplates(force=false){if(role!=='host'||!sessionReady||!prof
 function loadDraft(t){draft={...draft,title:t.title||'',text:t.text||'',...(t.config||{})};}
 function updateMirrors(){if(dashboardInitialized)syncAllMirrors();}
 function renderSetup(force=false){
- if(mode==='setup'&&!force){renderTargets();return;}mode='setup';signature='';const previous=root.querySelector('.p57-scroll')?.scrollTop||0;root.replaceChildren();
+ if(mode==='setup'&&!force){renderTargets();renderMetric58();return;}mode='setup';signature='';const previous=root.querySelector('.p57-scroll')?.scrollTop||0;root.replaceChildren();
  const bar=row(root);button(bar,'In Spielebibliothek aufnehmen',async()=>{if(await call('library')){await loadLibrary();error('Spiel ist in der Bibliothek verfügbar.');}});
  button(bar,'Gespeicherte Texte laden',()=>readTemplates(true));
  qel('p','Wählt eine Geschichte und die Teilnehmer aus. Jeder Kandidat bekommt denselben Text und dieselbe Darstellung; nur die aktive Person kann den Text in ihrer Spieleransicht sehen.',root).className='small';
@@ -35,10 +36,19 @@ function renderSetup(force=false){
  button(saveRow,'Text exportieren',()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({title:draft.title,text:draft.text,config:cfg()},null,2)],{type:'application/json'}));const a=qel('a',undefined,document.body);a.href=u;a.download='SHOWLEX-Prompter-Text.json';a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);});
  const fileLabel=qel('label','Text importieren (.txt / .json)',saveRow),file=qel('input',undefined,fileLabel);file.type='file';file.accept='.txt,.json';file.onchange=async()=>{const f=file.files?.[0];if(!f)return;if(draft.text&&!confirm('Aktuellen Entwurf ersetzen?')){file.value='';return;}try{if(f.size>100000)throw Error('Datei ist zu groß.');const data=await f.text(),t=/\.json$/i.test(f.name)?JSON.parse(data):{text:data};if(typeof t.text!=='string')throw Error('Kein Teleprompter-Text.');loadDraft({title:t.title||f.name.replace(/\.[^.]+$/,''),text:t.text,config:t.config||{speed:t.speed??draft.speed,font:t.size??draft.font}});selectedTemplate='';renderSetup(true);}catch(e){error(e.message);}};
  renderConfig(root,draft,(k,value)=>draft[k]=value,false);
+ qel('h3','Wertung',root);qel('div',undefined,root).id='prompter58Metric';renderMetric58();
  qel('h3','Teilnehmer',root);qel('div',undefined,root).id='prompter57Targets';renderTargets();
- button(root,'Spiel vorbereiten',async()=>{const players=(state.players||[]).filter(p=>p.online!==false&&selectedPlayers.get(p.id)!==false).map(p=>p.id);if(!players.length){error('Mindestens einen verbundenen Kandidaten auswählen.');return;}await call('prepare',{title:draft.title,text:draft.text,config:cfg(),targets:players});}).classList.add('primary');
+ button(root,'Spiel vorbereiten',async()=>{const players=(state.players||[]).filter(p=>p.online!==false&&selectedPlayers.get(p.id)!==false).map(p=>p.id);if(!players.length){error('Mindestens einen verbundenen Kandidaten auswählen.');return;}await call('prepare',{title:draft.title,text:draft.text,config:cfg(),targets:players,metric:draft.metric});}).classList.add('primary');
  qel('p','',root).id='prompter57Error';$('prompter57Error').className='p57-error';
  const sc=root.querySelector('.p57-scroll');if(sc)sc.scrollTop=previous;updateMirrors();
+}
+function renderMetric58(){
+ const area=$('prompter58Metric');if(!area)return;
+ const choices=[['round','Rundenpunkte'],...(state.metrics||[]).map(m=>[m.id,m.name+(m.scope==='team'?' (Team)':'')])],sig=JSON.stringify(choices);
+ if(area.dataset.sig===sig)return;area.dataset.sig=sig;area.replaceChildren();
+ if(!choices.some(x=>x[0]===draft.metric))draft.metric='round';
+ const e=select(area,'+1 Punkt pro richtiger Lücke auf',choices,draft.metric);e.onchange=()=>draft.metric=e.value;
+ qel('small','Die gewählte Wertung gilt für alle Kandidaten und bleibt für dieses Spiel fest.',area);
 }
 function renderTargets(){
  const area=$('prompter57Targets');if(!area)return;const players=(state.players||[]).filter(p=>p.online!==false),sig=JSON.stringify(players.map(p=>[p.id,p.name,p.dummy]));if(area.dataset.sig===sig)return;area.dataset.sig=sig;area.replaceChildren();
@@ -57,6 +67,12 @@ function stateLabel(phase){return {ready:'Bereit',running:'Läuft',paused:'Pausi
 function clock(ms){const n=Math.max(0,Math.floor(ms/1000));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}
 function canvas(parent,attr){const c=qel('canvas',undefined,parent);c.width=W;c.height=H;c.dataset[attr]='';c.className='p57-canvas';return c;}
 function activeCall(action,extra={}){return call(action,{id:v?.id,...extra});}
+function sound58(grade){ensureAudio();playSoundboard(grade==='right'?'correct':'wrong');}
+async function grade58(member,i,grade){
+ const value=member.grades[i]===grade?null:grade;ensureAudio();
+ const result=await activeCall('grade',{target:member.id,index:i,value});
+ if(result&&autoSound58&&['right','wrong'].includes(value))sound58(value);
+}
 function openPopup(){
  if(popup&&!popup.closed){popup.focus();return;}
  popup=window.open('','ShowlexPrompter57','popup,width=1120,height=650');if(!popup){error('Popup blockiert. Bitte Popups zulassen.');return;}
@@ -77,16 +93,19 @@ function renderGame(){
  if(v.locked)qel('small','Tempo, Schrift und Zeilenabstand sind für alle Durchgänge gesperrt.',root);
  qel('p','Nur das Kandidatenfenster bzw. die Spieleransicht des aktiven Kandidaten teilen. Andere Kandidaten dürfen währenddessen weder zusehen noch zuhören.',root).className='small';
  qel('h3','Kandidaten',root);
- for(const m of v.members){const line=row(root);line.classList.add('p57-member');qel('strong',m.name+(m.online?'':' (offline)'),line);qel('span',m.score+' / 15 · '+stateLabel(m.phase)+(m.awarded===null?' · nicht übertragen':' · '+m.awarded+' übertragen'),line);button(line,m.id===v.active?'Aktiv':'Auswählen',()=>activeCall('select',{target:m.id}),m.id===v.active||v.phase==='running');}
+ for(const m of v.members){const line=row(root);line.classList.add('p57-member');qel('strong',m.name+(m.online?'':' (offline)'),line);qel('span',m.score+' / 15 · '+stateLabel(m.phase)+(v.scoreMode==='immediate'?' · '+m.awarded+' verbucht':m.awarded===null?' · nicht übertragen':' · '+m.awarded+' übertragen'),line);button(line,m.id===v.active?'Aktiv':'Auswählen',()=>activeCall('select',{target:m.id}),m.id===v.active||v.phase==='running');}
  const head=row(root);qel('h3','Auswertung – '+member.name,head);qel('strong',member.score+' / 15 Punkte',head);
- qel('small',member.grades.filter(g=>g!==null).length+' / 15 bewertet',root);
+ qel('small',member.grades.filter(g=>g!==null).length+' / 15 bewertet · '+v.metricName,root);
+ const feedback=row(root);button(feedback,'🔊 Richtig-Sound',()=>sound58('right'));button(feedback,'🔊 Falsch-Sound',()=>sound58('wrong'));
+ const soundLabel=qel('label',undefined,feedback);soundLabel.className='task-toggle';const soundCheck=qel('input',undefined,soundLabel);soundCheck.type='checkbox';soundCheck.checked=autoSound58;soundCheck.onchange=()=>autoSound58=soundCheck.checked;qel('span','Sounds automatisch',soundLabel);
+ qel('small','Sound nur beim Spielleiter; die Sound-Tasten ändern keine Punkte.',root);
  const answers=qel('div',undefined,root);answers.className='p57-grade';
  v.answers.forEach((a,i)=>{const line=qel('div',undefined,answers);line.className='p57-answer';const label=qel('div',undefined,line);qel('strong',(i+1)+'. '+a.value,label);if(a.context)qel('small','… '+a.context+' …',label);
- const tools=row(line);for(const [grade,text,title] of [['right','✓','Richtig (+1 Punkt)'],['wrong','✕','Falsch (0 Punkte)'],['skip','–','Übersprungen (0 Punkte)']]){const btn=button(tools,text,()=>activeCall('grade',{target:member.id,index:i,value:member.grades[i]===grade?null:grade}));btn.title=title;btn.setAttribute('aria-label',title);btn.dataset.grade=grade;btn.setAttribute('aria-pressed',String(member.grades[i]===grade));}});
+ const tools=row(line);for(const [grade,text,title] of [['right','✓','Richtig (+1 Punkt)'],['wrong','✕','Falsch (0 Punkte)'],['skip','–','Übersprungen (0 Punkte)']]){const btn=button(tools,text,()=>grade58(member,i,grade));btn.title=title;btn.setAttribute('aria-label',title);btn.dataset.grade=grade;btn.setAttribute('aria-pressed',String(member.grades[i]===grade));}});
  const points=row(root);
- button(points,member.awarded===null?'Punkte übernehmen':'Punkte aktualisieren',()=>activeCall('award',{target:member.id}),member.phase!=='finished'||member.grades.some(x=>x===null)||!member.present||member.awarded===member.score);
- button(points,'Bewertung zurücksetzen',()=>{if(confirm('Bewertung dieses Kandidaten zurücksetzen? Bereits übertragene Punkte werden erst mit „Punkte aktualisieren“ angepasst.'))activeCall('clear-grades');},v.phase==='running');
- qel('p','Je richtige Lücke +1 Rundenpunkt. Punktestand wird erst beim Übernehmen bzw. Aktualisieren verändert; bereits verbuchte Punkte werden nicht erneut addiert.',root).className='small';
+ if(v.scoreMode!=='immediate')button(points,member.awarded===null?'Punkte übernehmen':'Punkte aktualisieren',()=>activeCall('award',{target:member.id}),member.phase!=='finished'||member.grades.some(x=>x===null)||!member.present||member.awarded===member.score);
+ button(points,'Bewertung zurücksetzen',()=>{if(confirm(v.scoreMode==='immediate'?'Bewertung zurücksetzen und bereits dafür verbuchte Punkte abziehen?':'Bewertung dieses Kandidaten zurücksetzen? Bereits übertragene Punkte werden erst mit „Punkte aktualisieren“ angepasst.'))activeCall('clear-grades');},v.phase==='running');
+ qel('p',v.scoreMode==='immediate'?'Jede richtige Lücke gibt sofort +1 auf '+v.metricName+'. Korrekturen passen den Punktestand direkt an.':'Älterer Spielstand: Je richtige Lücke +1 Rundenpunkt; Punkte manuell übernehmen oder aktualisieren.',root).className='small';
  button(root,'Teleprompter-Spiel schließen',()=>{const unsynced=v.members.some(m=>m.awarded!==m.score||m.grades.some(x=>x===null));if(confirm(unsynced?'Nicht alle Wertungen sind abgeschlossen oder übertragen. Spiel trotzdem schließen? Bereits verbuchte Punkte bleiben erhalten.':'Teleprompter-Spiel schließen? Bereits verbuchte Punkte bleiben erhalten.'))activeCall('close',{confirm:unsynced});},v.phase==='running');
  qel('p','',root).id='prompter57Error';$('prompter57Error').className='p57-error';
  if(scroll)scroll.scrollTop=pos;updateMirrors();
