@@ -12,7 +12,7 @@ const grid=root=>{const r=qel('div',undefined,root);r.className='fields39';retur
 function currency(root=rootId('currency39Content')){
  const all=state.currencySettings||{};root.replaceChildren();const h=qel('div',undefined,root);h.className='settings39-row';['Währung','Eigene','Fremde','OBS'].forEach(t=>qel('strong',t,h));
  for(const [id,name] of metricChoices()){const v=all[id];if(!v)continue;const r=qel('div',undefined,root);r.className='settings39-row';qel('strong',name,r);for(const k of ['own','foreign','obs']){const b=qb(r,v[k]?'Ein':'Aus',()=>call('host-currency39',{id,key:k,value:!v[k]}));b.className=v[k]?'lock-off':'lock-on';b.setAttribute('aria-pressed',String(v[k]));}}
- qel('p','Der SL sieht immer sämtliche Wertungen.',root).className='small';qb(root,'⚙ Wertungen verwalten',()=>{root.closest('dialog')?.close();window.manageMetrics58?.();});qb(root,'🏆 Platzierung belohnen',rankDialog);
+ qel('p','Der SL sieht immer sämtliche Wertungen.',root).className='small';qb(root,'⚙ Wertungen verwalten',()=>{root.closest('dialog')?.close();window.manageMetrics58?.();});
 }
 function currencyDialog(){const a=advancedDialog('Punktesichtbarkeit');if(!a)return;const {d,f}=a;const matrix=qel('div',undefined,f);matrix.id='currency40DialogMatrix';currency(matrix);qb(f,'Schließen',()=>d.close());d.showModal();}
 rootId('currency40Open').onclick=currencyDialog;

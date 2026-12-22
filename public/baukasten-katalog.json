@@ -2307,6 +2307,11 @@
       "id": "game-choice-selected53",
       "label": "Spieler hat nächstes Spiel gewählt",
       "group": "Spiel"
+    },
+    {
+      "id": "answer-revealed62",
+      "label": "Antwort aufgedeckt",
+      "group": "Antwortsystem"
     }
   ]
 }
