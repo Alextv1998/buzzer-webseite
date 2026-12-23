@@ -380,9 +380,9 @@ function counterLinkEditor143(c){
  const x=editor('Voiceover · '+c.name);if(!x)return;const {d,f}=x,l=c.media143||{};
  const enabled=check(f,'Automatische Voiceover-Wiedergabe',l.enabled),useFolder=select(f,'Ordner',[['','Alle Ordner'],...folderList142(true).map(v=>[v,v])],l.folder||''),prefix=field(f,'Dateipräfix (z. B. Spiel)',l.prefix??c.name),out=choose140(f,'Ausgabekanal',cfg.channels,l.channel||cfg.channels.find(c=>c.id==='voice')?.id||destination),when=select(f,'Wiedergabe bei',[['up','Erhöhung'],['change','Jeder Änderung (Reset bleibt stumm)']],l.when||'up');
  qel('p','Dateinamen wie Spiel 1, Spiel_02 oder VO_Spiel_03 werden automatisch dem exakten Counterstand zugeordnet. Manuelle Zuordnungen haben Vorrang. Bei doppelten Treffern oder fehlendem Sound wird nichts abgespielt.',f);
- const mapping={...(l.mapping||{})},n=field(f,'Soundnummer',Math.max(0,Number(c.value)||0),'number'),pick=choose140(f,'Manueller Sound',cfg.items.filter(m=>['audio','video'].includes(m.type))),rows=qel('div',undefined,f);
+ const mapping={...(l.mapping||{})},n=field(f,'Soundnummer',Math.max(0,Number(c.value)||0),'number'),pick=choose140(f,'Manueller Sound',cfg.items.filter(m=>['audio','video'].includes(m.type))),rows=qel('div');
  function draw(){rows.replaceChildren();for(const [v,id] of Object.entries(mapping).sort((a,b)=>Number(a[0])-Number(b[0]))){const a=buttons(rows);qel('span',v+' → '+(byId(id)?.name||'Nicht verfügbar'),a);qb(a,'×',()=>{delete mapping[v];draw();});}}
- qb(f,'Nummer zuweisen',()=>{const v=Number(n.value);if(Number.isSafeInteger(v)&&v>=0&&pick.value){mapping[String(v)]=pick.value;draw();}});draw();
+ qb(f,'Nummer zuweisen',()=>{const v=Number(n.value);if(Number.isSafeInteger(v)&&v>=0&&pick.value){mapping[String(v)]=pick.value;draw();}});f.append(rows);draw();
  footer(f,d,async()=>{await rpc('host-counter47',{id:c.id,action:'media-link143',link:{enabled:enabled.checked,folder:useFolder.value,prefix:prefix.value,channel:out.value,when:when.value,mapping}});});
 }
 async function counterAct143(c,action,value){

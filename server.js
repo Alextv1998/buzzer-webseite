@@ -660,6 +660,15 @@ function stateFor(socket){
  if(!host){state.players=state.players.map(p=>({...p,score:(p.id===id?v.own:v.foreign)?p.score:null}));const team=connectedPlayers.get(id)?.teamId;state.teams=state.teams.map(t=>({...t,score:(team===t.id?v.own:v.foreign)?t.score:null}));}
  return {...state,gameChoiceEnabled53:host?choiceEnabled53():undefined,gameChoice53:choiceView53(host,id),usedLibrary53:host?[...usedGames53()]:undefined,knowledge48:host&&isLab?knowledgeView48():undefined,bubbleOverlay49:host?settings.bubbleOverlay49||{}:undefined,bubbleOrder51:host?settings.bubbleOrder51||[]:undefined,selectedLibraryGame48:host?profiles.active().settings?.selectedLibraryGame48||'':undefined,counters47:host?counterList47():publicCounters47('players'),links143:host?(settings.links143||[]):undefined,revealSound62:settings.revealSound62||{},volumes47:settings.volumes47||{},soundLinks47:host?settings.soundLinks47||{}:undefined,specialLabels46:host?settings.specialLabels46||{}:undefined,command43:cmdView(host,id),prompter57:prompterView57(socket),lab:isLab,neutral:neutralState('player'),neutralSettings:host?neutralConfig():undefined,currencySettings:host?Object.fromEntries([metricById('round'),...metrics()].map(m=>[m.id,visibility39(m)])):undefined,bots:host&&isLab?[...labBots.values()]:undefined,lab40:host&&isLab?labView():undefined,wager:wagerView(socket),roundVisibility:vis,hideRanking:settings.hideRanking!==false,buzzerSound:settings.buzzerSound!==false,chat:chatConfig(),metrics:metricState(host,id),buzzDelayUntil:host?buzzDelayUntil:undefined,scoreHistory:host?scoreHistory.slice(-15).reverse():[]};
 }
+// Host-only preview uses the same visibility filters as a real player; no session is created.
+function playerPreview145(ids){
+ if(!Array.isArray(ids)||ids.length>12)throw Error('Maximal 12 Spieler für die Vorschau');
+ return [...new Set(ids)].filter(id=>connectedPlayers.has(id)).map(id=>{
+  const events={},view={id,data:{playerId:id,isHost:false},emit:(event,value)=>{events[event]=value;}};
+  events.state=stateFor(view);events['quiz-state']=quizView(view);sendTimer(view);sendSpecial(view);
+  return {id,name:connectedPlayers.get(id).name,events};
+ });
+}
 // Durable active-session checkpoint; tokens are stored only as SHA-256 hashes.
 const requestResults=new Map();let queueLocked=false, snapshotTimer=null, snapshotFlight=Promise.resolve(),snapshotInFlight=false,snapshotDirty=false;
 function sessionSnapshot(){
@@ -1908,6 +1917,7 @@ io.on('connection', (socket) => {
   socket.on('studio60-subscribe',p=>{if(socket.data.playerId||socket.data.isHost)return;const profile=studio60.id(p?.profile),layout=studio60.id(p?.layout),element=studio60.id(p?.element);if(!profile||!layout||p?.element&&!element)return;socket.data.studio60Output={profile,layout,element};stageSync();});
   handle('host-counter47',async p=>counterAction47(p));
   handle('host-links143',async p=>linkAction143(p));
+  handle('host-player-preview145',async p=>({views:playerPreview145(p.ids)}));
   handle('host-reveal-sound62',async p=>{if(!['signature','classic','prime','crystal','mechanical','custom','off'].includes(p.variant)||!['host','players','both'].includes(p.audience))throw Error('Ungültige Soundeinstellung');const custom=String(p.custom||'');if(p.variant==='custom'&&!/^data:audio\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/.test(custom)||custom.length>500000)throw Error('Audiodatei fehlt oder zu groß (max. 350 KB)');await profileSetting(s=>s.revealSound62={variant:p.variant,audience:p.audience,custom:p.variant==='custom'?custom:''});return {};});
   handle('host-volume47',async p=>{const val=n=>Math.max(0,Math.min(100,Number.isFinite(Number(n))?Number(n):100));await profileSetting(s=>s.volumes47={buzzer:val(p.buzzer),soundboard:val(p.soundboard),timer:val(p.timer),individual:Object.fromEntries(sounds47.map(k=>[k,val(p.individual?.[k])]))});return {};});
   handle('host-sound-link47',async p=>{if(!Object.hasOwn(buttonNames47,p.key))throw Error('Aktion fehlt');await profileSetting(s=>{const a=s.soundLinks47??={};if(!p.sound)delete a[p.key];else{if(!sounds47.includes(p.sound)||!['before','after'].includes(p.when)||!['host','players','both'].includes(p.audience))throw Error('Ungültiger Sound');a[p.key]={sound:p.sound,when:p.when,audience:p.audience};}});return {};});
