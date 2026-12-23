@@ -1,4 +1,4 @@
-/* SHOWLEX 1.4.7 – read-only player renderer and linked control windows */
+/* SHOWLEX 1.4.8 – read-only player renderer and linked control windows */
 (function(){
 'use strict';
 if(window.isPreview145){
@@ -19,8 +19,10 @@ const allCards=()=>[...document.querySelectorAll('#dashboard .dash-card')];
 const original=c=>c.dataset.origin?allCards().find(x=>x.dataset.card===c.dataset.origin&&!x.dataset.origin)||c:c;
 let pvMode='overview',pvSelected='',pvMulti=new Set(),pvSig='',pvBusy=false,pvData=new Map(),pvProfile=null;
 const playerList=()=>state.players||[];
-function previewURL(){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('preview145','1');return u.href;}
-function applyFrames145(root){for(const fr of root.querySelectorAll('iframe[data-preview145-id]')){const v=pvData.get(fr.dataset.preview145Id);try{if(v)fr.contentWindow?.applyPlayerPreview145?.(v);}catch{}}}
+function previewURL(){return new URL('live-preview148.html',location.href).href;}
+function applyFrames145(root){for(const fr of root.querySelectorAll('iframe[data-preview145-id]')){const v=pvData.get(fr.dataset.preview145Id);try{window.showlexLive148?.frame(fr,v);}catch{}}}
+function paintLive148(){applyFrames145(document);}
+socket.on('host-live-frame148',v=>{if(role!=='host'||v.profile!==profileId)return;const ids=pvMode==='single'?[pvSelected]:pvMode==='multi'?[...pvMulti]:[];if(!ids.includes(v.id))return;pvData.set(v.id,{frame:v.frame,at:Date.now()});paintLive148();});
 function buildPreview(force=false){
  const root=$('preview145Root');if(!root||role!=='host')return;
  if(pvProfile!==profileId){pvProfile=profileId;pvSelected='';pvMulti.clear();pvData.clear();pvSig='';}
@@ -32,7 +34,7 @@ function buildPreview(force=false){
  for(const [key,name] of [['overview','Übersicht'],['single','Einzelansicht'],['multi','Mehrfachansicht']]){
   const b=btn(tabs,name,()=>{pvMode=key;if(key==='multi'&&!pvMulti.size)for(const p of players.slice(0,4))pvMulti.add(p.id);buildPreview(true);pollPreview();});b.classList.toggle('active',pvMode===key);
  }
- el('small','Schreibgeschützte Vorschau · serverseitig sichtbare Inhalte',root);
+ el('small','Live-Spiegel der aktiven Spielerseite · inklusive noch nicht eingeloggter Eingaben',root);
  if(pvMode==='overview'){const sum=el('div',undefined,root);sum.id='preview145Summary';sum.className='preview145-summary';paintOverview();return;}
  if(!players.length){el('p','Noch keine Spieler verbunden.',root);return;}
  const choices=el('div',undefined,root);choices.className='preview145-tabs';
@@ -41,7 +43,7 @@ function buildPreview(force=false){
  }else for(const p of players){const label=el('label',undefined,choices),cb=el('input',undefined,label);cb.type='checkbox';cb.checked=pvMulti.has(p.id);el('span',p.name,label);cb.onchange=()=>{if(cb.checked&&pvMulti.size>=12){cb.checked=false;return;}if(cb.checked)pvMulti.add(p.id);else pvMulti.delete(p.id);buildPreview(true);pollPreview();};}
  const grid=el('div',undefined,root);grid.className='preview145-grid';
  const ids=pvMode==='single'?[pvSelected]:[...pvMulti];
- for(const id of ids){const p=players.find(p=>p.id===id);if(!p)continue;const tile=el('div',undefined,grid);tile.className='preview145-tile';el('strong',p.name+(p.online===false?' · offline':''),tile);const fr=el('iframe',undefined,tile);fr.className='preview145-frame';fr.title='Spielervorschau '+p.name;fr.dataset.preview145Id=id;fr.tabIndex=-1;fr.src=previewURL();fr.onload=()=>applyFrames145(tile);}
+ for(const id of ids){const p=players.find(p=>p.id===id);if(!p)continue;const tile=el('div',undefined,grid);tile.className='preview145-tile';el('strong',p.name+(p.online===false?' · offline':''),tile);el('small','Warte auf Live-Bild …',tile);const shell=el('div',undefined,tile);shell.className='preview148-shell';const fr=el('iframe',undefined,shell);fr.className='preview145-frame';fr.setAttribute('sandbox','allow-same-origin');fr.setAttribute('referrerpolicy','no-referrer');fr.title='Spielervorschau '+p.name;fr.dataset.preview145Id=id;fr.tabIndex=-1;fr.src=previewURL();fr.onload=()=>applyFrames145(tile);}
  const status=el('p','',root);status.id='preview145Status';applyFrames145(root);
 }
 let overviewSig='';
@@ -49,15 +51,16 @@ function paintOverview(){
  const r=$('preview145Summary');if(!r)return;
  const data=[state.currentGameName,state.currentGameRules,state.roundOpen,quizState?.question,quizState?.open,state.neutral?.active,playerList().map(p=>[p.id,p.name,p.online,p.buzzerLocked,p.lockRemainingMs>0]),state.prompter57?.active,state.teams];const sig=JSON.stringify(data);
  if(r.dataset.sig===sig)return;r.dataset.sig=sig;r.replaceChildren();
- const game=el('article',undefined,r);el('h3',state.currentGameName||'Kein Spiel eingeblendet',game);if(state.currentGameRules)el('p',state.currentGameRules,game);el('p',state.roundOpen?'Buzzer-Runde geöffnet':'Buzzer-Runde geschlossen',game);
+ const game=el('article',undefined,r);el('h3',state.currentGameName||'Kein Spiel eingeblendet',game);if(state.currentGameRules)el('p',state.currentGameRules,game);if(state.roundOpen)el('p','Buzzer-Runde geöffnet',game);
  if(state.neutral?.active)el('p','Neutrale Anzeige aktiv',game);if(quizState?.open&&quizState.question)el('p','Aufgabe: '+quizState.question,game);
  for(const p of playerList()){const row=el('article',undefined,r);el('strong',p.name,row);el('p',p.online===false?'Offline':p.buzzerLocked||p.lockRemainingMs>0||state.teams?.find(t=>t.id===p.teamId)?.buzzerLocked?'Buzzer gesperrt':'Verbunden',row);btn(row,'Spieleransicht öffnen',()=>{pvSelected=p.id;pvMode='single';buildPreview(true);pollPreview();});}
 }
 async function pollPreview(){
- if(role!=='host'||!sessionReady||pvBusy||pvMode==='overview')return;
+ if(role!=='host'||!sessionReady||pvBusy)return;
  const root=$('preview145Root');if(!root)return;
- const ids=pvMode==='single'?[pvSelected].filter(Boolean):[...pvMulti];if(!ids.length)return;
- pvBusy=true;const profile=profileId;try{const r=await rpc('host-player-preview145',{ids});if(profile!==profileId)return;pvData=new Map((r.views||[]).map(v=>[v.id,v]));applyFrames145(root);const st=$('preview145Status');if(st)st.textContent='';}catch(e){const st=$('preview145Status');if(st)st.textContent=e.message;}finally{pvBusy=false;}
+ const ids=pvMode==='single'?[pvSelected].filter(Boolean):pvMode==='multi'?[...pvMulti]:[];
+ for(const id of pvData.keys())if(!ids.includes(id))pvData.delete(id);
+ pvBusy=true;const profile=profileId;try{const r=await rpc('host-live-preview148',{ids});if(profile!==profileId)return;for(const v of r.views||[]){const current=pvData.get(v.id);if(!current||current.at<Date.now()-2000)pvData.set(v.id,{frame:v.frame,at:Date.now()-Math.max(0,v.age||0)});}for(const id of r.offline||[])pvData.delete(id);paintLive148();const st=$('preview145Status');if(st)st.textContent='';}catch(e){const st=$('preview145Status');if(st)st.textContent=e.message;paintLive148();}finally{pvBusy=false;}
 }
 socket.on('state',()=>{buildPreview();});socket.on('quiz-state',paintOverview);
 setInterval(pollPreview,1000);

@@ -18,7 +18,7 @@ function playerCard(n,p,m,t,d,kind){const card=el('div','st-player',null,n);if(t
  return card;}
 function bar(n,f,label){const b=el('div','st-progress',null,n);const fill=el('div','st-progress-fill',null,b);fill.style.width=Math.max(0,Math.min(100,(Number(f)||0)*100))+'%';if(label)el('b','st-progress-label',label,b);}
 function timer(d,m,l){if(m.text==='Pause'||m.started){return {remaining:m.started?Math.max(0,m.duration*1000-(Date.now()-m.started)):m.duration*1000,duration:m.duration*1000};}const t=d.timer;if(!t)return null;const delta=t.running?Math.max(0,Date.now()-(d.receivedAt||Date.now())):0;return {...t,remaining:Math.max(0,t.remaining+(t.mode==='up'?delta:-delta))};}
-function placeholder(n,m){const type=C.types.find(x=>x.id===m.type);el('div','st-placeholder',m.text||type.name,n);el('small','st-muted',type.ready?'Platzhalter':'Live-Anbindung folgt in 1.4.7',n);}
+function placeholder(n,m){const type=C.types.find(x=>x.id===m.type);el('div','st-placeholder',m.text||type.name,n);el('small','st-muted',type.ready?'Platzhalter':'Live-Anbindung folgt in 1.4.8',n);}
 function renderContent(n,m,t,d,l,preview){const q=d.quiz,parts=participants(d,m);
  switch(m.type){
  case 'background':break;
@@ -35,7 +35,7 @@ function renderContent(n,m,t,d,l,preview){const q=d.quiz,parts=participants(d,m)
  case 'timer':{const value=timer(d,m,l);if(value){const a=el('strong','st-clock',clock(value.remaining),n);a.dataset.timer=m.id;}else if(preview)el('strong','st-clock','--:--',n);break;}
  case 'progress':{const pause=l.elements.find(x=>x.type==='timer'&&x.text==='Pause');const value=timer(d,m.text==='Pause'&&pause?pause:m,l);if(value&&value.duration)bar(n,value.remaining/value.duration,Math.round(100*Math.max(0,Math.min(1,value.remaining/value.duration)))+' %');break;}
  case 'webcam':case 'source':webcam(n);if(m.text)el('strong','',m.text,n);break;
- case 'board':if(preview){const grid=el('div','st-grid',null,n);const cols=m.cols||6;grid.style.gridTemplateColumns='repeat('+cols+', minmax(0,1fr))';for(let i=0;i<(m.limit||36);i++)el('div','st-option',100*(1+Math.floor(i/cols)),grid);el('small','st-muted','Spielfeld-Vorschau · live ab 1.4.7',n);}break;
+ case 'board':if(preview){const grid=el('div','st-grid',null,n);const cols=m.cols||6;grid.style.gridTemplateColumns='repeat('+cols+', minmax(0,1fr))';for(let i=0;i<(m.limit||36);i++)el('div','st-option',100*(1+Math.floor(i/cols)),grid);el('small','st-muted','Spielfeld-Vorschau · live ab 1.4.8',n);}break;
  default:if(preview)placeholder(n,m);break;
  }}
 function updateClocks(node,l,d){for(const e of node.querySelectorAll('[data-timer]')){const m=l.elements.find(x=>x.id===e.dataset.timer);if(!m)continue;const value=timer(d,m,l);if(value)e.textContent=clock(value.remaining);}for(const n of node.querySelectorAll('[data-layer]')){const m=l.elements.find(x=>x.id===n.dataset.layer);if(m?.type==='progress'){const fill=n.querySelector('.st-progress-fill'),label=n.querySelector('.st-progress-label');const pause=l.elements.find(x=>x.type==='timer'&&x.text==='Pause');const v=timer(d,m.text==='Pause'&&pause?pause:m,l);if(v?.duration&&fill){const pct=Math.max(0,Math.min(100,100*v.remaining/v.duration));fill.style.width=pct+'%';if(label)label.textContent=Math.round(pct)+' %';}}}}

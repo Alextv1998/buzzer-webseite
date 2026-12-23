@@ -402,6 +402,24 @@ function counters143(root){
  qb(a,'Löschen',safe(async()=>{if(confirm(c.name+' löschen?'))await counterAct143(c,'delete');}));
  qel('small',c.media143?.enabled?'Voiceover aktiv · '+(c.media143.prefix||'Manuelle Zuordnung')+(c.media143.folder?' · '+c.media143.folder:''):'Voiceover aus',b);}
 }
+// Instant buttons share the same audio activation path as regular counters.
+function instantMediaNeeded148(binding,seen=new Set()){
+ if(!binding)return false;
+ if(binding.type==='deck'){
+  if(seen.has(binding.deckId))return false;
+  seen.add(binding.deckId);
+  const deck=deckItems.find(d=>d.id===binding.deckId);
+  return !!deck&&instantMediaNeeded148(deck,seen);
+ }
+ return [...(binding.steps||[]),...(binding.elseSteps||[])].some(step=>{
+  if(/^counter-(add|subtract|set)$/.test(step.action))return (state.counters47||[]).some(c=>c.id===step.arg&&c.media143?.enabled);
+  if(step.action==='deck-run')return instantMediaNeeded148({type:'deck',deckId:step.arg},seen);
+  return false;
+ });
+}
+window.prepareInstantMedia148=async binding=>{
+ if(instantMediaNeeded148(binding)&&!owned)await claim();
+};
 window.counterLinkEditor143=counterLinkEditor143;window.counterAct143=counterAct143;
 socket.on('media143-counter',p=>{if(owned&&role==='host'&&p.profile===profileId)exec({action:'play',channel:p.channel,id:p.id}).catch(err);});
 let counterSig143='';

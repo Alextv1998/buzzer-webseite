@@ -1,4 +1,4 @@
-/* SHOWLEX 1.4.7 – Instant commands */
+/* SHOWLEX 1.4.8 – Instant commands */
 (function(){
 'use strict';
 const names={left:'Linksklick',right:'Rechtsklick',middle:'Mittelklick',double:'Doppelklick','wheel-up':'Mausrad hoch','wheel-down':'Mausrad runter',hold:'Gedrückt halten'};
@@ -7,7 +7,7 @@ const gesture=(e,k)=>(e.ctrlKey?'ctrl+':'')+(e.shiftKey?'shift+':'')+(e.altKey?'
 const list=()=>state.instant147||[], find=id=>list().find(x=>x.id===id);
 const available=()=>list().filter(x=>x.available);
 let safeEdit=false,editEpoch=0,activeTab='',sig='',bubbleSig='',latestProfile='';
-const pending=new Set(),views=new Set(),closed=new Set();
+const pending=new Set(),views=new Set(),closed=new Set(),voiceStatus148=new Map();
 function node(root,tag,text){const e=root.ownerDocument.createElement(tag);if(text!==undefined)e.textContent=text;root.append(e);return e;}
 function button(root,text,fn){const b=node(root,'button',text);b.type='button';b.onclick=fn;return b;}
 function manage(action,data={}){return rpc('host-instant147',{action,...data});}
@@ -29,15 +29,25 @@ function updateTile(root){
  const set=(sel,text)=>{const e=root.querySelector(sel);if(e.textContent!==text)e.textContent=text;};
  set('.i147-name',(d.icon?d.icon+' ':'')+d.name);
  set('.i147-value',d.display==='none'?'':Number.isFinite(n)?d.display==='timer'?timerSeconds(n*1000):formatNumber(n):'–');
- set('.i147-status',safeEdit?'Bearbeitungsmodus':!d.available?'Anderes Spiel':!d.enabled?'Deaktiviert':d.locked?'Gesperrt':!d.allowed?'Bedingung nicht erfüllt':pending.has(d.id)||d.busy?'Läuft …':wait>0?'Cooldown '+Math.ceil(wait)+' s':'Bereit');
+ const voice=voiceStatus148.get(d.id);if(voice&&voice.until<Date.now())voiceStatus148.delete(d.id);
+ set('.i147-status',safeEdit?'Bearbeitungsmodus':!d.available?'Anderes Spiel':!d.enabled?'Deaktiviert':d.locked?'Gesperrt':!d.allowed?'Bedingung nicht erfüllt':pending.has(d.id)||d.busy?'Läuft …':wait>0?'Cooldown '+Math.ceil(wait)+' s':voice&&voice.until>=Date.now()?voice.text:'Bereit');
  t.setAttribute('aria-disabled',String(blocked||safeEdit));root.classList.toggle('i147-safe',safeEdit);root.classList.toggle('i147-blocked',blocked);
  const progress=root.querySelector('progress');progress.hidden=!d.progress||!Number.isFinite(n);if(d.progress){progress.max=d.max-d.min;progress.value=Math.max(0,Math.min(progress.max,(n??d.min)-d.min));}
  root.querySelector('.i147-undo').hidden=!d.undo;
 }
 async function fire(root,g){const d=find(root.dataset.instant147),win=root.ownerDocument.defaultView;if(!d||role!=='host'||safeEdit||!root.isConnected||!d.available||!d.enabled||d.locked||!d.allowed||d.busy||pending.has(d.id)||Date.now()<d.until||!d.bindings[g])return;
  if(d.confirm&&!win.confirm(d.name+' · '+label(g)+' ausführen?'))return;
- pending.add(d.id);for(const v of views)updateTile(v);
- try{await rpc('host-instant-fire147',{id:d.id,gesture:g,confirmed:d.confirm});}catch(e){win.alert(e.message||e);}finally{pending.delete(d.id);for(const v of views)updateTile(v);}
+ pending.add(d.id);voiceStatus148.delete(d.id);for(const v of views)updateTile(v);
+ try{
+  let activationError='';
+  try{await window.prepareInstantMedia148?.(d.bindings[g]);}catch(e){activationError=e.message||String(e);}
+  // A failed audio activation must not prevent the counter itself from changing.
+  const result=await rpc('host-instant-fire147',{id:d.id,gesture:g,confirmed:d.confirm});
+  if(activationError||result?.media143Error||result?.media143){
+   const text=activationError?'Audio: '+activationError:result.media143Error?'Voiceover: '+result.media143:'Voiceover: '+result.media143;
+   voiceStatus148.set(d.id,{text,until:Date.now()+6500});
+  }
+ }catch(e){win.alert(e.message||e);}finally{pending.delete(d.id);for(const v of views)updateTile(v);}
 }
 // Distinguish single / double / hold, never call a second action for the same gesture.
 function bind(root){
