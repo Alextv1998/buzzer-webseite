@@ -297,7 +297,8 @@ function counterList47(){return profiles.active().settings?.counters47||[];}
 function publicCounters47(audience){return counterList47().filter(c=>c[audience]).map(({id,name,color,value})=>({id,name,color,value}));}
 function revealSound62(){const c=profiles.active().settings?.revealSound62||{};if(c.variant!=='off')emitSound47('answerReveal',c.audience||'host');emitRule('answer-revealed62');}
 let buzzerEnded148=false;
-function roundEndSound148(){emitSound47('roundEnd','host');}
+function roundEndAudience149(settings=profiles.active().settings||{}){const v=settings.roundEndAudience149;return ['both','host','players','off'].includes(v)?v:'both';}
+function roundEndSound148(){const audience=roundEndAudience149();if(audience!=='off')emitSound47('roundEnd',audience);}
 function buzzerEnd148(){if(roundStart!==null&&!buzzerEnded148){buzzerEnded148=true;roundEndSound148();}}
 function emitSound47(sound,audience,socket){for(const s of io.sockets.sockets.values()){if(audience!=='players'&&s.data.isHost&&(!socket||s===socket)||audience!=='host'&&s.data.playerId)s.emit('soundboard-play',{sound});}}
 async function counterAction47(p){
@@ -715,7 +716,7 @@ async function prompterAction57(p){if(lastBusy146())throw Error('Last Buzz zuers
 function stateFor(socket){
  const state=publicState(),host=socket.data.isHost,id=playerId(socket),settings=profiles.active().settings||{},v=visibility39(metricById('round')),vis=v.foreign?'all':v.own?'own':'host';
  if(!host){state.players=state.players.map(p=>({...p,score:(p.id===id?v.own:v.foreign)?p.score:null}));const team=connectedPlayers.get(id)?.teamId;state.teams=state.teams.map(t=>({...t,score:(team===t.id?v.own:v.foreign)?t.score:null}));}
- return {...state,instant147:host?instantView147():undefined,lastBuzz146:lastView146(socket),lastBuzzConfig146:host?(settings.lastBuzzConfig146||lb146.config()):undefined,notes146:host?notes146():undefined,activeLibraryGame146:host?activeLibraryGame146:undefined,gameChoiceEnabled53:host?choiceEnabled53():undefined,gameChoice53:choiceView53(host,id),usedLibrary53:host?[...usedGames53()]:undefined,knowledge48:host&&isLab?knowledgeView48():undefined,bubbleOverlay49:host?settings.bubbleOverlay49||{}:undefined,bubbleOrder51:host?settings.bubbleOrder51||[]:undefined,selectedLibraryGame48:host?profiles.active().settings?.selectedLibraryGame48||'':undefined,counters47:host?counterList47():publicCounters47('players'),links143:host?(settings.links143||[]):undefined,revealSound62:settings.revealSound62||{},volumes47:settings.volumes47||{},soundLinks47:host?settings.soundLinks47||{}:undefined,specialLabels46:host?settings.specialLabels46||{}:undefined,command43:cmdView(host,id),prompter57:prompterView57(socket),lab:isLab,neutral:neutralState('player'),neutralSettings:host?neutralConfig():undefined,currencySettings:host?Object.fromEntries([metricById('round'),...metrics()].map(m=>[m.id,visibility39(m)])):undefined,bots:host&&isLab?[...labBots.values()]:undefined,lab40:host&&isLab?labView():undefined,wager:wagerView(socket),roundVisibility:vis,hideRanking:settings.hideRanking!==false,buzzerSound:settings.buzzerSound!==false,chat:chatConfig(),metrics:metricState(host,id),buzzDelayUntil:host?buzzDelayUntil:undefined,scoreHistory:host?scoreHistory.slice(-15).reverse():[]};
+ return {...state,instant147:host?instantView147():undefined,lastBuzz146:lastView146(socket),lastBuzzConfig146:host?(settings.lastBuzzConfig146||lb146.config()):undefined,notes146:host?notes146():undefined,activeLibraryGame146:host?activeLibraryGame146:undefined,gameChoiceEnabled53:host?choiceEnabled53():undefined,gameChoice53:choiceView53(host,id),usedLibrary53:host?[...usedGames53()]:undefined,knowledge48:host&&isLab?knowledgeView48():undefined,bubbleOverlay49:host?settings.bubbleOverlay49||{}:undefined,bubbleOrder51:host?settings.bubbleOrder51||[]:undefined,selectedLibraryGame48:host?profiles.active().settings?.selectedLibraryGame48||'':undefined,counters47:host?counterList47():publicCounters47('players'),links143:host?(settings.links143||[]):undefined,revealSound62:settings.revealSound62||{},roundEndAudience149:host?roundEndAudience149(settings):undefined,volumes47:settings.volumes47||{},soundLinks47:host?settings.soundLinks47||{}:undefined,specialLabels46:host?settings.specialLabels46||{}:undefined,command43:cmdView(host,id),prompter57:prompterView57(socket),lab:isLab,neutral:neutralState('player'),neutralSettings:host?neutralConfig():undefined,currencySettings:host?Object.fromEntries([metricById('round'),...metrics()].map(m=>[m.id,visibility39(m)])):undefined,bots:host&&isLab?[...labBots.values()]:undefined,lab40:host&&isLab?labView():undefined,wager:wagerView(socket),roundVisibility:vis,hideRanking:settings.hideRanking!==false,buzzerSound:settings.buzzerSound!==false,chat:chatConfig(),metrics:metricState(host,id),buzzDelayUntil:host?buzzDelayUntil:undefined,scoreHistory:host?scoreHistory.slice(-15).reverse():[]};
 }
 // Host-only preview uses the same visibility filters as a real player; no session is created.
 function playerPreview145(ids){
@@ -827,7 +828,7 @@ function deckCondition(d,ctx={}){
  const check=c=>{let n;try{switch(c.source){case 'event-value':n=ctx.value;break;case 'event-delta':n=ctx.delta;break;case 'event-time':n=ctx.timeMs===undefined?undefined:ctx.timeMs/1000;break;case 'event-count':n=ctx.count;break;case 'score':{const m=metricById(c.metric);n=scoreGet(m,oneTarget(m,c.target,ctx));break;}case 'counter':n=counterList47().find(x=>x.id===(c.target||ctx.target))?.value;break;case 'rank':{const m=metricById(c.metric),id=oneTarget(m,c.target,ctx),v=scoreGet(m,id);n=1+targets(m).filter(t=>scoreGet(m,t.id)>v).length;break;}case 'correct-count':case 'wrong-count':n=[...(quiz?.answers?.values()||[])].filter(a=>a.graded===(c.source==='correct-count')).length;break;case 'answered-count':n=quiz?.answers?.size||0;break;case 'timer-remaining':{const t=c.target==='main'?generalTimer:extraTimers.get(c.target);n=t?timerValue(t)/1000:undefined;break;}case 'team-size':{const id=oneTarget(metricById('round'),c.target,ctx),team=connectedPlayers.get(id)?.teamId;n=team?[...connectedPlayers.values()].filter(p=>p.teamId===team).length:0;break;}case 'players':n=[...connectedPlayers.values()].filter(p=>p.online).length;break;case 'buzz-count':n=buzzes.length;break;case 'quiz-open':n=Number(!!quiz?.open);break;case 'buzzer-open':n=Number(roundOpen);break;default:n=automationVariables[c.variable]??0;}return typeof n==='number'&&compare(n,c.op,c.value);}catch{return false;}};
  return d.logic==='or'?list.some(check):list.every(check);
 }
-function automationBroadcast(){for(const sock of io.sockets.sockets.values())if(sock.data.isHost){sock.emit('automation-state',{variables:automationVariables,running:[...automationRuns.keys()]});if(instantList147().length)sock.emit('instant-status147',instantView147().map(({id,allowed,busy,until,undo})=>({id,allowed,busy,until,undo})));}snapshotSoon();}
+function automationBroadcast(){for(const sock of io.sockets.sockets.values())if(sock.data.isHost){sock.emit('automation-state',{variables:automationVariables,running:[...automationRuns.keys()]});if(instantList147().length)sock.emit('instant-status147',instantView147().map(({id,allowed,busy,until,undo,cooldownRemainingMs,cooldownToken149})=>({id,allowed,busy,until,undo,cooldownRemainingMs,cooldownToken149})));}snapshotSoon();}
 async function automationStep(x,ctx={}){
  const a=x.action,on=x.arg==='on',flag=x.flag==='on',m=a.startsWith('score-')&&a!=='score-undo'&&a!=='score-ranking'?metricById(x.metric):null;
  if(a.startsWith('counter-'))return counterAction47({id:x.arg,action:a.slice(8),value:x.value});
@@ -954,7 +955,10 @@ function normalizeInstant147(p,id){
  }
  return d;
 }
-function instantView147(){return instantList147().map(d=>{const r=instantRuntime147.get(instantKey147(d.id))||{};return {...d,available:instantScope147(d),allowed:deckCondition(d),until:r.until||0,undo:!!r.undo,busy:instantBusy147.has(instantKey147(d.id))||[...automationRuns.keys()].some(k=>k.startsWith('instant147:'+d.id+':')||Object.values(d.bindings).some(b=>b.type==='deck'&&b.deckId===k))};});}
+// The deadline is measured with the server's monotonic clock. The browser receives a duration,
+ // not an absolute timestamp to compare against its potentially skewed wall clock.
+function instantRemaining149(d,r){return Math.max(0,Math.min(Math.max(0,Number(d.cooldown)||0)*1000,(r.cooldownDeadline149||0)-performance.now()));}
+function instantView147(){return instantList147().map(d=>{const r=instantRuntime147.get(instantKey147(d.id))||{};return {...d,available:instantScope147(d),allowed:deckCondition(d),until:r.until||0,cooldownRemainingMs:instantRemaining149(d,r),cooldownToken149:r.cooldownDeadline149||0,undo:!!r.undo,busy:instantBusy147.has(instantKey147(d.id))||[...automationRuns.keys()].some(k=>k.startsWith('instant147:'+d.id+':')||Object.values(d.bindings).some(b=>b.type==='deck'&&b.deckId===k))};});}
 async function instantManage147(p){
  const list=instantList147(),existing=list.find(d=>d.id===p.id),profile=profiles.active().id;
  if(p.action==='get')return {items:instantView147()};
@@ -983,7 +987,7 @@ async function instantFire147(p){
   }finally{instantBusy147.delete(key);broadcastState();}
  }
  if(!d.enabled||d.locked||!deckCondition(d))throw Error('Befehl deaktiviert, gesperrt oder Bedingung nicht erfüllt');
- if(Date.now()<(r.until||0))throw Error('Cooldown aktiv');
+ if(instantRemaining149(d,r)>0)throw Error('Cooldown aktiv');
  if(d.confirm&&p.confirmed!==true)throw Error('Bestätigung erforderlich');
  const b=d.bindings[p.gesture];if(!b)throw Error('Mausgeste nicht belegt');
  if(b.type==='deck'){
@@ -998,7 +1002,7 @@ async function instantFire147(p){
   }finally{instantBusy147.delete(key);}}
   else{runDeck({id:'instant147:'+d.id+':'+p.gesture,kind:'button',name:d.name,enabled:true,scope:'show',steps,conditions:[]});r.undo=null;}
  }
- if(profiles.active().id===startProfile){r.until=Date.now()+d.cooldown*1000;instantRuntime147.set(key,r);if(instantRuntime147.size>1000)instantRuntime147.delete(instantRuntime147.keys().next().value);broadcastState();}return mediaResult||{};
+ if(profiles.active().id===startProfile){const ms=Math.max(0,Number(d.cooldown)||0)*1000;r.cooldownDeadline149=ms?performance.now()+ms:0;r.until=ms?Date.now()+ms:0;instantRuntime147.set(key,r);if(instantRuntime147.size>1000)instantRuntime147.delete(instantRuntime147.keys().next().value);broadcastState();}return mediaResult||{};
 }
 
 const ruleLimits47=new Map();
@@ -2082,7 +2086,7 @@ io.on('connection', (socket) => {
   handle('host-instant-fire147',instantFire147);
   handle('host-player-preview145',async p=>({views:playerPreview145(p.ids)}));
   handle('host-reveal-sound62',async p=>{if(!['signature','classic','prime','crystal','mechanical','custom','off'].includes(p.variant)||!['host','players','both'].includes(p.audience))throw Error('Ungültige Soundeinstellung');const custom=String(p.custom||'');if(p.variant==='custom'&&!/^data:audio\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/.test(custom)||custom.length>500000)throw Error('Audiodatei fehlt oder zu groß (max. 350 KB)');await profileSetting(s=>s.revealSound62={variant:p.variant,audience:p.audience,custom:p.variant==='custom'?custom:''});return {};});
-  handle('host-volume47',async p=>{const val=n=>Math.max(0,Math.min(100,Number.isFinite(Number(n))?Number(n):100));await profileSetting(s=>s.volumes47={buzzer:val(p.buzzer),soundboard:val(p.soundboard),timer:val(p.timer),individual:Object.fromEntries(sounds47.map(k=>[k,val(p.individual?.[k])]))});return {};});
+  handle('host-volume47',async p=>{const val=n=>Math.max(0,Math.min(100,Number.isFinite(Number(n))?Number(n):100));if(p.roundEndAudience149!==undefined&&!['both','host','players','off'].includes(p.roundEndAudience149))throw Error('Ungültiger Empfänger für Rundenende-Sound');await profileSetting(s=>{s.volumes47={buzzer:val(p.buzzer),soundboard:val(p.soundboard),timer:val(p.timer),individual:Object.fromEntries(sounds47.map(k=>[k,val(p.individual?.[k])]))};if(p.roundEndAudience149!==undefined)s.roundEndAudience149=p.roundEndAudience149;});return {};});
   handle('host-sound-link47',async p=>{if(!Object.hasOwn(buttonNames47,p.key))throw Error('Aktion fehlt');await profileSetting(s=>{const a=s.soundLinks47??={};if(!p.sound)delete a[p.key];else{if(!sounds47.includes(p.sound)||!['before','after'].includes(p.when)||!['host','players','both'].includes(p.audience))throw Error('Ungültiger Sound');a[p.key]={sound:p.sound,when:p.when,audience:p.audience};}});return {};});
   handle('host-currency39',async p=>{const m=metricById(p.id);await profileSetting(s=>{const current=visibility39(m);const next=['own','foreign','obs'].includes(p.key)&&typeof p.value==='boolean'?{...current,[p.key]:p.value}:p;writeVisibility(s,m,next);});for(const h of io.sockets.sockets.values())if(h.data.isHost)h.emit('stage-settings-changed');return {};});
   handle('host-rank-reward39',async p=>rankReward(p));

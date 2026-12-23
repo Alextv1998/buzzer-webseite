@@ -1,4 +1,4 @@
-/* SHOWLEX 1.4.8 – read-only live mirror of the actual player DOM. */
+/* SHOWLEX 1.4.9 – read-only live mirror of the actual player DOM. */
 (function(){
 'use strict';
 const TAGS=new Set('main section article div header footer nav h1 h2 h3 h4 h5 h6 p span small strong b em i u s br hr button input textarea select option optgroup label details summary table thead tbody tfoot tr th td ol ul li dl dt dd progress meter figure figcaption img canvas video audio a time output fieldset legend mark pre code'.split(' '));

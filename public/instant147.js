@@ -1,4 +1,4 @@
-/* SHOWLEX 1.4.8 – Instant commands */
+/* SHOWLEX 1.4.9 – Instant commands */
 (function(){
 'use strict';
 const names={left:'Linksklick',right:'Rechtsklick',middle:'Mittelklick',double:'Doppelklick','wheel-up':'Mausrad hoch','wheel-down':'Mausrad runter',hold:'Gedrückt halten'};
@@ -7,7 +7,21 @@ const gesture=(e,k)=>(e.ctrlKey?'ctrl+':'')+(e.shiftKey?'shift+':'')+(e.altKey?'
 const list=()=>state.instant147||[], find=id=>list().find(x=>x.id===id);
 const available=()=>list().filter(x=>x.available);
 let safeEdit=false,editEpoch=0,activeTab='',sig='',bubbleSig='',latestProfile='';
-const pending=new Set(),views=new Set(),closed=new Set(),voiceStatus148=new Map();
+const pending=new Set(),views=new Set(),closed=new Set(),voiceStatus148=new Map(),cooldownClock149=new Map();
+function syncCooldown149(d){
+ const max=Math.max(0,Number(d.cooldown)||0)*1000,now=performance.now();
+ const relative=Number.isFinite(d.cooldownRemainingMs)?d.cooldownRemainingMs:Math.max(0,(d.until||0)-Date.now());
+ const remaining=Math.max(0,Math.min(max,relative)),token=d.cooldownToken149??d.until??0,previous=cooldownClock149.get(d.id);
+ // Same execution: repeated state updates must not restart/extend the displayed timer.
+ let deadline=now+remaining;if(previous&&previous.token===token)deadline=Math.min(previous.deadline,deadline);
+ cooldownClock149.set(d.id,{token,deadline});
+}
+function cooldownWait149(d){
+ if(!(Number(d.cooldown)>0))return 0;
+ const token=d.cooldownToken149??d.until??0;let entry=cooldownClock149.get(d.id);
+ if(!entry||entry.token!==token){syncCooldown149(d);entry=cooldownClock149.get(d.id);}
+ return Math.max(0,entry.deadline-performance.now())/1000;
+}
 function node(root,tag,text){const e=root.ownerDocument.createElement(tag);if(text!==undefined)e.textContent=text;root.append(e);return e;}
 function button(root,text,fn){const b=node(root,'button',text);b.type='button';b.onclick=fn;return b;}
 function manage(action,data={}){return rpc('host-instant147',{action,...data});}
@@ -23,7 +37,7 @@ function desc(b){return b.type==='deck'?(deckItems.find(x=>x.id===b.deckId)?.nam
 function updateTile(root){
  if(!root.isConnected){views.delete(root);return;}
  const d=find(root.dataset.instant147);if(!d)return;
- const t=root.querySelector('.i147-trigger'),n=valueOf(d),wait=Math.max(0,(d.until-Date.now())/1000),blocked=!d.available||!d.enabled||d.locked||!d.allowed||pending.has(d.id)||d.busy||wait>0;
+ const t=root.querySelector('.i147-trigger'),n=valueOf(d),wait=cooldownWait149(d),blocked=!d.available||!d.enabled||d.locked||!d.allowed||pending.has(d.id)||d.busy||wait>0;
  t.dataset.id=d.id;t.dataset.tooltip=Object.entries(d.bindings).map(([g,b])=>label(g)+': '+desc(b)).join('\n');t.title=t.dataset.tooltip;
  t.style.setProperty('--instant-color',d.dynamic&&Number.isFinite(n)&&n>=d.threshold?d.highColor:d.color);
  const set=(sel,text)=>{const e=root.querySelector(sel);if(e.textContent!==text)e.textContent=text;};
@@ -35,7 +49,7 @@ function updateTile(root){
  const progress=root.querySelector('progress');progress.hidden=!d.progress||!Number.isFinite(n);if(d.progress){progress.max=d.max-d.min;progress.value=Math.max(0,Math.min(progress.max,(n??d.min)-d.min));}
  root.querySelector('.i147-undo').hidden=!d.undo;
 }
-async function fire(root,g){const d=find(root.dataset.instant147),win=root.ownerDocument.defaultView;if(!d||role!=='host'||safeEdit||!root.isConnected||!d.available||!d.enabled||d.locked||!d.allowed||d.busy||pending.has(d.id)||Date.now()<d.until||!d.bindings[g])return;
+async function fire(root,g){const d=find(root.dataset.instant147),win=root.ownerDocument.defaultView;if(!d||role!=='host'||safeEdit||!root.isConnected||!d.available||!d.enabled||d.locked||!d.allowed||d.busy||pending.has(d.id)||cooldownWait149(d)>0||!d.bindings[g])return;
  if(d.confirm&&!win.confirm(d.name+' · '+label(g)+' ausführen?'))return;
  pending.add(d.id);voiceStatus148.delete(d.id);for(const v of views)updateTile(v);
  try{
@@ -111,9 +125,9 @@ function minis(){
 }
 window.instantPanelAvailable147=key=>typeof key!=='string'||!key.startsWith('instant147-')||find(key.slice(11))?.available===true;
 function paint(force=false){
- if(role!=='host')return;if(latestProfile!==profileId){latestProfile=profileId;activeTab='';safeEdit=false;sig=bubbleSig='';}
- const root=$('instant147Root'),items=list();if(!root)return;
- const config=JSON.stringify(items.map(({until,undo,busy,allowed,...rest})=>rest));const next=JSON.stringify([config,activeTab,safeEdit]);
+ if(role!=='host')return;if(latestProfile!==profileId){latestProfile=profileId;activeTab='';safeEdit=false;sig=bubbleSig='';cooldownClock149.clear();}
+ const root=$('instant147Root'),items=list();if(!root)return;for(const d of items)syncCooldown149(d);for(const id of cooldownClock149.keys())if(!items.some(d=>d.id===id))cooldownClock149.delete(id);
+ const config=JSON.stringify(items.map(({until,undo,busy,allowed,cooldownRemainingMs,cooldownToken149,...rest})=>rest));const next=JSON.stringify([config,activeTab,safeEdit]);
  if(force||sig!==next){sig=next;collector(root);minis();if(dashboardInitialized)syncAllMirrors();}
  const bs=JSON.stringify(available().filter(d=>d.bubble).map(d=>d.id));if(bubbleSig!==bs||force){bubbleSig=bs;const r=$('instant147Bubbles');r.replaceChildren();for(const d of available().filter(d=>d.bubble))tile(r,d,'bubble');applyBubbles49();}
  for(const v of views)updateTile(v);
@@ -121,7 +135,7 @@ function paint(force=false){
 window.renderInstantRegie147=(body,id,kind)=>{
  const d=id==='instant147'?null:find(id.replace(/^instant:|^instant147-/,''));
  if(id!=='instant147'&&!d?.available){if(body.dataset.i147Sig!=='missing'){body.dataset.i147Sig='missing';body.textContent='Befehl ist hier nicht verfügbar.';}return;}
- const isCollector=id==='instant147',s=isCollector?JSON.stringify([list().map(({until,undo,busy,allowed,...r})=>r),safeEdit,activeTab]):JSON.stringify([d.id,d.available]);
+ const isCollector=id==='instant147',s=isCollector?JSON.stringify([list().map(({until,undo,busy,allowed,cooldownRemainingMs,cooldownToken149,...r})=>r),safeEdit,activeTab]):JSON.stringify([d.id,d.available]);
  if(body.dataset.i147Sig!==s){body.dataset.i147Sig=s;body.replaceChildren();if(isCollector)collector(body,true);else tile(body,d);}
  for(const v of body.querySelectorAll('[data-instant147]'))updateTile(v);
 };
@@ -168,11 +182,11 @@ async function editor(d={}){
 }
 function manager(){
  const x=advancedDialog('Instant-Befehle verwalten');if(!x)return;const {d,f}=x;const tools=qel('div',undefined,f);tools.className='controls';
- qb(tools,'＋ Erstellen',()=>{d.close();editor();});qb(tools,'Alle exportieren',()=>downloadJSON('SHOWLEX-Instant-Befehle.json',{version:1,items:list().map(({available,allowed,until,undo,busy,...r})=>r)}));const file=qel('input',undefined,tools);file.type='file';file.accept='.json,application/json';file.onchange=()=>effect(async()=>{if(!file.files[0])return;const obj=JSON.parse(await file.files[0].text());if(!Array.isArray(obj.items))throw Error('Ungültiger Instant-Export');if(!confirm(obj.items.length+' Befehle zusätzlich importieren?'))return;await manage('import',{items:obj.items});d.close();manager();});
+ qb(tools,'＋ Erstellen',()=>{d.close();editor();});qb(tools,'Alle exportieren',()=>downloadJSON('SHOWLEX-Instant-Befehle.json',{version:1,items:list().map(({available,allowed,until,undo,busy,cooldownRemainingMs,cooldownToken149,...r})=>r)}));const file=qel('input',undefined,tools);file.type='file';file.accept='.json,application/json';file.onchange=()=>effect(async()=>{if(!file.files[0])return;const obj=JSON.parse(await file.files[0].text());if(!Array.isArray(obj.items))throw Error('Ungültiger Instant-Export');if(!confirm(obj.items.length+' Befehle zusätzlich importieren?'))return;await manage('import',{items:obj.items});d.close();manager();});
  const rows=[...list()].sort((a,b)=>a.order-b.order||a.name.localeCompare(b.name,'de'));
  for(const item of rows){const row=qel('div',undefined,f);row.className='special-row';qel('strong',(item.icon||'')+' '+item.name,row);qel('small',[item.scope==='global'?'Global':item.scope==='game'?'Spiel: '+item.game:'Show',item.tab,item.category,item.subcategory].filter(Boolean).join(' · '),row);const a=qel('div',undefined,row);a.className='controls';qb(a,'Bearbeiten',()=>{d.close();editor(item);});qb(a,'Duplizieren',()=>effect(async()=>{await manage('duplicate',{id:item.id});d.close();manager();}));qb(a,'Exportieren',()=>downloadJSON('SHOWLEX-Instant-Befehl.json',{version:1,items:[item]}));qb(a,'Löschen',()=>effect(async()=>{if(!confirm(item.name+' löschen?'))return;await manage('delete',{id:item.id});d.close();manager();}));if(item.mini&&item.available)qb(a,'Mini-Panel öffnen',()=>{d.close();openPanel61('instant147-'+item.id);});}
  qb(f,'Schließen',()=>d.close());d.showModal();
 }
-socket.on('state',()=>paint());socket.on('instant-status147',rows=>{for(const r of rows||[]){const d=find(r.id);if(d)Object.assign(d,r);}for(const v of views)updateTile(v);});socket.on('automation-state',()=>{for(const v of views)updateTile(v);});setInterval(()=>{if(role==='host'){if(dashboardInitialized&&list().some(d=>d.mini&&!document.querySelector('[data-instant-mini147="'+d.id+'"]')))minis();for(const v of views)updateTile(v);}},200);
+socket.on('state',()=>paint());socket.on('instant-status147',rows=>{for(const r of rows||[]){const d=find(r.id);if(d){Object.assign(d,r);syncCooldown149(d);}}for(const v of views)updateTile(v);});socket.on('automation-state',()=>{for(const v of views)updateTile(v);});setInterval(()=>{if(role==='host'){if(dashboardInitialized&&list().some(d=>d.mini&&!document.querySelector('[data-instant-mini147="'+d.id+'"]')))minis();for(const v of views)updateTile(v);}},200);
 window.paintInstant147=paint;
 })();

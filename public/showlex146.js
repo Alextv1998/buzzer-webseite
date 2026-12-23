@@ -1,4 +1,4 @@
-/* SHOWLEX 1.4.8 – Last Buzz, notes, rules and game library metadata */
+/* SHOWLEX 1.4.9 – Last Buzz, notes, rules and game library metadata */
 (function(){
 'use strict';
 const el=(tag,text,parent)=>qel(tag,text,parent),button=(root,text,fn)=>qb(root,text,fn);
