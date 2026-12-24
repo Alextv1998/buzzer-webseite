@@ -1,4 +1,4 @@
-/* SHOWLEX 1.4.9 – Instant commands */
+/* SHOWLEX 1.4.10 – Instant commands */
 (function(){
 'use strict';
 const names={left:'Linksklick',right:'Rechtsklick',middle:'Mittelklick',double:'Doppelklick','wheel-up':'Mausrad hoch','wheel-down':'Mausrad runter',hold:'Gedrückt halten'};

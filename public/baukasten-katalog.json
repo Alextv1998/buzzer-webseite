@@ -801,7 +801,7 @@
       "fields": [
         {
           "key": "arg",
-          "label": "Fragetext",
+          "label": "Fragetext (Sortieren: erste Zeile Frage, danach richtige Reihenfolge)",
           "type": "text"
         },
         {

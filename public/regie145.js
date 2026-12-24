@@ -1,4 +1,4 @@
-/* SHOWLEX 1.4.9 – read-only player renderer and linked control windows */
+/* SHOWLEX 1.4.10 – read-only player renderer and linked control windows */
 (function(){
 'use strict';
 if(window.isPreview145){

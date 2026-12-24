@@ -1,4 +1,4 @@
-/* SHOWLEX 1.4.9 – Last Buzz, notes, rules and game library metadata */
+/* SHOWLEX 1.4.10 – Last Buzz, notes, rules and game library metadata */
 (function(){
 'use strict';
 const el=(tag,text,parent)=>qel(tag,text,parent),button=(root,text,fn)=>qb(root,text,fn);
@@ -127,7 +127,7 @@ function paintNotes(){
  if(role!=='host')return;if(noteProfile!==profileId){for(const w of noteWindows.values())w._noteDispose();noteWindows.clear();noteProfile=profileId;noteSig='';autoGame='';}
  const list=notes(),root=$('notesHost146'),bubbles=$('noteBubbles146');if(!root||!bubbles)return;
  for(const [id,w] of noteWindows){const n=list.find(n=>n.id===id);if(!n){w._noteDispose();noteWindows.delete(id);}else w._noteUpdate(n);}
- const sig=JSON.stringify(list.map(n=>[n.id,n.name,n.game,n.auto,n.fg,n.bg,n.font]));if(noteSig!==sig){noteSig=sig;root.replaceChildren();bubbles.replaceChildren();button(root,'＋ Notiz erstellen',()=>noteDialog());for(const n of list){const row=el('div',undefined,root);row.className='controls';button(row,n.name,()=>noteWindow(n));button(row,'⚙',()=>noteDialog(n));const b=button(bubbles,'📝 '+n.name,()=>noteWindow(n));b.dataset.bubbleKey49='note:'+n.id;b.style.borderColor=n.fg;}window.renderBubbleOverlay49?.(true);}
+ const sig=JSON.stringify(list.map(n=>[n.id,n.name,n.game,n.auto,n.fg,n.bg,n.font]));if(noteSig!==sig){noteSig=sig;root.replaceChildren();bubbles.replaceChildren();button(root,'＋ Notiz erstellen',()=>noteDialog());for(const n of list){const row=el('div',undefined,root);row.className='controls';button(row,n.name,()=>noteWindow(n));button(row,'⚙',()=>noteDialog(n));}window.renderBubbleOverlay49?.(true);}
  const game=state.activeLibraryGame146||'';if(game!==autoGame){autoGame=game;if(game)for(const n of list)if(n.auto&&n.game===game)noteWindow(n);}
 }
 socket.on('library-game-activated48',g=>{if(role==='host'&&g?.id)for(const n of notes())if(n.auto&&n.game===g.id)noteWindow(n);});
