@@ -1901,7 +1901,7 @@ function cmdConfig(v={}){
 function cmdSaved(){const s=profiles.active().settings?.command43||{};return {config:cmdConfig(s.config),library:Array.isArray(s.library)?s.library:[],templates:Array.isArray(s.templates)?s.templates:[],ruleLibrary:Array.isArray(s.ruleLibrary)?s.ruleLibrary:[]};}
 function cmdSteps(v){if(!Array.isArray(v))return [];return v.slice(0,24).map(x=>({key:cmdText(x.key,40),value:cmdText(x.value,200),hold:cmdNum(x.hold,0,0,30),...(x.negations!=null&&x.negations!==''?{negations:Math.round(cmdNum(x.negations,0,0,20))}:{})})).filter(x=>x.key);}
 function cmdInstruction(p={}){return {id:cmdText(p.id,60)||cmdId(),text:cmdText(p.text,600),prefix:p.prefix!==false,delivery:p.delivery==='oral'?'oral':'written',negations:Math.round(cmdNum(p.negations,0,0,20)),literal:!!p.literal,steps:cmdSteps(p.steps),condition:cmdText(p.condition,7),otherwise:cmdSteps(p.otherwise),reward:Math.round(cmdNum(p.reward,0,0,100)),difficulty:Math.round(cmdNum(p.difficulty,1,1,10)),seconds:cmdNum(p.seconds,0,0,120)};}
-function cmdRule(p={}){return {id:cmdText(p.id,60)||cmdId(),text:cmdText(p.text,400),kind:['swap','repeat','reverse','append','forbid','shift','delay','invert','manual'].includes(p.kind)?p.kind:'manual',a:cmdText(p.a,40),b:cmdText(p.b,40),n:cmdNum(p.n,2,0,30)};}
+function cmdRule(p={}){return {id:cmdText(p.id,60)||cmdId(),text:cmdText(p.text,400),kind:['swap','repeat','reverse','append','forbid','shift','delay','invert','manual'].includes(p.kind)?p.kind:'manual',a:cmdText(p.a,40),b:cmdText(p.b,40),n:cmdNum(p.n,2,p.kind==='shift'?-30:0,30)};}
 function cmdConflict(a,b){if(a.kind==='manual'||b.kind==='manual')return false;if(a.kind===b.kind){if(a.kind==='swap')return [a.a,a.b].some(x=>[b.a,b.b].includes(x));if(a.kind==='forbid')return a.a===b.a;return true;}return (a.kind==='forbid'&&[b.a,b.b].includes(a.a))||(b.kind==='forbid'&&[a.a,a.b].includes(b.a));}
 function cmdKeys(step){return Array.isArray(step.keys)?step.keys:[step.key];}
 function cmdExpected(ins,config,rules){
@@ -1926,7 +1926,7 @@ function cmdExpected(ins,config,rules){
   if(r.kind==='reverse')steps.reverse();
   if(r.kind==='append'&&r.a&&steps.length)steps.push({key:r.a,keys:[r.a],value:'',hold:0});
   if(r.kind==='forbid'){steps=steps.map(x=>({...x,keys:cmdKeys(x).filter(k=>k!==r.a)})).filter(x=>x.keys.length);}
-  if(r.kind==='shift')steps=steps.map(x=>transform(x,key=>/^n[0-9]$/.test(key)?'n'+((Number(key[1])+Math.round(r.n))%10):key));
+  if(r.kind==='shift')steps=steps.map(x=>transform(x,key=>/^n[0-9]$/.test(key)?'n'+(((Number(key[1])+Math.round(r.n))%10+10)%10):key));
  }
  if(!steps.length)throw Error('Die Dauerregeln lassen keine zulässige Aktion übrig.');
  return {steps,delay,valid:true,count:steps.length};
