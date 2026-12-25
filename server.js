@@ -1134,13 +1134,13 @@ function normalizeCounterMedia143(link,config){
  const channel=mediaId54(link.channel);if(!config.channels.some(c=>c.id===channel))throw Error('Medienkanal fehlt');
  const folder=folderPath142(link.folder),prefix=mediaText54(link.prefix,80),mapping={};
  if(!prefix&&!folder&&!Object.keys(link.mapping||{}).length)throw Error('Ordner, Dateipräfix oder Zuordnung erforderlich');
- for(const [k,v] of Object.entries(link.mapping||{})){const n=Number(k);if(!Number.isSafeInteger(n)||n<0||n>1e9||Object.keys(mapping).length>=200)throw Error('Ungültige Soundnummer');const id=mediaId54(v);if(!config.items.some(m=>m.id===id&&['audio','video'].includes(m.type)))throw Error('Sound fehlt');mapping[String(n)]=id;}
+ for(const [k,v] of Object.entries(link.mapping||{})){const n=Number(k);if(!Number.isSafeInteger(n)||n<0||n>1e9||Object.keys(mapping).length>=200)throw Error('Ungültige Soundnummer');const raw=Array.isArray(v)?v:[v];if(raw.length<1||raw.length>3)throw Error('Pro Soundnummer 1 bis 3 Sounds erforderlich');const ids=raw.map(mediaId54);if(ids.some(id=>!config.items.some(m=>m.id===id&&['audio','video'].includes(m.type))))throw Error('Sound fehlt');mapping[String(n)]=ids.length===1?ids[0]:ids;}
  return {enabled:true,channel,folder,prefix,mapping,when:link.when==='change'?'change':'up'};
 }
 function counterMediaMatch143(items,link,value){
  if(!link?.enabled||!Number.isSafeInteger(value)||value<0)return {error:'Keine passende Soundnummer'};
  const audio=items.filter(m=>['audio','video'].includes(m.type));
- if(Object.hasOwn(link.mapping||{},String(value))){const item=audio.find(m=>m.id===link.mapping[String(value)]);return item?{item}:{error:'Zugeordneter Sound fehlt'};}
+ if(Object.hasOwn(link.mapping||{},String(value))){const raw=link.mapping[String(value)],ids=Array.isArray(raw)?raw:[raw],entries=ids.map(id=>audio.find(m=>m.id===id));return entries.length&&entries.length<=3&&entries.every(Boolean)?{item:entries[0],items:entries}:{error:'Zugeordneter Sound fehlt'};}
  if(!link.prefix&&!link.folder)return {error:'Kein Sound für '+value+' zugeordnet'};
  const clean=x=>String(x||'').toLowerCase().replace(/\.(mp3|wav|ogg|m4a|flac|aac|mp4|webm|mov)$/i,'').replace(/^(?:voice[ _-]?over|vo)[ _.-]+/i,'').replace(/[ _.-]+/g,' ').trim();
  const prefix=clean(link.prefix),matches=audio.filter(m=>{if(link.folder&&oldFolder142(m.folder)!==link.folder)return false;const name=clean(m.name),match=name.match(/^(.*?)(\d+)$/);return match&&Number(match[2])===value&&(!prefix||match[1].trim()===prefix);});
@@ -1152,7 +1152,10 @@ function counterSound143(counter,value,active,test){
  const result=counterMediaMatch143(config.items,link,value),h=mediaHost54();
  const error=result.error||(!config.channels.some(c=>c.id===link?.channel)?'Medienkanal fehlt':!h?'Audio in der Medienzentrale aktivieren.':'');
  if(error){if(test)throw Error(error);return {media143:error,media143Error:true};}
- h.emit('media143-counter',{profile:active,counter:counter.id,channel:link.channel,id:result.item.id,value});return {media143:result.item.name};
+ const items=result.items||[result.item];
+ if(items.length>1)h.emit('media1414-sequence',{profile:active,counter:counter.id,steps:[{kind:'play',channel:link.channel,id:items[0].id,ids:items.map(x=>x.id),delay:0,volume:100,parallel:false}]});
+ else h.emit('media143-counter',{profile:active,counter:counter.id,channel:link.channel,id:result.item.id,value});
+ return {media143:items.map(x=>x.name).join(' → ')};
 }
 // Sequences use the existing media owner and server-side counter trigger.
 function normalizeCounterSequence1414(input,config){
@@ -1175,7 +1178,7 @@ function counterSequence1414(counter,value,active,steps,test){
  const config=mediaConfig54(),h=mediaHost54(),resolved=[],warnings=[];let group=new Set();
  for(const step of steps){
   if(!step.parallel)group=new Set();let r={...step};
-  if(r.kind==='auto'){const match=counterMediaMatch143(config.items,counter.media143,value);if(!match.item){warnings.push(match.error);r={...r,kind:'skip'};}else r={...r,kind:'play',channel:counter.media143.channel,id:match.item.id};}
+  if(r.kind==='auto'){const match=counterMediaMatch143(config.items,counter.media143,value);if(!match.item){warnings.push(match.error);r={...r,kind:'skip'};}else r={...r,kind:'play',channel:counter.media143.channel,id:match.item.id,...(match.items?.length>1?{ids:match.items.map(x=>x.id)}:{})};}
   if(r.kind==='play'&&(!config.channels.some(c=>c.id===r.channel)||!config.items.some(m=>m.id===r.id))){warnings.push('Medium oder Kanal fehlt');r.kind='skip';}
   if(r.kind!=='skip'&&group.has(r.channel)){warnings.push('Gleichzeitige Schritte auf demselben Kanal');r.kind='skip';}
   if(r.kind!=='skip')group.add(r.channel);resolved.push(r);

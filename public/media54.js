@@ -456,12 +456,18 @@ async function sequenceStep1414(job,step){
  try{
   if(step.kind==='stop-background'){await exec({action:'stop',channel:'background'});return;}
   if(step.kind==='background'){await bgStart1412(backgroundConfig1412(),step.volume);return;}
-  const item=byId(step.id);if(!item)throw Error('Medium fehlt: '+step.id);
-  const r=getRun(step.channel);bgDirect1412(r,item);if(r.bg1412)r.bg1412.volume1414=step.volume;r.mode='manual';r.event140=false;r.overrides140={};eventPriority140.delete(r.key);
-  const token=r.token+1;await playItem(r.key,item,true,step.volume);
-  if(!validSequence1414(job)||r.key==='background')return;
-  while(validSequence1414(job)&&r.token===token&&r.sequenceEnded1414!==token&&r.sequenceStopped1414!==token)await new Promise(resolve=>setTimeout(resolve,80));
-  if(validSequence1414(job)&&(r.token!==token||r.sequenceStopped1414===token))job.cancelled=true;
+  const ids=step.ids?.length?step.ids:[step.id];
+  for(let i=0;i<ids.length;i++){
+   if(!validSequence1414(job))return;
+   const item=byId(ids[i]);if(!item)throw Error('Medium fehlt: '+ids[i]);
+   const r=getRun(step.channel),last=i===ids.length-1;
+   bgDirect1412(r,item);if(r.bg1412){r.bg1412.volume1414=step.volume;if(!last)r.bg1412.mode='single';}
+   r.mode='manual';r.event140=false;r.overrides140={};eventPriority140.delete(r.key);
+   const token=r.token+1;await playItem(r.key,item,true,step.volume);
+   if(!validSequence1414(job)||r.key==='background'&&last)return;
+   while(validSequence1414(job)&&r.token===token&&r.sequenceEnded1414!==token&&r.sequenceStopped1414!==token)await new Promise(resolve=>setTimeout(resolve,80));
+   if(validSequence1414(job)&&(r.token!==token||r.sequenceStopped1414===token)){job.cancelled=true;return;}
+  }
  }catch(e){if(validSequence1414(job))err(e);}
 }
 async function runSequence1414(p){
@@ -500,9 +506,18 @@ function counterLinkEditor143(c){
  const x=editor('Voiceover · '+c.name);if(!x)return;const {d,f}=x,l=c.media143||{};
  const enabled=check(f,'Automatische Voiceover-Wiedergabe',l.enabled),useFolder=select(f,'Ordner',[['','Alle Ordner'],...folderList142(true).map(v=>[v,v])],l.folder||''),prefix=field(f,'Dateipräfix (z. B. Spiel)',l.prefix??c.name),out=choose140(f,'Ausgabekanal',cfg.channels,l.channel||cfg.channels.find(c=>c.id==='voice')?.id||destination),when=select(f,'Wiedergabe bei',[['up','Erhöhung'],['change','Jeder Änderung (Reset bleibt stumm)']],l.when||'up');
  qel('p','Dateinamen wie Spiel 1, Spiel_02 oder VO_Spiel_03 werden automatisch dem exakten Counterstand zugeordnet. Manuelle Zuordnungen haben Vorrang. Bei doppelten Treffern oder fehlendem Sound wird nichts abgespielt.',f);
- const mapping={...(l.mapping||{})},n=field(f,'Soundnummer',Math.max(0,Number(c.value)||0),'number'),pick=choose140(f,'Manueller Sound',cfg.items.filter(m=>['audio','video'].includes(m.type))),rows=qel('div');
- function draw(){rows.replaceChildren();for(const [v,id] of Object.entries(mapping).sort((a,b)=>Number(a[0])-Number(b[0]))){const a=buttons(rows);qel('span',v+' → '+(byId(id)?.name||'Nicht verfügbar'),a);qb(a,'×',()=>{delete mapping[v];draw();});}}
- qb(f,'Nummer zuweisen',()=>{const v=Number(n.value);if(Number.isSafeInteger(v)&&v>=0&&pick.value){mapping[String(v)]=pick.value;draw();}});f.append(rows);draw();
+ const mapping={...(l.mapping||{})},n=field(f,'Soundnummer',Math.max(0,Number(c.value)||0),'number');
+ n.min=0;n.max=1e9;n.step=1;
+ const opts=[['','Kein Sound'],...cfg.items.filter(m=>['audio','video'].includes(m.type)).map(m=>[m.id,m.name])];
+ const idsFor=v=>Array.isArray(v)?v:v?[v]:[];
+ const picks=[select(f,'Manueller Sound 1',opts,''),select(f,'Manueller Sound 2 (optional)',opts,''),select(f,'Manueller Sound 3 (optional)',opts,'')],rows=qel('div'),msg=qel('p');msg.className='m54-error';
+ function fill(){const ids=idsFor(mapping[String(Number(n.value))]);picks.forEach((p,i)=>{const v=ids[i]||'';if(v&&![...p.options].some(o=>o.value===v))p.add(new Option('Nicht verfügbar · '+v,v));p.value=v;});msg.textContent='';}
+ function draw(){rows.replaceChildren();for(const [v,raw] of Object.entries(mapping).sort((a,b)=>Number(a[0])-Number(b[0]))){const a=buttons(rows);qel('span',v+' → '+idsFor(raw).map(id=>byId(id)?.name||'Nicht verfügbar').join(' → '),a);qb(a,'Bearbeiten',()=>{n.value=v;fill();});qb(a,'×',()=>{delete mapping[v];if(Number(n.value)===Number(v))fill();draw();});}}
+ n.onchange=fill;
+ qb(f,'Nummer zuweisen',()=>{const v=Number(n.value),ids=picks.map(p=>p.value).filter(Boolean);if(n.value.trim()===''||!Number.isSafeInteger(v)||v<0||v>1e9||!picks[0].value){msg.textContent='Gültige Soundnummer und Sound 1 auswählen.';return;}mapping[String(v)]=ids.length===1?ids[0]:ids;msg.textContent='';draw();});
+ f.append(msg,rows);fill();draw();
+ if(hasSequence1414(c))qel('small','Hinweis: Eine separat konfigurierte Soundsequenz hat Vorrang. Ihr automatischer Voiceover-Schritt spielt alle hier zugewiesenen Sounds.',f);
+ qel('small','Die zugewiesenen Sounds laufen in der gewählten Reihenfolge auf dem oben ausgewählten Ausgabekanal. Änderungen mit „Nummer zuweisen“ übernehmen und anschließend speichern.',f);
  footer(f,d,async()=>{await rpc('host-counter47',{id:c.id,action:'media-link143',link:{enabled:enabled.checked,folder:useFolder.value,prefix:prefix.value,channel:out.value,when:when.value,mapping}});});
 }
 async function counterAct143(c,action,value){
@@ -541,7 +556,7 @@ window.prepareInstantMedia148=async binding=>{
  if(instantMediaNeeded148(binding)&&!owned)await claim();
 };
 window.counterLinkEditor143=counterLinkEditor143;window.counterAct143=counterAct143;
-socket.on('media143-counter',p=>{if(owned&&role==='host'&&p.profile===profileId)exec({action:'play',channel:p.channel,id:p.id}).catch(err);});
+socket.on('media143-counter',p=>{if(owned&&role==='host'&&p.profile===profileId)runSequence1414({...p,steps:[{kind:'play',channel:p.channel,id:p.id,delay:0,volume:100,parallel:false}]}).catch(err);});
 let counterSig143='';
 socket.on('state',()=>{if(role!=='host'||tab140!=='Counter')return;const sig=JSON.stringify([state.counters47,state.bubbleOverlay49]);if(sig===counterSig143)return;counterSig143=sig;attempt141(paintCenter140);mirrors141();});
 function queue140(root){
