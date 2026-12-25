@@ -335,10 +335,12 @@ function buzzerEnd148(){if(roundStart!==null&&!buzzerEnded148){buzzerEnded148=tr
 function emitSound47(sound,audience,socket){for(const s of io.sockets.sockets.values()){if(audience!=='players'&&s.data.isHost&&(!socket||s===socket)||audience!=='host'&&s.data.playerId)s.emit('soundboard-play',{sound});}}
 async function counterAction47(p){
  const active=profiles.active().id;
+ if(p.action==='sequence-test1414'){const c=counterList47().find(c=>c.id===p.id);if(!c)throw Error('Counter fehlt');const config=mediaConfig54(),seq=normalizeCounterSequence1414(p.sequence??c.sequence1414,config);const trigger=String(p.trigger);if(!seq[trigger]?.length)throw Error('Keine Schritte für diese Aktion');return counterSequence1414(c,c.value,active,seq[trigger],true);}
  if(p.action==='media-test143'){const c=counterList47().find(c=>c.id===p.id);if(!c)throw Error('Counter fehlt');return counterSound143(c,c.value,active,true);}
- let change=null,mediaChange=null;
+ let change=null,mediaChange=null,sequenceChange=null;
  await profileSetting(s=>{
  const list=s.counters47??=[];let c=list.find(c=>c.id===p.id);
+ if(p.action==='sequence-save1414'){if(!c)throw Error('Counter fehlt');c.sequence1414=normalizeCounterSequence1414(p.sequence,mediaConfig54());return;}
  if(p.action==='media-link143'){if(!c)throw Error('Counter fehlt');c.media143=normalizeCounterMedia143(p.link,mediaConfig54());return;}
  if(p.action==='save'){
   if(p.id&&!c)throw Error('Counter fehlt');if(!c&&list.length>=24)throw Error('Maximal 24 Counter');
@@ -346,15 +348,16 @@ async function counterAction47(p){
   const name=String(p.name||'').trim().slice(0,40),start=number(p.start),step=number(p.step),min=number(p.min,true),max=number(p.max,true),goal=number(p.goal,true);
   if(!name||step<=0||min!==null&&max!==null&&min>max||min!==null&&start<min||max!==null&&start>max)throw Error('Name, Schrittweite oder Grenzen ungültig');
   const clamp=n=>Math.min(max??1e9,Math.max(min??-1e9,n));
-  const row={id:c?.id||crypto.randomUUID(),name,color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#60a5fa',start,step,min,max,goal,value:clamp(c?.value??start),sound:sounds47.includes(p.sound)?p.sound:'',players:p.players===true,obs:p.obs===true,...(c?.media143?{media143:c.media143}:{})};if(c)list[list.indexOf(c)]=row;else list.push(row);return;
+  const row={id:c?.id||crypto.randomUUID(),name,color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#60a5fa',start,step,min,max,goal,value:clamp(c?.value??start),sound:sounds47.includes(p.sound)?p.sound:'',players:p.players===true,obs:p.obs===true,...(c?.media143?{media143:c.media143}:{}),...(c?.sequence1414?{sequence1414:c.sequence1414}:{})};if(c)list[list.indexOf(c)]=row;else list.push(row);return;
  }
  if(!c)throw Error('Counter fehlt');if(p.action==='delete'){s.counters47=list.filter(x=>x.id!==c.id);return;}
  const old=c.value,amount=p.value==null?c.step:Number(p.value);let n=p.action==='add'?old+amount:p.action==='subtract'?old-amount:p.action==='set'?amount:p.action==='reset'?c.start:NaN;
  if(!Number.isFinite(n))throw Error('Ungültige Counteraktion');c.value=Math.round(Math.min(c.max??1e9,Math.max(c.min??-1e9,n))*1e8)/1e8;
- if(old!==c.value){change={target:c.id,before:old,value:c.value,delta:c.value-old,goal:c.goal,sound:c.sound,players:c.players};if(c.media143?.enabled&&p.action!=='reset'&&(c.media143.when==='change'||c.value>old))mediaChange={counter:{...c},value:c.value};}
+ if(old!==c.value){const trigger=p.action==='reset'?'reset':p.action==='set'&&c.sequence1414?.set?.length?'set':c.value>old?'up':'down';const steps=c.sequence1414?.[trigger];if(steps?.length)sequenceChange={counter:{...c},value:c.value,steps};change={target:c.id,before:old,value:c.value,delta:c.value-old,goal:c.goal,sound:c.sound,players:c.players};if(c.media143?.enabled&&p.action!=='reset'&&(c.media143.when==='change'||c.value>old))mediaChange={counter:{...c},value:c.value};}
  });
  if(typeof p.capture147==='function')p.capture147(change);
  if(change){emitRule('counter-change',change);emitRule('counter-threshold-up',change);emitRule('counter-threshold-down',change);if(change.goal!==null&&(change.before<change.goal&&change.value>=change.goal||change.before>change.goal&&change.value<=change.goal)){emitRule('counter-goal',change);if(change.sound)emitSound47(change.sound,change.players?'both':'host');}}
+ if(sequenceChange)return counterSequence1414(sequenceChange.counter,sequenceChange.value,active,sequenceChange.steps,false);
  if(mediaChange)return counterSound143(mediaChange.counter,mediaChange.value,active,false);
  return {};
 }
@@ -1150,6 +1153,37 @@ function counterSound143(counter,value,active,test){
  const error=result.error||(!config.channels.some(c=>c.id===link?.channel)?'Medienkanal fehlt':!h?'Audio in der Medienzentrale aktivieren.':'');
  if(error){if(test)throw Error(error);return {media143:error,media143Error:true};}
  h.emit('media143-counter',{profile:active,counter:counter.id,channel:link.channel,id:result.item.id,value});return {media143:result.item.name};
+}
+// Sequences use the existing media owner and server-side counter trigger.
+function normalizeCounterSequence1414(input,config){
+ const out={};for(const trigger of ['up','down','set','reset']){
+  const rows=input?.[trigger]??[];if(!Array.isArray(rows)||rows.length>40)throw Error('Maximal 40 Schritte je Aktion');
+  let group=new Set();out[trigger]=rows.map((r,i)=>{
+   const kind=r?.kind;if(!['auto','play','background','stop-background'].includes(kind))throw Error('Ungültiger Soundschritt');
+   const channel=kind==='auto'?'':kind==='background'||kind==='stop-background'?'background':mediaId54(r.channel);
+   if(channel&&!config.channels.some(c=>c.id===channel))throw Error('Medienkanal fehlt');
+   const id=kind==='play'?mediaId54(r.id):'';
+   if(kind==='play'&&!config.items.some(m=>m.id===id&&['audio','video'].includes(m.type)))throw Error('Medium fehlt');
+   const parallel=i>0&&r.parallel===true;if(!parallel)group=new Set();
+   if(channel&&group.has(channel))throw Error('Gleichzeitige Schritte benötigen unterschiedliche Kanäle');if(channel)group.add(channel);
+   return {kind,channel,id,parallel,delay:mediaNumber54(r.delay??0,0,60),volume:mediaNumber54(r.volume??100,0,400)};
+  });
+ }return out;
+}
+function counterSequence1414(counter,value,active,steps,test){
+ if(profiles.active().id!==active)return {};
+ const config=mediaConfig54(),h=mediaHost54(),resolved=[],warnings=[];let group=new Set();
+ for(const step of steps){
+  if(!step.parallel)group=new Set();let r={...step};
+  if(r.kind==='auto'){const match=counterMediaMatch143(config.items,counter.media143,value);if(!match.item){warnings.push(match.error);r={...r,kind:'skip'};}else r={...r,kind:'play',channel:counter.media143.channel,id:match.item.id};}
+  if(r.kind==='play'&&(!config.channels.some(c=>c.id===r.channel)||!config.items.some(m=>m.id===r.id))){warnings.push('Medium oder Kanal fehlt');r.kind='skip';}
+  if(r.kind!=='skip'&&group.has(r.channel)){warnings.push('Gleichzeitige Schritte auf demselben Kanal');r.kind='skip';}
+  if(r.kind!=='skip')group.add(r.channel);resolved.push(r);
+ }
+ if(!h){const error='Audio in der Medienzentrale aktivieren.';if(test)throw Error(error);return {media143:error,media143Error:true};}
+ if(test&&warnings.length)throw Error(warnings.join(' · '));
+ h.emit('media1414-sequence',{profile:active,counter:counter.id,steps:resolved});
+ return {media143:'Soundsequenz · '+resolved.filter(r=>r.kind!=='skip').length+' Schritte'+(warnings.length?' · '+warnings.join(' · '):''),media143Error:!!warnings.length};
 }
 function normalizeLink143(p){
  const target=p.target||{},kind=target.kind;if(!['panel','tab'].includes(kind))throw Error('Ungültiges Linkziel');
