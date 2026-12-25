@@ -5,7 +5,7 @@ const links=()=>Array.isArray(state.links143)?state.links143:[];
 const cards=()=>[...document.querySelectorAll('#dashboard .dash-card')];
 const instance=c=>c.dataset.instance||c.dataset.card;
 const findCard=id=>cards().find(c=>instance(c)===id);
-const mediaTabs=['Bibliothek','Player','Mixer','Soundboard','Counter','Warteschlange','Editor','Einstellungen'];
+const mediaTabs=['Bibliothek','Player','Mixer','Soundboard','Counter','Warteschlange','Editor','Einstellungen','YouTube','Effekte'];
 const report=e=>{const box=$('link143Status');if(box)box.textContent=String(e?.message||e);else alert(String(e?.message||e));};
 const safe=fn=>async(...args)=>{try{await fn(...args);}catch(e){report(e);}};
 function go(target){
