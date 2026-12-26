@@ -335,12 +335,10 @@ function buzzerEnd148(){if(roundStart!==null&&!buzzerEnded148){buzzerEnded148=tr
 function emitSound47(sound,audience,socket){for(const s of io.sockets.sockets.values()){if(audience!=='players'&&s.data.isHost&&(!socket||s===socket)||audience!=='host'&&s.data.playerId)s.emit('soundboard-play',{sound});}}
 async function counterAction47(p){
  const active=profiles.active().id;
- if(p.action==='sequence-test1414'){const c=counterList47().find(c=>c.id===p.id);if(!c)throw Error('Counter fehlt');const config=mediaConfig54(),seq=normalizeCounterSequence1414(p.sequence??c.sequence1414,config);const trigger=String(p.trigger);if(!seq[trigger]?.length)throw Error('Keine Schritte für diese Aktion');return counterSequence1414(c,c.value,active,seq[trigger],true);}
  if(p.action==='media-test143'){const c=counterList47().find(c=>c.id===p.id);if(!c)throw Error('Counter fehlt');return counterSound143(c,c.value,active,true);}
- let change=null,mediaChange=null,sequenceChange=null;
+ let change=null,mediaChange=null;
  await profileSetting(s=>{
  const list=s.counters47??=[];let c=list.find(c=>c.id===p.id);
- if(p.action==='sequence-save1414'){if(!c)throw Error('Counter fehlt');c.sequence1414=normalizeCounterSequence1414(p.sequence,mediaConfig54());return;}
  if(p.action==='media-link143'){if(!c)throw Error('Counter fehlt');c.media143=normalizeCounterMedia143(p.link,mediaConfig54());return;}
  if(p.action==='save'){
   if(p.id&&!c)throw Error('Counter fehlt');if(!c&&list.length>=24)throw Error('Maximal 24 Counter');
@@ -353,11 +351,10 @@ async function counterAction47(p){
  if(!c)throw Error('Counter fehlt');if(p.action==='delete'){s.counters47=list.filter(x=>x.id!==c.id);return;}
  const old=c.value,amount=p.value==null?c.step:Number(p.value);let n=p.action==='add'?old+amount:p.action==='subtract'?old-amount:p.action==='set'?amount:p.action==='reset'?c.start:NaN;
  if(!Number.isFinite(n))throw Error('Ungültige Counteraktion');c.value=Math.round(Math.min(c.max??1e9,Math.max(c.min??-1e9,n))*1e8)/1e8;
- if(old!==c.value){const trigger=p.action==='reset'?'reset':p.action==='set'&&c.sequence1414?.set?.length?'set':c.value>old?'up':'down';const steps=c.sequence1414?.[trigger];if(steps?.length)sequenceChange={counter:{...c},value:c.value,steps};change={target:c.id,before:old,value:c.value,delta:c.value-old,goal:c.goal,sound:c.sound,players:c.players};if(c.media143?.enabled&&p.action!=='reset'&&(c.media143.when==='change'||c.value>old))mediaChange={counter:{...c},value:c.value};}
+ if(old!==c.value){change={target:c.id,before:old,value:c.value,delta:c.value-old,goal:c.goal,sound:c.sound,players:c.players};if(c.media143?.enabled&&p.action!=='reset'&&(c.media143.when==='change'||c.value>old))mediaChange={counter:{...c},value:c.value};}
  });
  if(typeof p.capture147==='function')p.capture147(change);
  if(change){emitRule('counter-change',change);emitRule('counter-threshold-up',change);emitRule('counter-threshold-down',change);if(change.goal!==null&&(change.before<change.goal&&change.value>=change.goal||change.before>change.goal&&change.value<=change.goal)){emitRule('counter-goal',change);if(change.sound)emitSound47(change.sound,change.players?'both':'host');}}
- if(sequenceChange)return counterSequence1414(sequenceChange.counter,sequenceChange.value,active,sequenceChange.steps,false);
  if(mediaChange)return counterSound143(mediaChange.counter,mediaChange.value,active,false);
  return {};
 }
@@ -752,7 +749,7 @@ function stateFor(socket){
  const state=publicState(),host=socket.data.isHost,id=playerId(socket),settings=profiles.active().settings||{},v=visibility39(metricById('round')),vis=v.foreign?'all':v.own?'own':'host';
  if(!host){state.players=state.players.map(p=>({...p,score:(p.id===id?v.own:v.foreign)?p.score:null}));const team=connectedPlayers.get(id)?.teamId;state.teams=state.teams.map(t=>({...t,score:(team===t.id?v.own:v.foreign)?t.score:null}));}
  if(!host)state.players=state.players.map(({aiProfile1410,...p})=>p);
- return {...state,qualification1410:qualificationView1410(host?'host':'player'),ai1410:host?aiHostView1410():undefined,special1410:aiSpecialView1410(host,id),instant147:host?instantView147():undefined,lastBuzz146:lastView146(socket),lastBuzzConfig146:host?(settings.lastBuzzConfig146||lb146.config()):undefined,notes146:host?notes146():undefined,activeLibraryGame146:host?activeLibraryGame146:undefined,gameChoiceEnabled53:host?choiceEnabled53():undefined,gameChoice53:choiceView53(host,id),usedLibrary53:host?[...usedGames53()]:undefined,knowledge48:host&&isLab?knowledgeView48():undefined,bubbleOverlay49:host?settings.bubbleOverlay49||{}:undefined,bubbleOrder51:host?settings.bubbleOrder51||[]:undefined,selectedLibraryGame48:host?profiles.active().settings?.selectedLibraryGame48||'':undefined,counters47:host?counterList47():publicCounters47('players'),links143:host?(settings.links143||[]):undefined,revealSound62:settings.revealSound62||{},roundEndAudience149:host?roundEndAudience149(settings):undefined,volumes47:settings.volumes47||{},soundLinks47:host?settings.soundLinks47||{}:undefined,specialLabels46:host?settings.specialLabels46||{}:undefined,command43:cmdView(host,id),prompter57:prompterView57(socket),lab:isLab,neutral:neutralState('player'),neutralSettings:host?neutralConfig():undefined,currencySettings:host?Object.fromEntries([metricById('round'),...metrics()].map(m=>[m.id,visibility39(m)])):undefined,bots:host&&isLab?[...labBots.values()]:undefined,lab40:host&&isLab?labView():undefined,wager:wagerView(socket),roundVisibility:vis,hideRanking:settings.hideRanking!==false,buzzerSound:settings.buzzerSound!==false,chat:chatConfig(),metrics:metricState(host,id),buzzDelayUntil:host?buzzDelayUntil:undefined,scoreHistory:host?scoreHistory.slice(-15).reverse():[]};
+ return {...state,qualification1410:qualificationView1410(host?'host':'player'),ai1410:host?aiHostView1410():undefined,special1410:aiSpecialView1410(host,id),instant147:host?instantView147():undefined,lastBuzz146:lastView146(socket),lastBuzzConfig146:host?(settings.lastBuzzConfig146||lb146.config()):undefined,notes146:host?notes146():undefined,activeLibraryGame146:host?activeLibraryGame146:undefined,gameChoiceEnabled53:host?choiceEnabled53():undefined,gameChoice53:choiceView53(host,id),usedLibrary53:host?[...usedGames53()]:undefined,knowledge48:host&&isLab?knowledgeView48():undefined,bubbleOverlay49:host?settings.bubbleOverlay49||{}:undefined,bubbleOrder51:host?settings.bubbleOrder51||[]:undefined,selectedLibraryGame48:host?profiles.active().settings?.selectedLibraryGame48||'':undefined,counters47:host?counterList47().map(({sequence1414,...counter})=>counter):publicCounters47('players'),links143:host?(settings.links143||[]):undefined,revealSound62:settings.revealSound62||{},roundEndAudience149:host?roundEndAudience149(settings):undefined,volumes47:settings.volumes47||{},soundLinks47:host?settings.soundLinks47||{}:undefined,specialLabels46:host?settings.specialLabels46||{}:undefined,command43:cmdView(host,id),prompter57:prompterView57(socket),lab:isLab,neutral:neutralState('player'),neutralSettings:host?neutralConfig():undefined,currencySettings:host?Object.fromEntries([metricById('round'),...metrics()].map(m=>[m.id,visibility39(m)])):undefined,bots:host&&isLab?[...labBots.values()]:undefined,lab40:host&&isLab?labView():undefined,wager:wagerView(socket),roundVisibility:vis,hideRanking:settings.hideRanking!==false,buzzerSound:settings.buzzerSound!==false,chat:chatConfig(),metrics:metricState(host,id),buzzDelayUntil:host?buzzDelayUntil:undefined,scoreHistory:host?scoreHistory.slice(-15).reverse():[]};
 }
 // Host-only preview uses the same visibility filters as a real player; no session is created.
 function playerPreview145(ids){
@@ -1153,40 +1150,8 @@ function counterSound143(counter,value,active,test){
  const error=result.error||(!config.channels.some(c=>c.id===link?.channel)?'Medienkanal fehlt':!h?'Audio in der Medienzentrale aktivieren.':'');
  if(error){if(test)throw Error(error);return {media143:error,media143Error:true};}
  const items=result.items||[result.item];
- if(items.length>1)h.emit('media1414-sequence',{profile:active,counter:counter.id,steps:[{kind:'play',channel:link.channel,id:items[0].id,ids:items.map(x=>x.id),delay:0,volume:100,parallel:false}]});
- else h.emit('media143-counter',{profile:active,counter:counter.id,channel:link.channel,id:result.item.id,value});
+ h.emit('media143-counter',{profile:active,counter:counter.id,channel:link.channel,id:items[0].id,ids:items.map(x=>x.id),value});
  return {media143:items.map(x=>x.name).join(' → ')};
-}
-// Sequences use the existing media owner and server-side counter trigger.
-function normalizeCounterSequence1414(input,config){
- const out={};for(const trigger of ['up','down','set','reset']){
-  const rows=input?.[trigger]??[];if(!Array.isArray(rows)||rows.length>40)throw Error('Maximal 40 Schritte je Aktion');
-  let group=new Set();out[trigger]=rows.map((r,i)=>{
-   const kind=r?.kind;if(!['auto','play','background','stop-background'].includes(kind))throw Error('Ungültiger Soundschritt');
-   const channel=kind==='auto'?'':kind==='background'||kind==='stop-background'?'background':mediaId54(r.channel);
-   if(channel&&!config.channels.some(c=>c.id===channel))throw Error('Medienkanal fehlt');
-   const id=kind==='play'?mediaId54(r.id):'';
-   if(kind==='play'&&!config.items.some(m=>m.id===id&&['audio','video'].includes(m.type)))throw Error('Medium fehlt');
-   const parallel=i>0&&r.parallel===true;if(!parallel)group=new Set();
-   if(channel&&group.has(channel))throw Error('Gleichzeitige Schritte benötigen unterschiedliche Kanäle');if(channel)group.add(channel);
-   return {kind,channel,id,parallel,delay:mediaNumber54(r.delay??0,0,60),volume:mediaNumber54(r.volume??100,0,400)};
-  });
- }return out;
-}
-function counterSequence1414(counter,value,active,steps,test){
- if(profiles.active().id!==active)return {};
- const config=mediaConfig54(),h=mediaHost54(),resolved=[],warnings=[];let group=new Set();
- for(const step of steps){
-  if(!step.parallel)group=new Set();let r={...step};
-  if(r.kind==='auto'){const match=counterMediaMatch143(config.items,counter.media143,value);if(!match.item){warnings.push(match.error);r={...r,kind:'skip'};}else r={...r,kind:'play',channel:counter.media143.channel,id:match.item.id,...(match.items?.length>1?{ids:match.items.map(x=>x.id)}:{})};}
-  if(r.kind==='play'&&(!config.channels.some(c=>c.id===r.channel)||!config.items.some(m=>m.id===r.id))){warnings.push('Medium oder Kanal fehlt');r.kind='skip';}
-  if(r.kind!=='skip'&&group.has(r.channel)){warnings.push('Gleichzeitige Schritte auf demselben Kanal');r.kind='skip';}
-  if(r.kind!=='skip')group.add(r.channel);resolved.push(r);
- }
- if(!h){const error='Audio in der Medienzentrale aktivieren.';if(test)throw Error(error);return {media143:error,media143Error:true};}
- if(test&&warnings.length)throw Error(warnings.join(' · '));
- h.emit('media1414-sequence',{profile:active,counter:counter.id,steps:resolved});
- return {media143:'Soundsequenz · '+resolved.filter(r=>r.kind!=='skip').length+' Schritte'+(warnings.length?' · '+warnings.join(' · '):''),media143Error:!!warnings.length};
 }
 function normalizeLink143(p){
  const target=p.target||{},kind=target.kind;if(!['panel','tab'].includes(kind))throw Error('Ungültiges Linkziel');
