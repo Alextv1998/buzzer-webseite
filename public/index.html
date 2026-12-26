@@ -485,7 +485,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
         <section class="dash-card" data-card="settings" data-size="medium">
           <div class="dash-head"><h3>⚙️ Einstellungen</h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
           <div class="controls"><button id="currency40Open">Punktesichtbarkeit</button></div><div class="points-panel"><label for="pointValue">Punkte pro Klick:</label><input id="pointValue" class="inline-input" type="number" min="0" max="9999" step="1" value="1"><button id="setPointValue" class="small-button">Übernehmen</button><span class="small" id="pointValueSaved">Gespeichert: 1</span></div>
-          <div class="points-panel"><label for="earlyPenalty">Frühstart-Sperre:</label><input id="earlyPenalty" class="inline-input" type="number" min="0" max="60" step="0.5" value="0"><span>Sek.</span><button id="setEarlyPenalty" class="small-button">Übernehmen</button><span class="small" id="earlyPenaltySaved">0 Sekunden</span></div>
+          <div class="points-panel"><label><input id="earlyEnabled1417" type="checkbox" checked> Zu frühes Buzzern erfassen</label></div><div class="points-panel"><label for="earlyPenalty">Frühstart-Sperre:</label><input id="earlyPenalty" class="inline-input" type="number" min="0" max="60" step="0.5" value="0"><span>Sek.</span><button id="setEarlyPenalty" class="small-button">Übernehmen</button><span class="small" id="earlyPenaltySaved">0 Sekunden</span></div>
         
         <h4>Spieleranzeige</h4>
           <label class="message-target"><input id="showPlayerBuzzDetails" type="checkbox"><span class="target-stack"><strong>Buzz-Reihenfolge bei Spielern anzeigen</strong><span class="small">Zeigt Zeiten und Abstand zum Schnellsten wie in der Host-Ansicht.</span></span></label>
@@ -1263,7 +1263,9 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
     document.addEventListener('keydown', (e) => {
       if (e.code !== 'Space' || e.repeat || state.prompter57 || role !== 'player' || playerView.classList.contains('hidden')) return;
       const tag = document.activeElement?.tagName;
-      if (['INPUT','TEXTAREA','SELECT','BUTTON'].includes(tag)|| (quizState&&quizState.mode!=='buzzer')) return;
+      if (['INPUT','TEXTAREA','SELECT','BUTTON'].includes(tag)) return;
+      if(quizState?.mode==='multi'&&quizState.open&&quizState.step?.mode==='buzzer'){e.preventDefault();qcall('multi-buzz1417',{id:quizState.id,stage:quizState.index});return;}
+      if(quizState&&quizState.mode!=='buzzer')return;
       e.preventDefault();
       buzz();
     });
@@ -1360,6 +1362,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
     new MutationObserver(scheduleStudioFrames61).observe($('hostView'),{attributes:true,attributeFilter:['class']});
     $('hiddenPanelSelect').onchange = () => { $('restorePanel').disabled = layoutLocked||!$('hiddenPanelSelect').value; };
     $('setPointValue').onclick = () => socket.emit('host-set-point-value', $('pointValue').value);
+    $('earlyEnabled1417').onchange=()=>socket.emit('host-set-early-enabled1417',$('earlyEnabled1417').checked);
     $('setEarlyPenalty').onclick = () => socket.emit('host-set-early-penalty', $('earlyPenalty').value);
     $('saveAnswerTimer').onclick = () => socket.emit('host-set-answer-timer', { enabled: $('answerTimerEnabled').checked, seconds: $('answerTimerSeconds').value });
     $('answerTimerEnabled').addEventListener('change', () => socket.emit('host-set-answer-timer', { enabled: $('answerTimerEnabled').checked, seconds: $('answerTimerSeconds').value }));
@@ -1628,6 +1631,13 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
     const qModes={sort:'Sortieren',buzzer:'Buzzer',single:'Multiple Choice',multiple:'Mehrfachauswahl',text:'Freitext',number:'Zahleneingabe',manual:'Mündlich',drawing:'Handschrift / Zeichnung',hybrid:'Freitext oder Zeichnung',writebuzz:'Schreiben & Buzzern',multi:'Mehrstufige Aufgabe',wander:'Die wandernde Frage','hidden-question':'Die versteckte Frage',prompter:'Teleprompter',lastbuzz:'Last Buzz'};
     $('quizNew').onclick=()=>openTaskEditor();$('quizEdit43Btn').onclick=()=>quizState?.open&&openTaskEditor(quizState);
     function playNextQuestion51(){ensureAudio();socket.emit('host-play-sound',{sound:'nextQuestion',share:$('soundSharePlayers').checked});}
+    function mcPresets1417(parent,apply,read){
+      const built=[['Ja / Nein',['Ja','Nein']],['Richtig / Falsch',['Richtig','Falsch']],['Wahr / Falsch',['Wahr','Falsch']]];for(let n=2;n<=8;n++){built.push(['A – '+String.fromCharCode(64+n),Array.from({length:n},(_,i)=>String.fromCharCode(65+i))],['1 – '+n,Array.from({length:n},(_,i)=>String(i+1))]);}
+      const storage='showlex-mc-presets1417-'+(profileId||'default');let custom=[];try{custom=JSON.parse(localStorage.getItem(storage)||'[]');if(!Array.isArray(custom))custom=[];}catch{}
+      const row=qel('div',undefined,parent),select=qel('select',undefined,row);function draw(){select.replaceChildren();select.add(new Option('Antwortvorlage auswählen',''));[...built,...custom].forEach(([name],i)=>select.add(new Option(name,String(i))));}draw();
+      select.onchange=()=>{if(select.value!=='')apply([...built,...custom][Number(select.value)][1]);};
+      const persist=()=>{try{localStorage.setItem(storage,JSON.stringify(custom));}catch{}draw();};qb(row,'Als Vorlage speichern',()=>{const values=read().map(x=>x.trim()).filter(Boolean);if(values.length<2||values.length>8)return alert('2 bis 8 Antworten erforderlich');const name=prompt('Vorlagenname');if(!name?.trim())return;custom=custom.filter(x=>x[0]!==name.trim());custom.push([name.trim(),values]);persist();});qb(row,'Eigene Vorlage löschen',()=>{const i=Number(select.value)-built.length;if(select.value!==''&&i>=0&&confirm('Vorlage löschen?')){custom.splice(i,1);persist();}});
+    }
     function openTaskEditor(edit=null,queued=null,prepare=false){if(edit?.mode==='sort'||queued?.task?.mode==='sort'||!edit&&!queued&&lastQuizMode==='sort')return window.openSortEditor1410(edit,queued,prepare);
       if(!edit&&!queued&&!prepare&&['multi','wander','hidden-question','prompter','lastbuzz'].includes(lastQuizMode)){openSpecialEditor(lastQuizMode);return;}
       const existing=document.querySelector('dialog.task-editor[open]');if(existing){existing.focus();return;}const d=qel('dialog',undefined,document.body);const f=qel('form',undefined,d);d.className='task-editor';qel('h3',edit?'Aufgabe bearbeiten':queued?'Vorbereitete Aufgabe bearbeiten':'Neue Aufgabe',f);if(!edit&&!queued)qb(f,'🔊 Nächste Fragenrunde',playNextQuestion51);
@@ -1641,6 +1651,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
       const targetLanguage=field(f,'Zielsprache (bei Übersetzung)','input');targetLanguage.parentElement.hidden=true;requirement.onchange=()=>targetLanguage.parentElement.hidden=!requirement.value.includes('Sprache übersetzen');
       qel('p','Antworten · richtige Lösung optional markieren',choices);const rows=qel('div',undefined,choices);const entries=[];
       for(let i=0;i<8;i++){const row=qel('div',undefined,rows);row.className='task-choice';qel('strong',String.fromCharCode(65+i),row);const input=qel('input',undefined,row);input.placeholder='Antwort '+String.fromCharCode(65+i);input.maxLength=200;const mark=qel('input',undefined,row);mark.type='checkbox';mark.setAttribute('aria-label','Antwort '+String.fromCharCode(65+i)+' richtig');mark.onchange=()=>{if(['single','buzzer'].includes(mode.value)&&mark.checked)entries.forEach(x=>{if(x.mark!==mark)x.mark.checked=false;});};entries.push({row,input,mark});}
+      mcPresets1417(choices,values=>{if(count.disabled&&values.length!==Number(count.value))return alert('Anzahl der vorhandenen Antworten beibehalten');count.value=String(values.length);entries.forEach((x,i)=>{x.input.value=values[i]||'';x.mark.checked=false;});refresh();},()=>entries.slice(0,Number(count.value)).map(x=>x.input.value));
       const key=field(f,'Richtige Lösung (optional)','input');const grading=field(f,'Wertung der Mehrfachauswahl','select');grading.add(new Option('Nur vollständig richtige Auswahl erhält Punkte','all'));grading.add(new Option('Punkte pro richtiger Antwort','partial'));const scoring=qel('div',undefined,f);scoring.className='task-scoring';const right=field(scoring,'Punkte richtig','input','1'),wrong=field(scoring,'Punkte falsch','input','0');right.type=wrong.type='number';right.required=wrong.required=true;
       const toggle=(parent,text,checked)=>{const l=qel('label',undefined,parent);l.className='task-toggle';const c=qel('input',undefined,l);c.type='checkbox';c.checked=checked;qel('span',text,l);return c;};
       const range=toggle(f,'Zahlenbereiche erlauben',false);const rule=field(f,'Bereichswertung','select');for(const [v,t] of [['exact','Exakt'],['inside','Vollständig innerhalb'],['overlap','Überschneidung']])rule.add(new Option(t,v));const help=qel('p','',f);const estimate=field(f,'Schätzfrage-Wertung','select');for(const [v,t] of [['off','Keine Schätzfrage'],['display','Nur Differenz anzeigen'],['winner','Geringste Differenz gewinnt'],['ranking','Platzierungswertung'],['tolerance','Toleranzbereich'],['difference','Differenzabzug']])estimate.add(new Option(t,v));const estimateHelp=qel('p','',f);const tolerance=field(f,'Maximale Abweichung','input','10');tolerance.type='number';tolerance.min='0';tolerance.step='any';const ranking=field(f,'Punkte je Platz (mit Semikolon trennen)','input','10;5;3');const start=field(f,'Startguthaben (für neue Spieler / Reset)','input',String(quizState?.balanceConfig?.start??100));start.type='number';start.min='0';start.step='any';const negative=toggle(f,'Negatives Guthaben erlauben',quizState?.balanceConfig?.negative??false);const change=toggle(f,'Änderungen bis zum Schließen erlauben',false);qel('p','Antwortfreigabe',f);const all=toggle(f,'Alle Spieler automatisch freigeben',true);const targetBox=qel('div',undefined,f);const targets=state.players.map(p=>[p.id,toggle(targetBox,p.name,true)]);qb(targetBox,'Alle abwählen (manuelle Freigabe)',()=>targets.forEach(x=>x[1].checked=false));all.onchange=()=>{targetBox.hidden=all.checked;};targetBox.hidden=true;
@@ -1790,6 +1801,7 @@ let drawingZoom=null, liveDrawings=new Map();
         $('playerCount').textContent = state.players.length;
         $('pointValue').value = state.pointValue;
         $('pointValueSaved').textContent = `Gespeichert: ${formatNumber(state.pointValue)} Punkte`;
+        $('earlyEnabled1417').checked=state.earlyBuzzEnabled1417!==false; $('earlyPenalty').disabled=$('setEarlyPenalty').disabled=!$('earlyEnabled1417').checked;
         $('earlyPenalty').value = state.earlyBuzzPenaltySeconds;
         $('earlyPenaltySaved').textContent = `Gespeichert: ${formatNumber(state.earlyBuzzPenaltySeconds)} Sekunden`;
         $('showPlayerBuzzDetails').checked = !!state.showPlayerBuzzDetails;
@@ -2063,7 +2075,7 @@ $('libraryGamePicker').onchange=()=>selectLibraryGame48($('libraryGamePicker').v
 $('libraryGameActivate').onclick=()=>activateLibraryGame(libraryGames.find(g=>g.id===$('libraryGamePicker').value));
 let selectedLibrarySig48;
 socket.on('state',s=>{if(role==='host'&&selectedLibrarySig48!==s.selectedLibraryGame48){selectedLibrarySig48=s.selectedLibraryGame48;refreshGamePicker();}});
-socket.on('library-game-activated48',g=>{if(role!=='host')return;$('currentGameName').value=g.name;$('currentGameRules').value=g.rules;libraryUsed.add(g.id);document.querySelector('#gameLibrary .library-results')?.replaceChildren();if(g.answerMode&&qModes[g.answerMode])lastQuizMode=g.answerMode;if(g.answerMode==='lastbuzz')window.openLastBuzz146?.();markSelectedGame48();});
+let activeLibraryGameId1417='';socket.on('library-game-activated48',g=>{if(role!=='host')return;activeLibraryGameId1417=g.id;$('currentGameName').value=g.name;$('currentGameRules').value=g.rules;libraryUsed.add(g.id);document.querySelector('#gameLibrary .library-results')?.replaceChildren();if(g.answerMode&&qModes[g.answerMode])lastQuizMode=g.answerMode;if(g.answerMode==='lastbuzz')window.openLastBuzz146?.();markSelectedGame48();});
 async function loadLibrary(){try{const r=await rpc('host-library-get');libraryGames=r.games;libraryUsed.clear();(state.usedLibrary53||[]).forEach(id=>libraryUsed.add(id));paintLibrary();refreshGamePicker();}catch(e){alert(e.message);}}
 function offerDialog53(groupDefault='',excludeDefault=true){
  if(!state.gameChoiceEnabled53)return;
@@ -2195,23 +2207,24 @@ function renderHiddenPlayer(){
 socket.on('special-state',v=>{if(!sessionReady&&role!==null)return;specialView=v;renderHiddenHost();renderQuiz();if(role==='host'&&dashboardInitialized)syncAllMirrors();});
 setInterval(()=>{if(specialView?.phase==='select'){const h=$('hiddenHostTime'),p=$('hiddenPlayerTime');if(h)h.textContent='Anführerphase – '+specialRemaining()+' s';if(p&&!specialView.own?.locked)p.textContent=specialRemaining()+' s';}},250);
 
-const stagedModes={sort:'Sortieren',single:'Multiple Choice',multiple:'Mehrfachauswahl',text:'Freitext',number:'Zahleneingabe',drawing:'Handschrift / Zeichnung',hybrid:'Freitext oder Zeichnung',writebuzz:'Schreiben & Buzzern (Einlogg-Reihenfolge)'};
+const stagedModes={buzzer:'Buzzer',manual:'Mündlich',sort:'Sortieren',single:'Multiple Choice',multiple:'Mehrfachauswahl',text:'Freitext',number:'Zahleneingabe',drawing:'Handschrift / Zeichnung',hybrid:'Freitext oder Zeichnung',writebuzz:'Schreiben & Buzzern (Einlogg-Reihenfolge)'};
 function openMultiEditor(){
+ const configured=(libraryGames.find(g=>g.id===activeLibraryGameId1417)?.stageModes146||[]).filter(m=>Object.hasOwn(stagedModes,m)).slice(0,8);
  const x=advancedDialog('Mehrstufige Aufgabe');if(!x)return;const {d,f}=x;qb(f,'🔊 Nächste Fragenrunde',playNextQuestion51);
  const title=advancedField(f,'Aufgabentitel','input','Mehrstufige Aufgabe');const body=qel('div',undefined,f);let rows=[];
- function add(){
+ function add(initial='text'){
   if(rows.length>=8)return;
   const row=qel('section',undefined,body);row.className='special-row special-form';const head=qel('h4','Stufe',row);
-  const type=advancedField(row,'Antwortsystem','select');for(const [v,t] of Object.entries(stagedModes))type.add(new Option(t,v));type.value='text';
+  const type=advancedField(row,'Antwortsystem','select');for(const [v,t] of Object.entries(stagedModes))type.add(new Option(t,v));type.value=initial;
   const prompt=advancedField(row,'Frage / Anweisung (optional)','textarea');prompt.required=false;
-  const options=advancedField(row,'Antwortmöglichkeiten (eine pro Zeile; Sortieren: richtige Reihenfolge)','textarea');const sortStage=window.sortStageFields1410?.(row);
+  const options=advancedField(row,'Antwortmöglichkeiten (eine pro Zeile; Sortieren: richtige Reihenfolge)','textarea');const presetBox=qel('div',undefined,row);mcPresets1417(presetBox,v=>options.value=v.join('\n'),()=>options.value.split('\n'));const sortStage=window.sortStageFields1410?.(row);
   const key=advancedField(row,'Lösung (optional; bei Auswahl Nummern ab 1 mit Semikolon trennen)');
   const scoring=qel('div',undefined,row);scoring.className='task-scoring';
   const right=advancedField(scoring,'Richtig','input','1'),wrong=advancedField(scoring,'Falsch','input','0');right.type=wrong.type='number';right.required=wrong.required=true;right.step=wrong.step='any';
-  const refresh=()=>{options.parentElement.hidden=!['single','multiple'].includes(type.value);sortStage?.setHidden(type.value!=='sort');options.required=!options.parentElement.hidden;key.parentElement.hidden=['drawing','sort'].includes(type.value);};type.onchange=refresh;refresh();
+  const refresh=()=>{options.parentElement.hidden=!['single','multiple'].includes(type.value);sortStage?.setHidden(type.value!=='sort');presetBox.hidden=options.parentElement.hidden;options.required=!options.parentElement.hidden;key.parentElement.hidden=['drawing','sort','manual','buzzer'].includes(type.value);};type.onchange=refresh;refresh();
   const entry={row,head,type,prompt,options,key,right,wrong,sortStage};rows.push(entry);qb(row,'Stufe entfernen',()=>{if(rows.length<=2)return alert('Mindestens zwei Stufen erforderlich.');rows=rows.filter(v=>v!==entry);row.remove();renumber();});renumber();
  }
- const renumber=()=>rows.forEach((v,i)=>v.head.textContent='Stufe '+(i+1));add();add();qb(f,'+ Antwortstufe hinzufügen',add);
+ const renumber=()=>rows.forEach((v,i)=>v.head.textContent='Stufe '+(i+1));if(configured.length>=2)configured.forEach(m=>add(m));else{add(configured[0]||'text');add();}qb(f,'+ Antwortstufe hinzufügen',()=>add());
  const targets=chosenTargets(f);const save=qel('button','Aufgabe starten',f);save.type='submit';qb(f,'Abbrechen',()=>d.close());f.onsubmit=async e=>{
   e.preventDefault();let steps;
   try{steps=rows.map(v=>{const mode=v.type.value,options=['sort','single','multiple'].includes(mode)?v.options.value.split('\n').map(s=>s.trim()).filter(Boolean):[],k=v.key.value.trim();let key=null;
@@ -2231,6 +2244,8 @@ function renderMultiPlayer(q){
  for(const [i,a] of q.ownSteps.entries()){const box=qel('details',undefined,root);box.className='special-history';qel('summary','Stufe '+(i+1)+' · Eingeloggt'+(a.award!==undefined?' · '+a.award+' Pkt.':''),box);qel('p',a.question,box);if(isDrawing(a.value))drawingPreview(box,a.value,false);else qel('p',stepText(a,a.value),box);}
  if(!q.open){qel('p','Antwortzeit beendet.',root);return;}if(!q.eligible){qel('p','Du bist für diese Aufgabe nicht freigegeben.',root);return;}if(!q.step){qel('p','Alle Antworten sind eingeloggt!',root);return;}
  const step=q.step;qel('h3','Stufe '+(q.index+1)+': '+step.question,root);
+ if(step.mode==='manual'){qel('p','Antworte mündlich. Der Host gibt die nächste Stufe frei.',root);return;}
+ if(step.mode==='buzzer'){const b=qb(root,q.buzzPosition?'Buzzerplatz '+q.buzzPosition:'BUZZERN',()=>qcall('multi-buzz1417',{id:q.id,stage:q.index}));b.disabled=!!q.buzzPosition;b.className='quiz-option';return;}
  const id=q.id+':'+q.index;if(multiDraft?.id!==id)multiDraft={id,noLive:true,value:undefined,history:[]};
  const draft=multiDraft;let read,valid,answerInput;
  if(step.mode==='sort'){const list=window.sortList1410(root,step.sort1410?.items||step.options.map(label=>({label,type:'text'})),draft.value,true,v=>draft.value=v);read=list.read;valid=list.valid;}else if(step.mode==='single'||step.mode==='multiple'){
@@ -2256,6 +2271,7 @@ function renderMultiHost(q){
   const rows=q.targets.map(id=>({id,a:q.all.find(x=>x.id===id)?.answers[i]}));if(step.mode==='writebuzz')rows.sort((a,b)=>(a.a?.at??Infinity)-(b.a?.at??Infinity));
   for(const entry of rows){const row=qel('div',undefined,section);row.className='quiz-host-row';const name=state.players.find(p=>p.id===entry.id)?.name||'Spieler',a=entry.a;qel('span',name+': '+(a?stepText(step,a.value)+(a.award===undefined?'':' · '+a.award+' Pkt.'):'Noch keine Antwort'),row);
    if(a&&isDrawing(a.value)){if(a.graded!==undefined){const d=qel('details',undefined,row);qel('summary','Zeichnung anzeigen',d);drawingPreview(d,a.value,true,name);}else drawingPreview(row,a.value,true,name);}
+   if(q.open&&!a&&['buzzer','manual'].includes(step.mode)&&(q.all.find(x=>x.id===entry.id)?.answers.length||0)===i){const queue=q.liveQueues?.[i]||[];if(step.mode==='buzzer')qel('small',queue.includes(entry.id)?'Buzzerplatz '+(queue.indexOf(entry.id)+1):'Wartet auf Buzz',row);if(step.mode==='manual'||queue[0]===entry.id){qb(row,'Richtig',()=>action('live-grade',{stage:i,target:entry.id,correct:true}));qb(row,'Falsch',()=>action('live-grade',{stage:i,target:entry.id,correct:false}));}qb(row,'Überspringen',()=>action('live-grade',{stage:i,target:entry.id,skip:true}));}
    if(a&&!q.open){qb(row,'Richtig ('+step.points.right+')',()=>action('grade',{target:entry.id,stage:i,correct:true}));qb(row,'Falsch ('+step.points.wrong+')',()=>action('grade',{target:entry.id,stage:i,correct:false}));}
   }
  }
@@ -4895,5 +4911,5 @@ document.addEventListener('dragstart',e=>{const b=e.target.closest('[data-answer
 document.addEventListener('dragover',e=>{const t=e.target.closest('[data-answer-key50]');if(!answerDrag50||!t||t.closest('.dash-card')!==answerDrag50.card||panelTabLocked46(answerDrag50.card))return;e.preventDefault();e.dataTransfer.dropEffect='move';const r=t.getBoundingClientRect();const after=e.clientY>r.top+r.height/2;for(const x of answerDrag50.card.querySelectorAll('.answer-drop-before50,.answer-drop-after50'))x.classList.remove('answer-drop-before50','answer-drop-after50');t.classList.add(after?'answer-drop-after50':'answer-drop-before50');},true);
 document.addEventListener('drop',e=>{const t=e.target.closest('[data-answer-key50]');if(!answerDrag50||!t||t.closest('.dash-card')!==answerDrag50.card)return;e.preventDefault();const {card,key}=answerDrag50,r=t.getBoundingClientRect();answerDrag50=null;for(const x of card.querySelectorAll('.answer-drop-before50,.answer-drop-after50'))x.classList.remove('answer-drop-before50','answer-drop-after50');if(!panelTabLocked46(card))changeAnswerLayout50(key,'drop',t.dataset.answerKey50,e.clientY>r.top+r.height/2);},true);
 document.addEventListener('dragend',()=>{answerDrag50=null;for(const x of document.querySelectorAll('.answer-drop-before50,.answer-drop-after50'))x.classList.remove('answer-drop-before50','answer-drop-after50');},true);
-</script><script src="qualification1410-host.js?v=1.4.10-qual"></script><script src="host43.js?v=1.4.11"></script><script src="host39.js?v=1.4.12"></script><script src="effects1413.js?v=1.4.13"></script><script src="media54.js?v=1.4.16"></script><script src="prompter57.js?v=1.4.10"></script><script src="links143.js?v=1.4.10"></script><script src="live148.js?v=1.4.10"></script><script src="regie145.js?v=1.4.16"></script><script src="showlex146.js?v=1.4.10-sort"></script><script src="instant147.js?v=1.4.13"></script><link rel="stylesheet" href="instant147.css?v=1.4.10"><link rel="stylesheet" href="showlex146.css?v=1.4.10"><link rel="stylesheet" href="regie145.css?v=1.4.10"><script>for(const [a,b] of [["quickNew140","quizNew"],["quickMulti140","multiNew"],["quickEdit140","quizEdit43Btn"]]){$(a).onclick=()=>$(b).click();} $("quickEdit140").disabled=$("quizEdit43Btn").disabled;</script><script src="ai1410-ui.js?v=1.4.10"></script><link rel="stylesheet" href="ai1410.css?v=1.4.10"><script src="sort1410-ui.js?v=1.4.10-sort"></script><link rel="stylesheet" href="sort1410.css?v=1.4.10-sort"><section id="yt1413Output" hidden style="position:fixed;right:80px;bottom:18px;width:min(460px,calc(100vw - 100px));z-index:2100;background:#202938;border-radius:12px;padding:8px"></section><script src="youtube1413.js?v=1.4.13"></script></body>
+</script><script src="qualification1410-host.js?v=1.4.10-qual"></script><script src="host43.js?v=1.4.11"></script><script src="host39.js?v=1.4.12"></script><script src="effects1413.js?v=1.4.13"></script><script src="media54.js?v=1.4.17"></script><script src="prompter57.js?v=1.4.10"></script><script src="links143.js?v=1.4.10"></script><script src="live148.js?v=1.4.10"></script><script src="regie145.js?v=1.4.17"></script><script src="showlex146.js?v=1.4.10-sort"></script><script src="instant147.js?v=1.4.13"></script><link rel="stylesheet" href="instant147.css?v=1.4.10"><link rel="stylesheet" href="showlex146.css?v=1.4.10"><link rel="stylesheet" href="regie145.css?v=1.4.10"><script>for(const [a,b] of [["quickNew140","quizNew"],["quickMulti140","multiNew"],["quickEdit140","quizEdit43Btn"]]){$(a).onclick=()=>$(b).click();} $("quickEdit140").disabled=$("quizEdit43Btn").disabled;</script><script src="ai1410-ui.js?v=1.4.10"></script><link rel="stylesheet" href="ai1410.css?v=1.4.10"><script src="sort1410-ui.js?v=1.4.10-sort"></script><link rel="stylesheet" href="sort1410.css?v=1.4.10-sort"><section id="yt1413Output" hidden style="position:fixed;right:80px;bottom:18px;width:min(460px,calc(100vw - 100px));z-index:2100;background:#202938;border-radius:12px;padding:8px"></section><script src="youtube1413.js?v=1.4.13"></script></body>
 </html>

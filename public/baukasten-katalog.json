@@ -2080,6 +2080,33 @@
       "label": "Alle SL-Medien stoppen",
       "fields": [],
       "manual": false
+    },
+    {
+      "group": "📺 Broadcast-Studio",
+      "id": "studio1417-scene",
+      "label": "OBS-Szene wählen (Vorlagen-ID, auto oder Phasenname)",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Szene (auto, pause, ranking, finale, mode-buzzer, Layout-ID)",
+          "type": "text",
+          "default": "auto"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "📺 Broadcast-Studio",
+      "id": "studio1417-enabled",
+      "label": "Automatische Regie aktivieren/deaktivieren",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Einstellung",
+          "type": "toggle"
+        }
+      ],
+      "manual": false
     }
   ],
   "triggers": [
