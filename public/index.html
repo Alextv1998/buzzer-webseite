@@ -384,7 +384,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
 #playerView #media55Notice{margin:0;color:#fbbf24}
 #playerView #media55Notice:empty{display:none}
 @media(max-width:540px){#playerView .player-header1416{gap:12px;padding-bottom:14px}#playerView .player-identity1416 #helloPlayer{flex-basis:140px}#playerView .player-music1416{max-width:none;padding:10px 12px}#playerView .player-volume1416{gap:8px}}
-</style></head>
+</style><style>#earlyBuzzOverview1420[hidden],[data-mirror-target="earlyBuzzOverview1420"][hidden]{display:none!important}</style></head>
 <body>
   <main class="wrap">
     <div class="brand-title">SHOWLEX</div><small id="brandVersion">Version wird geladen …</small><div id="connectionNotice" role="status" hidden></div>
@@ -475,17 +475,18 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
         <section class="dash-card" data-card="round" data-size="medium">
           <div class="dash-head"><h3>🔴 Buzzersteuerung</h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
           <div class="controls"><button id="startRound" class="host-start">Runde starten</button><button id="closeRound" class="host-close">Buzzer sperren</button><button id="resetRound" class="host-reset">Zurücksetzen</button></div>
+          <div class="points-panel"><label><input id="earlyEnabled1417" type="checkbox" checked> Zu frühes Buzzern erfassen</label></div><div class="points-panel"><label for="earlyPenalty">Frühstart-Sperre:</label><input id="earlyPenalty" class="inline-input" type="number" min="0" max="60" step="0.5" value="0"><span>Sek.</span><button id="setEarlyPenalty" class="small-button">Übernehmen</button><span class="small" id="earlyPenaltySaved">0 Sekunden</span></div>
           <div id="hostStatus" class="status closed">Runde ist geschlossen</div><h4>Buzz-Reihenfolge</h4><div class="desktop-table"><table><thead><tr><th>Platz</th><th>Spieler</th><th>Zeit</th><th>Abstand zu #1</th></tr></thead><tbody id="buzzTable"></tbody></table></div>
           <p class="small">Die Zeit wird serverseitig gemessen und in Sekunden angezeigt.</p>
-        <h4>Zu früh gebuzzert</h4>
-          <div class="desktop-table"><table><thead><tr><th>Spieler</th><th>Status</th></tr></thead><tbody id="earlyBuzzTable"></tbody></table></div>
+        <div id="earlyBuzzOverview1420"><h4>Zu früh gebuzzert</h4>
+          <div class="desktop-table"><table><thead><tr><th>Spieler</th><th>Status</th></tr></thead><tbody id="earlyBuzzTable"></tbody></table></div></div>
         <div class="controls"><button id="wrongBuzz" class="host-reset" disabled>Antwort falsch</button><button id="wrongBuzzDelay" class="host-close" disabled>Antwort falsch &amp; Delay</button></div><div id="buzzDelayStatus" class="small"></div><h4>Individuelle Spielersperren</h4><div id="individualBuzzLocks" class="buzz-lock-grid"></div><button onclick="unlockAllBuzzers()">Alle Spieler entsperren</button>
         </section>
 
         <section class="dash-card" data-card="settings" data-size="medium">
           <div class="dash-head"><h3>⚙️ Einstellungen</h3><div class="dash-tools"><button class="size-btn" title="Größe ändern">↔</button><span class="drag-handle" title="Verschieben">⠿</span></div></div>
           <div class="controls"><button id="currency40Open">Punktesichtbarkeit</button></div><div class="points-panel"><label for="pointValue">Punkte pro Klick:</label><input id="pointValue" class="inline-input" type="number" min="0" max="9999" step="1" value="1"><button id="setPointValue" class="small-button">Übernehmen</button><span class="small" id="pointValueSaved">Gespeichert: 1</span></div>
-          <div class="points-panel"><label><input id="earlyEnabled1417" type="checkbox" checked> Zu frühes Buzzern erfassen</label></div><div class="points-panel"><label for="earlyPenalty">Frühstart-Sperre:</label><input id="earlyPenalty" class="inline-input" type="number" min="0" max="60" step="0.5" value="0"><span>Sek.</span><button id="setEarlyPenalty" class="small-button">Übernehmen</button><span class="small" id="earlyPenaltySaved">0 Sekunden</span></div>
+
         
         <h4>Spieleranzeige</h4>
           <label class="message-target"><input id="showPlayerBuzzDetails" type="checkbox"><span class="target-stack"><strong>Buzz-Reihenfolge bei Spielern anzeigen</strong><span class="small">Zeigt Zeiten und Abstand zum Schnellsten wie in der Host-Ansicht.</span></span></label>
@@ -1242,6 +1243,13 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
     function buzz() {
       if(state.prompter57)return;
       if (role !== 'player' || buzzPending || (specialView?.own&&['select','locked','ready'].includes(specialView.phase)) || !sessionReady || !socket.connected || (quizState&&(!quizState.open||!quizState.eligible))) return;
+      if(quizState?.mode==='multi'){
+        const q=quizState,me=state.players.find(p=>p.id===playerSocketId);
+        if(q.step?.mode!=='buzzer'||q.waiting1420||q.buzzPosition||!me||isBuzzerManuallyLocked(me))return;
+        ensureAudio();buzzPending=true;const button=$('buzzer');button.classList.add('keyboard-pressed');paintMultiBuzzer1420(q);
+        setTimeout(()=>button.classList.remove('keyboard-pressed'),100);
+        qcall('multi-buzz1417',{id:q.id,stage:q.index}).finally(()=>{buzzPending=false;if(quizState?.mode==='multi')paintMultiBuzzer1420(quizState);});return;
+      }
       const myBuzz = state.buzzes.find(b => b.socketId === playerSocketId);
       if (myBuzz) return;
       const me = state.players.find(p => p.id === playerSocketId);
@@ -1264,7 +1272,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
       if (e.code !== 'Space' || e.repeat || state.prompter57 || role !== 'player' || playerView.classList.contains('hidden')) return;
       const tag = document.activeElement?.tagName;
       if (['INPUT','TEXTAREA','SELECT','BUTTON'].includes(tag)) return;
-      if(quizState?.mode==='multi'&&quizState.open&&quizState.step?.mode==='buzzer'){e.preventDefault();qcall('multi-buzz1417',{id:quizState.id,stage:quizState.index});return;}
+      if(quizState?.mode==='multi'&&quizState.open&&quizState.step?.mode==='buzzer'){e.preventDefault();buzz();return;}
       if(quizState&&quizState.mode!=='buzzer')return;
       e.preventDefault();
       buzz();
@@ -1789,6 +1797,7 @@ let drawingZoom=null, liveDrawings=new Map();
           $('playerResult').textContent = me ? playerSummary(me) : '';
         }
         if(quizState&&quizState.mode!=='buzzer') $('playerResult').textContent=me?playerSummary(me):'';if(!sessionReady||!socket.connected||!me||(quizState?.mode==='buzzer'&&(!quizState.open||!quizState.eligible))){buzzer.disabled=true;if(quizState?.mode==='buzzer'&&!quizState.eligible)status.textContent='Du bist bei dieser Frage nicht zum Buzzern freigegeben.';}
+        if(quizState?.mode==='multi')paintMultiBuzzer1420(quizState);
       }
       if (role === 'host') {
         $('roundScoreVisibility').value=state.roundVisibility||'all';
@@ -1801,7 +1810,7 @@ let drawingZoom=null, liveDrawings=new Map();
         $('playerCount').textContent = state.players.length;
         $('pointValue').value = state.pointValue;
         $('pointValueSaved').textContent = `Gespeichert: ${formatNumber(state.pointValue)} Punkte`;
-        $('earlyEnabled1417').checked=state.earlyBuzzEnabled1417!==false; $('earlyPenalty').disabled=$('setEarlyPenalty').disabled=!$('earlyEnabled1417').checked;
+        $('earlyEnabled1417').checked=state.earlyBuzzEnabled1417!==false; $('earlyPenalty').disabled=$('setEarlyPenalty').disabled=!$('earlyEnabled1417').checked; $('earlyBuzzOverview1420').hidden=!$('earlyEnabled1417').checked;
         $('earlyPenalty').value = state.earlyBuzzPenaltySeconds;
         $('earlyPenaltySaved').textContent = `Gespeichert: ${formatNumber(state.earlyBuzzPenaltySeconds)} Sekunden`;
         $('showPlayerBuzzDetails').checked = !!state.showPlayerBuzzDetails;
@@ -2211,7 +2220,7 @@ const stagedModes={buzzer:'Buzzer',manual:'Mündlich',sort:'Sortieren',single:'M
 function openMultiEditor(){
  const configured=(libraryGames.find(g=>g.id===activeLibraryGameId1417)?.stageModes146||[]).filter(m=>Object.hasOwn(stagedModes,m)).slice(0,8);
  const x=advancedDialog('Mehrstufige Aufgabe');if(!x)return;const {d,f}=x;qb(f,'🔊 Nächste Fragenrunde',playNextQuestion51);
- const title=advancedField(f,'Aufgabentitel','input','Mehrstufige Aufgabe');const body=qel('div',undefined,f);let rows=[];
+ const title=advancedField(f,'Aufgabentitel','input','Mehrstufige Aufgabe');const advance=advancedField(f,'Wechsel zur nächsten Stufe','select');for(const [v,t] of [['individual','Individuell – sofort weiter'],['together','Gemeinsam – sobald alle fertig sind'],['manual','Gemeinsam – Host gibt frei']])advance.add(new Option(t,v));const body=qel('div',undefined,f);let rows=[];
  function add(initial='text'){
   if(rows.length>=8)return;
   const row=qel('section',undefined,body);row.className='special-row special-form';const head=qel('h4','Stufe',row);
@@ -2231,21 +2240,25 @@ function openMultiEditor(){
    if(k&&mode!=='drawing'){if(mode==='single'||mode==='multiple'){const vals=k.split(';').map(x=>Number(x.trim())-1);if(vals.some(i=>!Number.isInteger(i)||i<0||i>=options.length)||(mode==='single'&&vals.length!==1))throw Error('Lösung als gültige Antwortnummer(n) eingeben.');key=mode==='single'?vals[0]:vals;}else if(mode==='number'){key=Number(k.replace(',','.'));if(!Number.isFinite(key))throw Error('Ungültige Zahlenlösung.');}else key=k;}
    return {mode,question:v.prompt.value,options,key,...(mode==='sort'?v.sortStage.read():{}),right:Number(v.right.value),wrong:Number(v.wrong.value)};
   });}catch(err){alert(err.message);return;}
-  const replaceId=replaceCurrent();if(replaceId===false)return;save.disabled=true;const r=await qcall('host-multi-open',{question:title.value,steps,targets:targets(),replaceId});save.disabled=false;if(r)d.close();
+  const replaceId=replaceCurrent();if(replaceId===false)return;save.disabled=true;const r=await qcall('host-multi-open',{question:title.value,steps,advance1420:advance.value,targets:targets(),replaceId});save.disabled=false;if(r)d.close();
  };d.showModal();
 }
-function stepText(step,value){if(isDrawing(value))return 'Zeichnung';if(step.mode==='single')return step.options[value]??String(value);if(['multiple','sort'].includes(step.mode))return value.map(i=>step.options[i]??i).join(', ');return String(value??'');}
+function stepText(step,value){if(value==null)return 'Übersprungen';if(isDrawing(value))return 'Zeichnung';if(step.mode==='single')return step.options[value]??String(value);if(['multiple','sort'].includes(step.mode))return value.map(i=>step.options[i]??i).join(', ');return String(value??'');}
 let multiDraft=null;
+function paintMultiBuzzer1420(q){
+ const b=$('buzzer'),me=state.players.find(p=>p.id===playerSocketId),visible=q.open&&q.eligible&&!q.waiting1420&&q.step?.mode==='buzzer';
+ b.classList.toggle('hidden',!visible);b.disabled=!visible||!!q.buzzPosition||buzzPending||!sessionReady||!socket.connected||!me||isBuzzerManuallyLocked(me);b.textContent='BUZZ!';
+}
 function renderMultiPlayer(q){
- const root=$('quizPlayer');$('playerView').classList.add('quiz-mode');$('buzzer').classList.add('hidden');root.classList.remove('hidden');
+ const root=$('quizPlayer');$('playerView').classList.add('quiz-mode');paintMultiBuzzer1420(q);root.classList.remove('hidden');
  const signature='multi:'+JSON.stringify(q);if(root.dataset.signature===signature)return;root.dataset.signature=signature;root.replaceChildren();
  qel('h3',q.question,root);qel('p',q.index+' / '+q.stepCount+' Stufen eingeloggt',root);
  const progress=qel('progress',undefined,root);progress.max=q.stepCount;progress.value=q.index;
  for(const [i,a] of q.ownSteps.entries()){const box=qel('details',undefined,root);box.className='special-history';qel('summary','Stufe '+(i+1)+' · Eingeloggt'+(a.award!==undefined?' · '+a.award+' Pkt.':''),box);qel('p',a.question,box);if(isDrawing(a.value))drawingPreview(box,a.value,false);else qel('p',stepText(a,a.value),box);}
- if(!q.open){qel('p','Antwortzeit beendet.',root);return;}if(!q.eligible){qel('p','Du bist für diese Aufgabe nicht freigegeben.',root);return;}if(!q.step){qel('p','Alle Antworten sind eingeloggt!',root);return;}
+ if(!q.open){qel('p','Antwortzeit beendet.',root);return;}if(!q.eligible){qel('p','Du bist für diese Aufgabe nicht freigegeben.',root);return;}if(q.waiting1420){qel('p',q.advance1420==='manual'?'Bitte warten – der Host gibt die nächste Stufe frei.':'Bitte warten – die nächste Stufe beginnt, sobald alle fertig sind.',root);return;}if(!q.step){qel('p','Alle Antworten sind eingeloggt!',root);return;}
  const step=q.step;qel('h3','Stufe '+(q.index+1)+': '+step.question,root);
  if(step.mode==='manual'){qel('p','Antworte mündlich. Der Host gibt die nächste Stufe frei.',root);return;}
- if(step.mode==='buzzer'){const b=qb(root,q.buzzPosition?'Buzzerplatz '+q.buzzPosition:'BUZZERN',()=>qcall('multi-buzz1417',{id:q.id,stage:q.index}));b.disabled=!!q.buzzPosition;b.className='quiz-option';return;}
+ if(step.mode==='buzzer'){qel('p',q.buzzPosition?'Buzzerplatz '+q.buzzPosition:'Buzzer ist offen!',root);return;}
  const id=q.id+':'+q.index;if(multiDraft?.id!==id)multiDraft={id,noLive:true,value:undefined,history:[]};
  const draft=multiDraft;let read,valid,answerInput;
  if(step.mode==='sort'){const list=window.sortList1410(root,step.sort1410?.items||step.options.map(label=>({label,type:'text'})),draft.value,true,v=>draft.value=v);read=list.read;valid=list.valid;}else if(step.mode==='single'||step.mode==='multiple'){
@@ -2265,14 +2278,16 @@ function renderMultiPlayer(q){
 function renderMultiHost(q){
  const root=$('quizHost');root.replaceChildren();qel('h3',q.question,root);qel('p',q.steps.length+' Antwortstufen · '+(q.open?'Offen':'Geschlossen'),root);
  const controls=qel('div',undefined,root);controls.className='special-host-actions';const action=(a,extra={})=>qcall('host-multi-action',{id:q.id,action:a,...extra});
+ if(q.open&&q.advance1420&&q.advance1420!=='individual'){qel('p','Stufe '+(q.activeStage1420+1)+' · '+q.completed1420+' / '+q.targets.length+' fertig',root);if(q.advance1420==='manual'&&q.activeStage1420<q.steps.length-1)qb(controls,'Nächste Stufe freigeben',()=>action('advance1420')).disabled=!q.ready1420;}
  if(q.open)qb(controls,'Schließen',()=>action('close'));else{qb(controls,'Wieder öffnen',()=>action('reopen'));qb(controls,'Automatisch bewerten (mit Lösung)',()=>action('auto'));qb(controls,'OBS-Antworten ausblenden',()=>action('hide'));qb(controls,'Entfernen',()=>{if(confirm('Mehrstufige Aufgabe entfernen?'))action('clear');});}
  for(const [i,step] of q.steps.entries()){
   const section=qel('section',undefined,$('quizGrade43'));section.className='special-row';qel('h4','Stufe '+(i+1)+' – '+qModes[step.mode],section);qel('p',step.question,section);if(step.key!==null)qel('p','Lösung: '+stepText(step,step.key),section);if(!q.open)qb(section,q.selected===i?'In OBS sichtbar':'Stufe in OBS aufdecken',()=>action('show',{stage:i})).disabled=q.selected===i;
   const rows=q.targets.map(id=>({id,a:q.all.find(x=>x.id===id)?.answers[i]}));if(step.mode==='writebuzz')rows.sort((a,b)=>(a.a?.at??Infinity)-(b.a?.at??Infinity));
   for(const entry of rows){const row=qel('div',undefined,section);row.className='quiz-host-row';const name=state.players.find(p=>p.id===entry.id)?.name||'Spieler',a=entry.a;qel('span',name+': '+(a?stepText(step,a.value)+(a.award===undefined?'':' · '+a.award+' Pkt.'):'Noch keine Antwort'),row);
    if(a&&isDrawing(a.value)){if(a.graded!==undefined){const d=qel('details',undefined,row);qel('summary','Zeichnung anzeigen',d);drawingPreview(d,a.value,true,name);}else drawingPreview(row,a.value,true,name);}
-   if(q.open&&!a&&['buzzer','manual'].includes(step.mode)&&(q.all.find(x=>x.id===entry.id)?.answers.length||0)===i){const queue=q.liveQueues?.[i]||[];if(step.mode==='buzzer')qel('small',queue.includes(entry.id)?'Buzzerplatz '+(queue.indexOf(entry.id)+1):'Wartet auf Buzz',row);if(step.mode==='manual'||queue[0]===entry.id){qb(row,'Richtig',()=>action('live-grade',{stage:i,target:entry.id,correct:true}));qb(row,'Falsch',()=>action('live-grade',{stage:i,target:entry.id,correct:false}));}qb(row,'Überspringen',()=>action('live-grade',{stage:i,target:entry.id,skip:true}));}
-   if(a&&!q.open){qb(row,'Richtig ('+step.points.right+')',()=>action('grade',{target:entry.id,stage:i,correct:true}));qb(row,'Falsch ('+step.points.wrong+')',()=>action('grade',{target:entry.id,stage:i,correct:false}));}
+   if(q.open&&!a&&(q.advance1420==='individual'||q.activeStage1420===i)&&['buzzer','manual'].includes(step.mode)&&(q.all.find(x=>x.id===entry.id)?.answers.length||0)===i){const queue=q.liveQueues?.[i]||[];if(step.mode==='buzzer')qel('small',queue.includes(entry.id)?'Buzzerplatz '+(queue.indexOf(entry.id)+1):'Wartet auf Buzz',row);if(step.mode==='manual'||queue[0]===entry.id){qb(row,'Richtig',()=>action('live-grade',{stage:i,target:entry.id,correct:true}));qb(row,'Falsch',()=>action('live-grade',{stage:i,target:entry.id,correct:false}));}qb(row,'Überspringen',()=>action('live-grade',{stage:i,target:entry.id,skip:true}));}
+   if(q.open&&!a&&q.advance1420!=='individual'&&q.activeStage1420===i&&!['buzzer','manual'].includes(step.mode)&&(q.all.find(x=>x.id===entry.id)?.answers.length||0)===i)qb(row,'Überspringen',()=>{if(confirm(name+' bei dieser Stufe überspringen?'))action('skip1420',{stage:i,target:entry.id});});
+   if(a&&!q.open&&!a.skipped){qb(row,'Richtig ('+step.points.right+')',()=>action('grade',{target:entry.id,stage:i,correct:true}));qb(row,'Falsch ('+step.points.wrong+')',()=>action('grade',{target:entry.id,stage:i,correct:false}));}
   }
  }
 }

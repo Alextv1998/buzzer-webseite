@@ -8,3 +8,9 @@
 .st-player[data-buzz=queued] .st-buzz-mark,.st-queued-buzz{background:#30445e!important;color:#e3edff!important;box-shadow:none!important}
 .st-first-buzz{background:#ffdc35!important;color:#302600!important}
 .st-balanced-row .st-player{flex:1;min-width:0;min-height:0}
+
+/* 1.4.19: every rating gets its own row in the participant card; ranking stays horizontal. */
+.st-player .st-ratings{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;justify-content:center;gap:.32em;width:100%;min-width:0}
+.st-player .st-ratings .st-rating{width:100%;min-width:0;flex:0 1 auto;gap:.06em;text-align:center}
+.st-player .st-rating small{font-size:.60em;overflow-wrap:anywhere;line-height:1.12}
+.st-player .st-rating strong{font-size:1.05em;line-height:1.05;overflow-wrap:anywhere}
