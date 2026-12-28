@@ -213,6 +213,7 @@ function bgVolume1413(){
 if($('playerBgVolume1413'))$('playerBgVolume1413').oninput=e=>{bgVol1413=clamp(e.target.value,0,100);bgMuted1413=false;bgVolume1413();};
 if($('playerBgMute1413'))$('playerBgMute1413').onclick=()=>{bgMuted1413=!bgMuted1413;bgVolume1413();};bgVolume1413();
 
+let ownProfilePrefSig1422='';socket.on('state',s=>{if(role!=='player')return;const pref=s.ownProfilePrefs1422,sig=JSON.stringify(pref||null);if(sig===ownProfilePrefSig1422)return;ownProfilePrefSig1422=sig;if(pref&&Number.isFinite(pref.musicVolume)){bgVol1413=clamp(pref.musicVolume,0,100);bgMuted1413=false;bgVolume1413();}});
 function removeIncoming55(key){const r=incoming55.get(key);if(!r)return;r.el.pause();disconnectGraph55(r);if(r.objectUrl)URL.revokeObjectURL(r.objectUrl);incoming55.delete(key);}
 const activate55=$('media55Activate'),notice55=$('media55Notice');
 async function playIncoming55(r){
