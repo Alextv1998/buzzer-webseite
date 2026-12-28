@@ -14,3 +14,5 @@
 .st-player .st-ratings .st-rating{width:100%;min-width:0;flex:0 1 auto;gap:.06em;text-align:center}
 .st-player .st-rating small{font-size:.60em;overflow-wrap:anywhere;line-height:1.12}
 .st-player .st-rating strong{font-size:1.05em;line-height:1.05;overflow-wrap:anywhere}
+
+.st-markers1421{display:grid;gap:.15em;font-size:clamp(10px,.45em,24px);max-height:58%;overflow:hidden}.st-markers1421 small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -23,6 +23,13 @@
     },
     {
       "group": "🔴 Buzzer",
+      "id": "buzzer-rearm1421",
+      "label": "Buzzer zurücksetzen und sofort freigeben",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🔴 Buzzer",
       "id": "buzzer-lock",
       "label": "Spieler sperren",
       "fields": [
@@ -448,6 +455,41 @@
           "key": "flag",
           "label": "Quelle abziehen?",
           "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🏆 Punkte und Wertungen",
+      "id": "score-add-currency1421",
+      "label": "Wertung zu anderer Wertung addieren",
+      "fields": [
+        {
+          "key": "metric",
+          "label": "Quellwertung",
+          "type": "metric"
+        },
+        {
+          "key": "arg",
+          "label": "Ziel",
+          "type": "target"
+        },
+        {
+          "key": "other",
+          "label": "Zielwertung",
+          "type": "metric"
+        },
+        {
+          "key": "value",
+          "label": "Multiplikator",
+          "type": "number",
+          "default": 1
+        },
+        {
+          "key": "flag",
+          "label": "Quellwertung danach auf 0 setzen",
+          "type": "toggle",
+          "default": "off"
         }
       ],
       "manual": false
@@ -1298,6 +1340,12 @@
           "key": "flag",
           "label": "Auch Spieler",
           "type": "toggle"
+        },
+        {
+          "key": "wait",
+          "label": "Bis zum Sound-/Medienende warten",
+          "type": "toggle",
+          "default": "off"
         }
       ],
       "manual": false
@@ -1924,6 +1972,12 @@
           "key": "arg",
           "label": "Medium",
           "type": "media54"
+        },
+        {
+          "key": "wait",
+          "label": "Bis zum Sound-/Medienende warten",
+          "type": "toggle",
+          "default": "off"
         }
       ],
       "manual": false
@@ -2104,6 +2158,38 @@
           "key": "arg",
           "label": "Einstellung",
           "type": "toggle"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "⏱️ Timer",
+      "id": "timer-marker1421",
+      "label": "Stoppuhr-Marker setzen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Stoppuhr",
+          "type": "timer"
+        },
+        {
+          "key": "other",
+          "label": "Markername",
+          "type": "text",
+          "default": "Marker"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "⏱️ Timer",
+      "id": "timer-markers-clear1421",
+      "label": "Stoppuhr-Marker löschen",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Stoppuhr",
+          "type": "timer"
         }
       ],
       "manual": false
@@ -2339,6 +2425,16 @@
       "id": "answer-revealed62",
       "label": "Antwort aufgedeckt",
       "group": "Antwortsystem"
+    },
+    {
+      "group": "Aufgaben",
+      "id": "question-click1421",
+      "label": "Klick auf „Nächste Fragerunde“"
+    },
+    {
+      "group": "Timer",
+      "id": "timer-marker1421",
+      "label": "Stoppuhr-Marker gesetzt"
     }
   ]
 }

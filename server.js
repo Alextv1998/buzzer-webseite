@@ -34,7 +34,7 @@ function lastAlarm146(){clearTimeout(lastBuzzAlarm146);const r=lastCurrent146();
 function lastCooldownArm146(){clearTimeout(lastCooldown146);const r=lastCurrent146();if(r?.phase!=='running'||r.config.repeat!=='cooldown')return;const now=Date.now(),untils=r.history.map(x=>x.gradedAt+r.config.cooldown*1000).filter(t=>t>now);if(untils.length)lastCooldown146=setTimeout(()=>{if(lastCurrent146()===r&&r.phase==='running'){broadcastState();lastCooldownArm146();}},Math.min(...untils)-now+5);}
 function lastAllowed146(id){const p=connectedPlayers.get(id);return !!p&&p.online!==false&&!p.buzzerLocked&&!(p.lockedUntil>Date.now())&&!getTeam(p.teamId)?.buzzerLocked;}
 function lastView146(socket){const r=lastCurrent146();if(!r)return null;return socket.data.isHost?{...r,remaining:Math.max(0,r.deadline-Date.now()),leader:lb146.leader(r),serverNow:Date.now()}:lb146.publicView(r,playerId(socket),Date.now(),lastAllowed146(playerId(socket)));}
-function lastPlayerBuzz146(socket){const r=lastCurrent146(),id=playerId(socket),p=connectedPlayers.get(id);if(!r||!p)return;const changed=lb146.expire(r,Date.now());if(lastAllowed146(id)&&lb146.buzz(r,id,p.name,Date.now())){socket.emit('buzz-confirmed',{});for(const s of io.sockets.sockets.values())if(s.data.isHost)s.emit('buzz-event',{socketId:id,name:p.name});mediaBuzz54();broadcastState();}else{if(changed)broadcastState();socket.emit('buzz-disabled',{});}}
+function lastPlayerBuzz146(socket){const r=lastCurrent146(),id=playerId(socket),p=connectedPlayers.get(id);if(!r||!p)return;const changed=lb146.expire(r,Date.now());if(lastAllowed146(id)&&lb146.buzz(r,id,p.name,Date.now())){markBuzz1421(id,Date.now(),r.id||'lastbuzz');socket.emit('buzz-confirmed',{});for(const s of io.sockets.sockets.values())if(s.data.isHost)s.emit('buzz-event',{socketId:id,name:p.name});mediaBuzz54();broadcastState();}else{if(changed)broadcastState();socket.emit('buzz-disabled',{});}}
 async function lastAction146(p){
  const r=lastCurrent146(),action=p.action;
  if(action==='configure'){if(lastBusy146())throw Error('Aktuelle Last-Buzz-Runde zuerst abschließen');const c=lb146.config(p.config);metricById(c.metric);await profileSetting(s=>s.lastBuzzConfig146=c);return {};}
@@ -56,7 +56,7 @@ async function lastAction146(p){
  }
  throw Error('Unbekannte Last-Buzz-Aktion');
 }
-function mcRelease1410(){if(quiz?.mc1410&&quiz.mc1410.visibility==='buzz'&&!quiz.mc1410.released){quiz.mc1410.released=true;quizBroadcast();}}
+function mcRelease1410(){if(quiz?.open&&quiz?.mc1410&&quiz.mc1410.visibility==='buzz'&&!quiz.mc1410.released){quiz.mc1410.released=true;quizBroadcast();}}
 function mcAnswer1410(id,p,host=false){
  const q=quiz,m=q?.mc1410;if(!m||q.id!==p.id||!q.open||!roundOpen||m.resolved||buzzes[0]?.socketId!==id||!q.eligible.includes(id))throw Error('Antwort nicht freigegeben');
  if(!host&&(m.mode!=='digital'||!m.released||(p.revision||0)!==(q.revision||0)))throw Error('Antwort noch nicht freigegeben');
@@ -90,7 +90,17 @@ async function noteAction146(p){
 let roundOpen = false;
 let buzzDelayTimer=null,buzzDelayUntil=null;
 function cancelBuzzDelay(){clearTimeout(buzzDelayTimer);buzzDelayTimer=null;buzzDelayUntil=null;}
-let roundStart = null;
+let roundStart = null,standaloneQuiz1421=null;
+function standaloneBuzzer1421(){return !!quiz&&!quiz.open&&standaloneQuiz1421===quiz.id;}
+function rearmBuzzer1421(reset=false){
+ questionGate1421();if(aiSpecial1410?.phase==='open')throw Error('Spezialspiel zuerst schließen');prompterCheck57();if(command43)throw Error('Kommando-Spiel zuerst entfernen');
+ if(quiz?.open&&(quiz.mode!=='buzzer'||quiz.mc1410?.resolved))throw Error('Bitte aktuelle Aufgabe zuerst abschließen');
+ if(quiz?.open&&(quiz.wander||quiz.hidden)&&buzzes.length)throw Error('Bitte zuerst die Antwort bewerten');
+ if(special?.phase==='select')throw Error('Bitte Spezialmodus zuerst beenden');
+ standaloneQuiz1421=quiz&&!quiz.open?quiz.id:null;cancelBuzzDelay();buzzes=[];roundStart=Date.now();buzzerEnded148=false;roundOpen=true;answerTimerStartedAt=null;answerTimerBuzzSocketId='';
+ if(reset){earlyBuzzes=[];for(const player of connectedPlayers.values()){player.lockedUntil=0;player.buzzerLocked=false;}for(const team of teams)team.buzzerLocked=false;lastCorrectBuzz='';}
+ broadcastState();quizBroadcast();return {};
+}
 let buzzes = [];
 let earlyBuzzes = [];
 let pointValue = 1;
@@ -203,6 +213,8 @@ function publicState() {
   return {
     showName: profiles.active().name, showColor: profiles.active().color,
     roundOpen,
+    standaloneBuzzer1421:standaloneBuzzer1421(),
+    questionSequence1421:!!questionSequence1421,
     roundStart,
     buzzes,
     earlyBuzzes,
@@ -262,7 +274,7 @@ function studio60Data(data,state){
  const base=metricById('round'),pub=visibility39(base).obs;
  const allowed=metrics().filter(m=>visibility39(m).obs);
  const baseRating=p=>pub?[{id:'round',name:data.settings.pointsName||base.name,color:data.settings.pointsColor,value:p.score}]:[];
- const main=timerView();
+ const main=timerView('obs');
  const libraryMode=(profiles.active().settings?.games||[]).find(g=>g.id===activeLibraryGame146)?.answerMode;const activeMode=command43?'command':lastCurrent146()?'lastbuzz':prompter57?'prompter':wager?'wager':quiz?.hidden?'hidden-question':quiz?.wander?'wander':quiz?.mode==='buzzer'&&quiz.options?.length?'buzzer-mc':quiz?.mode||(state.roundOpen||state.buzzes.length?'buzzer':libraryMode)||'special';
  const neutral=data.neutral,neutralView=neutral?.active?neutral.config.views[Math.floor(Math.max(0,Date.now()-neutral.epoch)/(neutral.config.seconds*1000))%neutral.config.views.length]:null;
  const phase=neutralView==='pause'?'pause':neutralView==='ranking'?'ranking':data.quiz?.revealed?'reveal':state.buzzes.length&&state.roundOpen?'buzz':data.quiz?.open||state.roundOpen?'question':data.quiz?'closed':'intro';
@@ -271,7 +283,7 @@ function studio60Data(data,state){
   const original=state.players.find(x=>x.id===p.id)||{};
   return {id:p.id,name:p.name,color:data.teams.find(t=>t.id===p.teamId)?.color||p.color,teamId:p.teamId,avatar:p.avatar,ratings:[...baseRating(p),...p.obsValues],online:original.online!==false,locked:!!original.buzzerLocked||original.lockRemainingMs>0};
  }),teams:data.teams.map(t=>({...t,ratings:[...baseRating(t),...allowed.filter(m=>m.scope==='team').map(m=>({id:m.id,name:m.name,color:m.color,value:valueOf(m,t.id)}))]})),
- buzzes:quiz?.mode==='multi'&&quiz.open?Object.entries(quiz.liveQueues1417||{}).sort((a,b)=>a[0]-b[0]).find(([i,ids])=>ids.length)?.[1].map(id=>({id}))||[]:state.buzzes.map(b=>({id:b.socketId,ms:b.timeMs})),timer:main.obs?{remaining:main.remaining,duration:main.duration,running:main.running,mode:main.mode}:null};
+ buzzes:quiz?.mode==='multi'&&quiz.open?Object.entries(quiz.liveQueues1417||{}).sort((a,b)=>a[0]-b[0]).find(([i,ids])=>ids.length)?.[1].map(id=>({id}))||[]:state.buzzes.map(b=>({id:b.socketId,ms:b.timeMs})),timer:main.obs?{remaining:main.remaining,duration:main.duration,running:main.running,mode:main.mode,markers1421:main.markers1421}:null,extraMarkers1421:[...extraTimers.values()].filter(t=>t.obs&&timerMarkerConfig1421(t).obs&&(t.markers1421||[]).length).map(t=>({name:t.name,markers:t.markers1421}))};
 }
 function studio60Sync(data,state){
  const sockets=[...io.sockets.sockets.values()].filter(s=>s.data.studio60Output||s.data.studio60Preview&&s.data.isHost);
@@ -360,7 +372,7 @@ async function counterAction47(p){
  });
  if(typeof p.capture147==='function')p.capture147(change);
  if(change){emitRule('counter-change',change);emitRule('counter-threshold-up',change);emitRule('counter-threshold-down',change);if(change.goal!==null&&(change.before<change.goal&&change.value>=change.goal||change.before>change.goal&&change.value<=change.goal)){emitRule('counter-goal',change);if(change.sound)emitSound47(change.sound,change.players?'both':'host');}}
- if(mediaChange)return counterSound143(mediaChange.counter,mediaChange.value,active,false);
+ if(mediaChange){const r=counterSound143(mediaChange.counter,mediaChange.value,active,false,p.wait1421);if(p.wait1421&&r.media143Error)throw Error(r.media143);return r;}
  return {};
 }
 function linkedButton47(event,p){const key=event+':'+p?.action;return Object.hasOwn(buttonNames47,key)?key:Object.hasOwn(buttonNames47,event)?event:null;}
@@ -754,7 +766,7 @@ function stateFor(socket){
  const state=publicState(),host=socket.data.isHost,id=playerId(socket),settings=profiles.active().settings||{},v=visibility39(metricById('round')),vis=v.foreign?'all':v.own?'own':'host';
  if(!host){state.players=state.players.map(p=>({...p,score:(p.id===id?v.own:v.foreign)?p.score:null}));const team=connectedPlayers.get(id)?.teamId;state.teams=state.teams.map(t=>({...t,score:(team===t.id?v.own:v.foreign)?t.score:null}));}
  if(!host)state.players=state.players.map(({aiProfile1410,...p})=>p);
- return {...state,qualification1410:qualificationView1410(host?'host':'player'),ai1410:host?aiHostView1410():undefined,special1410:aiSpecialView1410(host,id),instant147:host?instantView147():undefined,lastBuzz146:lastView146(socket),lastBuzzConfig146:host?(settings.lastBuzzConfig146||lb146.config()):undefined,notes146:host?notes146():undefined,activeLibraryGame146:host?activeLibraryGame146:undefined,gameChoiceEnabled53:host?choiceEnabled53():undefined,gameChoice53:choiceView53(host,id),usedLibrary53:host?[...usedGames53()]:undefined,knowledge48:host&&isLab?knowledgeView48():undefined,bubbleOverlay49:host?settings.bubbleOverlay49||{}:undefined,bubbleOrder51:host?settings.bubbleOrder51||[]:undefined,selectedLibraryGame48:host?profiles.active().settings?.selectedLibraryGame48||'':undefined,counters47:host?counterList47().map(({sequence1414,...counter})=>counter):publicCounters47('players'),links143:host?(settings.links143||[]):undefined,revealSound62:settings.revealSound62||{},roundEndAudience149:host?roundEndAudience149(settings):undefined,volumes47:settings.volumes47||{},soundLinks47:host?settings.soundLinks47||{}:undefined,specialLabels46:host?settings.specialLabels46||{}:undefined,command43:cmdView(host,id),prompter57:prompterView57(socket),lab:isLab,neutral:neutralState('player'),neutralSettings:host?neutralConfig():undefined,currencySettings:host?Object.fromEntries([metricById('round'),...metrics()].map(m=>[m.id,visibility39(m)])):undefined,bots:host&&isLab?[...labBots.values()]:undefined,lab40:host&&isLab?labView():undefined,wager:wagerView(socket),roundVisibility:vis,hideRanking:settings.hideRanking!==false,buzzerSound:settings.buzzerSound!==false,chat:chatConfig(),metrics:metricState(host,id),buzzDelayUntil:host?buzzDelayUntil:undefined,scoreHistory:host?scoreHistory.slice(-15).reverse():[]};
+ return {...state,profileId1421:host?profiles.active().id:undefined,markerRepeat1421:!host&&canRepeatMarker1421(id),qualification1410:qualificationView1410(host?'host':'player'),ai1410:host?aiHostView1410():undefined,special1410:aiSpecialView1410(host,id),instant147:host?instantView147():undefined,lastBuzz146:lastView146(socket),lastBuzzConfig146:host?(settings.lastBuzzConfig146||lb146.config()):undefined,notes146:host?notes146():undefined,activeLibraryGame146:host?activeLibraryGame146:undefined,gameChoiceEnabled53:host?choiceEnabled53():undefined,gameChoice53:choiceView53(host,id),usedLibrary53:host?[...usedGames53()]:undefined,knowledge48:host&&isLab?knowledgeView48():undefined,bubbleOverlay49:host?settings.bubbleOverlay49||{}:undefined,bubbleOrder51:host?settings.bubbleOrder51||[]:undefined,selectedLibraryGame48:host?profiles.active().settings?.selectedLibraryGame48||'':undefined,counters47:host?counterList47().map(({sequence1414,...counter})=>counter):publicCounters47('players'),links143:host?(settings.links143||[]):undefined,revealSound62:settings.revealSound62||{},roundEndAudience149:host?roundEndAudience149(settings):undefined,volumes47:settings.volumes47||{},soundLinks47:host?settings.soundLinks47||{}:undefined,specialLabels46:host?settings.specialLabels46||{}:undefined,command43:cmdView(host,id),prompter57:prompterView57(socket),lab:isLab,neutral:neutralState('player'),neutralSettings:host?neutralConfig():undefined,currencySettings:host?Object.fromEntries([metricById('round'),...metrics()].map(m=>[m.id,visibility39(m)])):undefined,bots:host&&isLab?[...labBots.values()]:undefined,lab40:host&&isLab?labView():undefined,wager:wagerView(socket),roundVisibility:vis,hideRanking:settings.hideRanking!==false,buzzerSound:settings.buzzerSound!==false,chat:chatConfig(),metrics:metricState(host,id),buzzDelayUntil:host?buzzDelayUntil:undefined,scoreHistory:host?scoreHistory.slice(-15).reverse():[]};
 }
 // Host-only preview uses the same visibility filters as a real player; no session is created.
 function playerPreview145(ids){
@@ -769,7 +781,7 @@ function playerPreview145(ids){
 const requestResults=new Map();let queueLocked=false, snapshotTimer=null, snapshotFlight=Promise.resolve(),snapshotInFlight=false,snapshotDirty=false;
 function sessionSnapshot(){
  const q=quiz?{...quiz,answers:[...quiz.answers],liveDrawings:[],stageShown:[...(quiz.stageShown||[])],multiAnswers:quiz.multiAnswers?[...quiz.multiAnswers]:undefined}:null;
- return {special1410:aiSpecialSnapshot1410(),lastBuzz146:lastCurrent146(),activeLibraryGame146,usedLibrary53:[...usedGames53()],prompter57:prompterSnapshot57(),wager,command43:command43?{...command43,auto:false}:null,profile:profiles.active().id,savedAt:Date.now(),players:[...connectedPlayers],tokens:[...playerTokens],teams,nextTeamId,customValues:[...customValues],scoreHistory,balances:[...balances],balanceConfig,quiz:q,roundOpen,roundStart,buzzes,earlyBuzzes,pointValue,earlyBuzzPenaltySeconds,earlyBuzzEnabled1417,showPlayerBuzzDetails,currentGameName,currentGameRules,answerTimerEnabled,answerTimerSeconds,answerTimerStartedAt,answerTimerBuzzSocketId,showPlayerTribune,special:serializeSpecial(),generalTimer:{...generalTimer},automationVariables,automationPolicies,automationUndo,extraTimers:[...extraTimers],statsRounds:[...statsRounds]};
+ return {special1410:aiSpecialSnapshot1410(),lastBuzz146:lastCurrent146(),activeLibraryGame146,usedLibrary53:[...usedGames53()],prompter57:prompterSnapshot57(),wager,command43:command43?{...command43,auto:false}:null,profile:profiles.active().id,savedAt:Date.now(),players:[...connectedPlayers],tokens:[...playerTokens],teams,nextTeamId,customValues:[...customValues],scoreHistory,balances:[...balances],balanceConfig,quiz:q,roundOpen,roundStart,standaloneQuiz1421,buzzes,earlyBuzzes,pointValue,earlyBuzzPenaltySeconds,earlyBuzzEnabled1417,showPlayerBuzzDetails,currentGameName,currentGameRules,answerTimerEnabled,answerTimerSeconds,answerTimerStartedAt,answerTimerBuzzSocketId,showPlayerTribune,special:serializeSpecial(),generalTimer:{...generalTimer},automationVariables,automationPolicies,automationUndo,extraTimers:[...extraTimers],statsRounds:[...statsRounds]};
 }
 function snapshotNow(){
  clearTimeout(snapshotTimer);snapshotTimer=null;
@@ -788,7 +800,7 @@ function restoreSession(x=profiles.data.liveSession){if(!x||x.profile!==profiles
  teams=x.teams||teams;nextTeamId=x.nextTeamId||3;for(const [k,v] of x.customValues||[])customValues.set(k,v);
  scoreHistory.push(...(x.scoreHistory||[]));balances=new Map(x.balances||[]);balanceConfig=x.balanceConfig||null;
  quiz=x.quiz?{...x.quiz,answers:new Map(x.quiz.answers||[]),liveDrawings:new Map(),stageShown:new Set(x.quiz.stageShown||[]),multiAnswers:x.quiz.multiAnswers?new Map(x.quiz.multiAnswers):undefined}:null;
- roundOpen=!!x.roundOpen;roundStart=x.roundStart??null;buzzes=x.buzzes||[];earlyBuzzes=x.earlyBuzzes||[];
+ roundOpen=!!x.roundOpen;roundStart=x.roundStart??null;standaloneQuiz1421=x.standaloneQuiz1421||null;buzzes=x.buzzes||[];earlyBuzzes=x.earlyBuzzes||[];
  pointValue=x.pointValue??1;earlyBuzzPenaltySeconds=x.earlyBuzzPenaltySeconds??0;earlyBuzzEnabled1417=(x.earlyBuzzEnabled1417??profiles.active().settings?.earlyBuzzEnabled1417)!==false;showPlayerBuzzDetails=!!x.showPlayerBuzzDetails;currentGameName=x.currentGameName||'';currentGameRules=x.currentGameRules||'';
  answerTimerEnabled=!!x.answerTimerEnabled;answerTimerSeconds=x.answerTimerSeconds||5;answerTimerStartedAt=x.answerTimerStartedAt??null;answerTimerBuzzSocketId=x.answerTimerBuzzSocketId||'';showPlayerTribune=!!x.showPlayerTribune;
  automationVariables=Object.assign(Object.create(null),x.automationVariables||{});automationPolicies=x.automationPolicies||{};automationUndo=x.automationUndo||[];restoreExtraTimers(x.extraTimers);statsRounds=new Map(x.statsRounds||[]);automationSignal={quiz:quiz?.id||null,open:!!quiz?.open,buzz:buzzes[0]?buzzes[0].socketId+':'+buzzes[0].serverTimestamp:null};restoreSpecial(x.special);restoreTimer(x.generalTimer);prompterRestore57(x.prompter57);activeLibraryGame146=x.activeLibraryGame146||'';lastClear146();if(x.lastBuzz146?.profile===profiles.active().id){lastBuzz146=x.lastBuzz146;lb146.expire(lastBuzz146,Date.now());lastAlarm146();lastCooldownArm146();}
@@ -811,6 +823,7 @@ const compare=(a,op,b)=>({eq:a===b,ne:a!==b,gt:a>b,gte:a>=b,lt:a<b,lte:a<=b}[op]
 function normalizeDeck(p){
  const kind=p.kind==='rule'||(!p.kind&&p.trigger!=='manual')?'rule':'button';
  const d={id:p.id||crypto.randomUUID(),kind,name:String(p.name||'').trim().slice(0,80),scope:['global','show','game'].includes(p.scope)?p.scope:'show',game:String(p.game||'').slice(0,80),trigger:kind==='rule'?p.trigger:'manual',enabled:p.enabled!==false,condition:null,logic:p.logic==='or'?'or':'and',color:/^#[0-9a-f]{6}$/i.test(p.color||'')?p.color:'#2563eb',icon:String(p.icon||'').slice(0,12),size:p.size==='large'?'large':'normal',hotkey:kind==='button'?String(p.hotkey||'').slice(0,1).toLowerCase():'',filterMetric:String(p.filterMetric||'').slice(0,100),filterTarget:String(p.filterTarget||'').slice(0,100),threshold:Number(p.threshold||0)};
+ if(kind==='button'){const c=p.confirmation1421||{};d.confirmation1421={enabled:c.enabled===true,text:String(c.text||'{{Befehl}} ausgeführt').slice(0,300),duration:Math.max(1,Math.min(10,Number(c.duration)||3)),style:['success','info','warning','neutral'].includes(c.style)?c.style:'success',position:['top-right','top-center','bottom-right','bottom-center'].includes(c.position)?c.position:'top-right'};}
  d.priority=Math.max(-100,Math.min(100,Math.trunc(Number(p.priority)||0)));d.cooldown=Math.max(0,Math.min(3600,Number(p.cooldown)||0));d.maxRuns=Math.max(0,Math.min(10000,Math.trunc(Number(p.maxRuns)||0)));d.chance=Math.max(0,Math.min(100,Number.isFinite(Number(p.chance))?Number(p.chance):100));
  if(!d.name||kind==='rule'&&!catalogTriggers.has(d.trigger)||d.scope==='game'&&!d.game||!Number.isFinite(d.threshold))throw Error('Name, Auslöser bzw. Spiel fehlt');
  const conditions=p.conditions||(p.condition?.variable?[{source:'variable',variable:p.condition.variable,op:p.condition.op,value:p.condition.value}]:[]);
@@ -869,7 +882,7 @@ function deckCondition(d,ctx={}){
 function automationBroadcast(){for(const sock of io.sockets.sockets.values())if(sock.data.isHost){sock.emit('automation-state',{variables:automationVariables,running:[...automationRuns.keys()]});if(instantList147().length)sock.emit('instant-status147',instantView147().map(({id,allowed,busy,until,undo,cooldownRemainingMs,cooldownToken149})=>({id,allowed,busy,until,undo,cooldownRemainingMs,cooldownToken149})));}snapshotSoon();}
 async function automationStep(x,ctx={}){
  const a=x.action,on=x.arg==='on',flag=x.flag==='on',m=a.startsWith('score-')&&a!=='score-undo'&&a!=='score-ranking'?metricById(x.metric):null;
- if(a.startsWith('counter-'))return counterAction47({id:x.arg,action:a.slice(8),value:x.value});
+ if(a.startsWith('counter-'))return counterAction47({id:x.arg,action:a.slice(8),value:x.value,wait1421:!!ctx.questionClick1421});
  if(a==='studio1417-scene'||a==='studio1417-enabled'){await profileSetting(s=>{const c=studio60.collection(s.studio60||{});if(a==='studio1417-scene'){const v=x.arg==='auto'?'':x.arg==='finale'?'ranking':studio60.id(x.arg);if(v&&!c.published.some(l=>l.id===v)&&!studio60.templates.some(t=>t.id===v))throw Error('Nur veröffentlichte Layouts oder Standardvorlagen');c.regie.manual=v;}else c.regie.enabled=on;c.revision++;s.studio60=c;});stageSync();return;}
  if(a==='rank-reward')return rankReward(x);
  if(a==='neutral-select'){if(!['player','obs','both'].includes(x.arg)||!viewTypes.includes(x.other))throw Error('Ungültige Ansicht');await profileSetting(s=>{const c=neutralConfig();for(const k of x.arg==='both'?['player','obs']:[x.arg])c[k]={...c[k],mode:'single',views:[x.other]};s.neutral39=c;});neutralOverride=true;neutralEpoch=Date.now();broadcastState();return;}
@@ -899,22 +912,25 @@ async function automationStep(x,ctx={}){
    if(a==='score-copy')distribute(A,vB-vA);else if(a==='score-swap'){distribute(A,vB-vA);distribute(B,vA-vB);}else{const n=Math.round(Math.abs(x.value)*100);distribute(A,-n);distribute(B,n);}
   }
   else if(['score-copy','score-transfer','score-swap'].includes(a)){const id=oneTarget(m,x.arg,ctx),other=oneTarget(m,x.other,ctx);if(id===other)throw Error('Zwei unterschiedliche Teilnehmer nötig');const A=scoreGet(m,id),B=scoreGet(m,other);if(a==='score-copy')put(id,B);else if(a==='score-swap'){if(A<m.min||A>m.max||B<m.min||B>m.max)throw Error('Grenzen überschritten');put(id,B);put(other,A);}else{const n=Math.abs(x.value);if(A-n<m.min||B+n>m.max)throw Error('Übertragung außerhalb der Wertungsgrenzen');put(id,A-n);put(other,B+n);}}
-  else if(a==='score-convert'){const dest=metricById(x.other);if(dest.id===m.id||dest.scope!==m.scope)throw Error('Verschiedene Wertungen mit gleichem Typ erforderlich');if(!ids.length)throw Error('Ziel fehlt');for(const id of ids){const n=scoreGet(m,id)*x.value,result=scoreGet(dest,id)+n;if(result<dest.min||result>dest.max)throw Error('Umwandlung außerhalb der Grenzen');put(id,result,dest);if(flag){if(m.min>0||m.max<0)throw Error('Quellwertung erlaubt keinen Nullstand');put(id,0);}}}
+  else if(a==='score-convert'||a==='score-add-currency1421'){const dest=metricById(x.other);if(dest.id===m.id||dest.scope!==m.scope)throw Error('Verschiedene Wertungen mit gleichem Typ erforderlich');if(!ids.length)throw Error('Ziel fehlt');for(const id of ids){const n=scoreGet(m,id)*x.value,result=scoreGet(dest,id)+n;if(result<dest.min||result>dest.max)throw Error('Umwandlung außerhalb der Grenzen');put(id,result,dest);if(flag){if(m.min>0||m.max<0)throw Error('Quellwertung erlaubt keinen Nullstand');put(id,0);}}}
   else{if(!ids.length)throw Error('Wertungsziel fehlt');for(const id of ids){const n=scoreGet(m,id);let next;switch(a){case 'score-add':next=n+x.value*cfg.multiplier;break;case 'score-subtract':next=n-Math.abs(x.value)*cfg.multiplier;break;case 'score-set':next=x.value;break;case 'score-reset':next=m.start;break;case 'score-multiply':next=n*x.value;break;case 'score-divide':if(!x.value)throw Error('Division durch 0');next=n/x.value;break;case 'score-formula':next=formulaValue(x.formula,n,x.value);break;case 'score-random':{const lo=Math.ceil(x.value),hi=Math.floor(x.max);if(lo>hi||hi-lo>1000000)throw Error('Ungültiger Zufallsbereich');next=n+(lo+crypto.randomInt(hi-lo+1))*cfg.multiplier;break;}default:throw Error('Unbekannte Punkteaktion');}put(id,next);}}
   applyScores(items);return;
  }
+ if(a==='timer-marker1421'||a==='timer-markers-clear1421')return timerAction({id:x.arg||'main',action:a==='timer-marker1421'?'marker-add1421':'marker-clear1421',name:x.other,player:ctx.player});
  if(a.startsWith('timer-')){const id=x.arg||'main';const action=a.slice(6);return timerAction({id,action:action==='up'?'configure':action==='share'?'visibility':action,mode:action==='up'?'up':'down',duration:x.value*1000||0,ms:x.value*1000||0,players:flag,obs:x.other==='on',sound:(id==='main'?generalTimer:extraTimers.get(id))?.sound!==false});}
  if(a.startsWith('media54-')){
-   const action=a.slice(8);return commandMedia54({action,channel:x.channel,id:x.arg,value:x.value,seconds:x.seconds});
+   const action=a.slice(8);return commandMedia54({action,channel:x.channel,id:x.arg,value:x.value,seconds:x.seconds,wait1421:x.wait==='on'||ctx.questionClick1421&&action==='play'});
  }
  if(a==='media-play')return mediaStart(x.arg);
  if(a.startsWith('media-'))return mediaAction({action:{resume:'play'}[a.slice(6)]||a.slice(6),position:x.value,volume:x.value/100});
- if(a==='sound'){if(!['correct','wrong','nextQuestion','nextMainRound','countdown5','timeup','buzzer','answerReveal','roundEnd'].includes(x.arg))throw Error('Ungültiger Sound');for(const sock of io.sockets.sockets.values())if(sock.data.isHost||flag&&sock.data.playerId)sock.emit('soundboard-play',{sound:x.arg});return;}
+ if(a==='sound'){if(!sounds47.includes(x.arg))throw Error('Ungültiger Sound');if(x.wait==='on'||ctx.questionClick1421)return waitSound1421(x.arg,flag,ctx);for(const sock of io.sockets.sockets.values())if(sock.data.isHost||flag&&sock.data.playerId)sock.emit('soundboard-play',{sound:x.arg});return;}
  if(a.startsWith('variable-')){const name=validVariable(x.arg);if(!Object.hasOwn(automationVariables,name)&&Object.keys(automationVariables).length>=100)throw Error('Zu viele Variablen');const before=automationVariables[name];let n=x.value;if(a==='variable-delete')delete automationVariables[name];else{if(a==='variable-add')n=(Number(before)||0)+n;else if(a==='variable-multiply')n=(Number(before)||0)*n;else if(a==='variable-random'){const lo=Math.ceil(x.value),hi=Math.floor(x.max);if(lo>hi||hi-lo>1000000)throw Error('Ungültiger Zufallsbereich');n=lo+crypto.randomInt(hi-lo+1);}else if(a==='variable-score'){const mm=metricById(x.metric);n=scoreGet(mm,oneTarget(mm,x.other,ctx));}else if(a==='variable-player'){n=oneTarget(metricById('round'),'random',ctx);}if(typeof n==='number'&&!Number.isFinite(n))throw Error('Variable außerhalb des Wertebereichs');automationVariables[name]=n;}automationBroadcast();if(before!==automationVariables[name])emitRule('variable-change',{variable:name,value:n,delta:typeof before==='number'&&typeof n==='number'?n-before:undefined});return;}
  const call=(event,p)=>{const fn=automationHandlers.get(event);if(!fn)throw Error('Funktion ist nicht verfügbar');return fn(p);};
  const pids=()=>scoreTargets(metricById('round'),x.arg,ctx),pid=()=>oneTarget(metricById('round'),x.arg,ctx);
+ if(a==='buzzer-start'||a==='buzzer-rearm1421')questionGate1421();
+ if(a==='buzzer-rearm1421')return rearmBuzzer1421(true);
  if(a==='buzzer-start'||a==='buzzer-close'||a==='buzzer-reset'){if(lastBusy146())throw Error('Last Buzz zuerst abschließen');if(lastCurrent146())lastClear146();if(quiz?.open&&quiz.mode!=='buzzer')throw Error('Buzzer nur bei Buzzeraufgaben verfügbar');cancelBuzzDelay();if(a==='buzzer-start'){if(quiz?.wander||quiz?.hidden){if(buzzes.length)throw Error('Zuerst Antwort bewerten');}else buzzes=[];roundOpen=true;roundStart=Date.now();buzzerEnded148=false;answerTimerStartedAt=null;answerTimerBuzzSocketId='';}else if(a==='buzzer-close'){buzzerEnd148();roundOpen=false;}else{roundOpen=false;roundStart=null;buzzes=[];earlyBuzzes=[];for(const p of connectedPlayers.values()){p.buzzerLocked=false;p.lockedUntil=0;}for(const t of teams)t.buzzerLocked=false;answerTimerStartedAt=null;answerTimerBuzzSocketId='';}broadcastState();return;}
- if(a==='buzzer-wrong'||a==='buzzer-wrong-delay'||a==='buzzer-right'){if(!buzzes.length)throw Error('Niemand hat gebuzzert');if(quiz?.wander||quiz?.hidden)return specialBuzzResult(a==='buzzer-right'?'right':'wrong',a==='buzzer-wrong-delay');if(quiz?.mc1410)return mcAnswer1410(buzzes[0].socketId,{id:quiz.id,correct:a==='buzzer-right'},true);if(a==='buzzer-right'){const p=connectedPlayers.get(buzzes[0].socketId);if(!p)throw Error('Spieler fehlt');const buzzKey=buzzes[0].socketId+':'+buzzes[0].serverTimestamp;if(quiz?.buzzerCorrect||lastCorrectBuzz===buzzKey)throw Error('Bereits bewertet');lastCorrectBuzz=buzzKey;p.score+=quiz?.points?.right??pointValue;if(quiz?.mode==='buzzer'){quiz.buzzerCorrect=true;quiz.open=false;quiz.revealed=true;}roundOpen=false;cancelBuzzDelay();broadcastState();quizBroadcast();return;}wrongBuzzQueue146(a==='buzzer-wrong-delay');return;}
+ if(a==='buzzer-wrong'||a==='buzzer-wrong-delay'||a==='buzzer-right'){if(!buzzes.length)throw Error('Niemand hat gebuzzert');if(quiz?.open&&(quiz?.wander||quiz?.hidden))return specialBuzzResult(a==='buzzer-right'?'right':'wrong',a==='buzzer-wrong-delay');if(quiz?.open&&quiz?.mc1410)return mcAnswer1410(buzzes[0].socketId,{id:quiz.id,correct:a==='buzzer-right'},true);if(a==='buzzer-right'){const p=connectedPlayers.get(buzzes[0].socketId);if(!p)throw Error('Spieler fehlt');const buzzKey=buzzes[0].socketId+':'+buzzes[0].serverTimestamp;if(quiz?.open&&quiz?.buzzerCorrect||lastCorrectBuzz===buzzKey)throw Error('Bereits bewertet');lastCorrectBuzz=buzzKey;p.score+=quiz?.open?(quiz?.points?.right??pointValue):pointValue;if(quiz?.open&&quiz?.mode==='buzzer'){quiz.buzzerCorrect=true;quiz.open=false;quiz.revealed=true;}roundOpen=false;cancelBuzzDelay();broadcastState();quizBroadcast();return;}wrongBuzzQueue146(a==='buzzer-wrong-delay');return;}
  if(a==='buzzer-lock'||a==='buzzer-unlock'){const ids=pids();if(!ids.length)throw Error('Spieler fehlt');for(const id of ids){const p=connectedPlayers.get(id);p.buzzerLocked=a==='buzzer-lock';if(!p.buzzerLocked)p.lockedUntil=0;}broadcastState();return;}
  if(a==='buzzer-unlock-all'){for(const p of connectedPlayers.values()){p.buzzerLocked=false;p.lockedUntil=0;}broadcastState();return;}
  if(a==='team-lock'||a==='team-unlock'){const t=getTeam(x.arg);if(!t)throw Error('Team fehlt');t.buzzerLocked=a==='team-lock';broadcastState();return;}
@@ -923,7 +939,7 @@ async function automationStep(x,ctx={}){
  if(a==='buzzer-times')return call('host-set-player-buzz-details',on);
  if(a==='buzzer-sound'){await profileSetting(s=>s.buzzerSound=on);return;}
  if(a==='buzzer-undo'){const id=pid();buzzes=buzzes.filter(b=>b.socketId!==id);earlyBuzzes=earlyBuzzes.filter(b=>b.socketId!==id);const p=connectedPlayers.get(id);p.lockedUntil=0;if(answerTimerBuzzSocketId===id){answerTimerStartedAt=null;answerTimerBuzzSocketId='';}if(quiz?.open&&(quiz.wander||quiz.hidden)&&!buzzes.length)roundOpen=true;broadcastState();return;}
- if(a==='buzzer-simulate'){const id=pid(),p=connectedPlayers.get(id);if(quiz?.mc1410?.resolved||!roundOpen||!roundStart||p.buzzerLocked||p.lockedUntil>Date.now()||getTeam(p.teamId)?.buzzerLocked||buzzes.some(b=>b.socketId===id)||quiz&&(!quiz.open||quiz.mode!=='buzzer'||!quiz.eligible.includes(id)))throw Error('Spieler ist nicht zum Buzzern freigegeben');const now=Date.now(),b={socketId:id,name:p.name,teamId:p.teamId||'',timeMs:now-roundStart,serverTimestamp:now};buzzes.push(b);if(quiz?.wander||quiz?.hidden)roundOpen=false;if(answerTimerEnabled&&!answerTimerStartedAt){answerTimerStartedAt=now;answerTimerBuzzSocketId=id;}io.emit('buzz-event',b);mcRelease1410();broadcastState();quizBroadcast();return;}
+ if(a==='buzzer-simulate'){const id=pid(),p=connectedPlayers.get(id);if(quiz?.mc1410?.resolved&&!standaloneBuzzer1421()||!roundOpen||!roundStart||p.buzzerLocked||p.lockedUntil>Date.now()||getTeam(p.teamId)?.buzzerLocked||buzzes.some(b=>b.socketId===id)||quiz&&!standaloneBuzzer1421()&&(!quiz.open||quiz.mode!=='buzzer'||!quiz.eligible.includes(id)))throw Error('Spieler ist nicht zum Buzzern freigegeben');const now=Date.now(),b={socketId:id,name:p.name,teamId:p.teamId||'',timeMs:now-roundStart,serverTimestamp:now};buzzes.push(b);markBuzz1421(id,now,String(roundStart));if(quiz?.open&&(quiz?.wander||quiz?.hidden))roundOpen=false;if(answerTimerEnabled&&!answerTimerStartedAt){answerTimerStartedAt=now;answerTimerBuzzSocketId=id;}io.emit('buzz-event',b);mcRelease1410();broadcastState();quizBroadcast();return;}
  if(a==='quiz-open'){if(x.other==='sort'){const [question,...elements]=String(x.arg||'').split('\n').map(s=>s.trim()).filter(Boolean);return call('host-quiz-open',{mode:'sort',question,options:elements,right:x.value,wrong:0,allowChange:true});}return call('host-quiz-open',{mode:x.other||'text',question:x.arg,right:x.value,wrong:0,options:[],allowChange:true});}
  if(a.startsWith('queue-')){let list=(profiles.active().settings?.taskQueue||[]).filter(t=>!t.playedAt);const item=a==='queue-start'?list.find(t=>t.id===x.arg):a==='queue-random'&&list.length?list[crypto.randomInt(list.length)]:list[0];if(!item)throw Error('Keine vorbereitete Aufgabe vorhanden');return call('host-queue-change',{action:'start',id:item.id});}
  if(a.startsWith('quiz-')){if(!quiz)throw Error('Keine aktive Aufgabe');const action=a.slice(5),q=quiz;
@@ -959,11 +975,20 @@ async function automationStep(x,ctx={}){
  if(a.startsWith('stage-')){const s=stageSettings();if(a==='stage-drawing')s.liveDrawing=on;else if(a==='stage-game')s.showGameTitle=on;else s.style=x.arg;await call('host-stage-save',s);for(const sock of io.sockets.sockets.values())if(sock.data.isHost)sock.emit('stage-settings-changed');return;}
  if(a==='broadcast-text')return call('host-broadcast-publish',{type:'text',content:x.arg});
  if(a==='broadcast-clear')return call('host-broadcast-clear',{});
- if(a==='deck-run'){const d=deckList().find(d=>d.id===x.arg&&d.trigger==='manual');if(!d)throw Error('Steuerungsbutton fehlt');return runDeck(d,ctx);}
+ if(a==='deck-run'){const d=deckList().find(d=>d.id===x.arg&&d.trigger==='manual');if(!d)throw Error('Steuerungsbutton fehlt');const nested=runDeck(d,ctx);if(nested.completion){const result=await nested.completion;if(!result?.ok)throw Error(result?.error||'Unterablauf fehlgeschlagen');}return {};}
  if(a==='deck-stop'){const run=automationRuns.get(x.arg);if(run){run.cancel=true;run.wake?.();}return;}
  if(a==='deck-enable'){const d=deckList().find(d=>d.id===x.arg);if(!d)throw Error('Ablauf fehlt');await call('host-deck-save',{...d,enabled:flag});for(const s of io.sockets.sockets.values())if(s.data.isHost)s.emit('deck-refresh');return;}
  if(a==='journal-note'){journalAdd('INFO','Automation','Notiz',{text:String(x.arg).slice(0,500)});return;}
  throw Error('Unbekannte Aktion');
+}
+function deckToast1421(d,ctx,error){
+ const c=d.confirmation1421;if(d.kind==='rule'||d.trigger&&d.trigger!=='manual'||!c?.enabled)return;
+ const direct=[...new Set((d.steps||[]).flatMap(x=>[x.arg,x.other]).filter(id=>connectedPlayers.has(id)))];const player=connectedPlayers.get(ctx.player||ctx.target||(direct.length===1?direct[0]:'')),command=d.name;
+ const text=error?command+': '+error:String(c.text||command+' ausgeführt').replace(/\{\{(Befehl|Spieler|Punkte|Counter(?::[^}]+)?|Wertung:[^}]+)\}\}/gi,(_,key)=>{
+  const [kind,name]=key.split(':');switch(kind.toLowerCase()){case 'befehl':return command;case 'spieler':return player?.name||'–';case 'punkte':return player?.score??'–';case 'counter':return counterList47().find(c=>c.id===name||c.name===name)?.value??'–';case 'wertung':{const m=[metricById('round'),...metrics()].find(m=>m.id===name||m.name===name);return m&&player?scoreGet(m,m.scope==='team'?player.teamId:player.id)??'–':'–';}default:return '–';}
+ });
+ const message={text,duration:c.duration||3,style:error?'error':c.style||'success',position:c.position||'top-right'};
+ for(const sock of io.sockets.sockets.values())if(sock.data.isHost&&(!ctx.hostSocket1421||sock.id===ctx.hostSocket1421))sock.emit('deck-toast1421',message);
 }
 function runDeck(d,ctx={},test=false){
  if(!test&&(!d.enabled||!deckInContext(d)))throw Error('Ablauf ist deaktiviert oder hier nicht verfügbar');if(!test&&automationRuns.has(d.id))throw Error('Ablauf läuft bereits');
@@ -972,8 +997,42 @@ function runDeck(d,ctx={},test=false){
  if(test)return {matched:conclusion,steps:steps.map(s=>catalogActions.get(s.action)?.label||s.action)};
  if(!steps.length)return {skipped:true};if(automationRuns.size>=8)throw Error('Zu viele laufende Abläufe');chain.visited.add(d.id);chain.budget-=steps.length;
  const generation=automationGeneration,profile=profiles.active().id,run={cancel:false};automationRuns.set(d.id,run);automationBroadcast();
- automationContext.run(chain,async()=>{try{for(const x of steps){if(run.cancel||generation!==automationGeneration||profiles.active().id!==profile)break;if(x.action==='delay'){await new Promise(resolve=>{const t=setTimeout(()=>{run.wake=null;resolve();},Math.max(0,Math.min(60,x.value))*1000);run.wake=()=>{clearTimeout(t);run.wake=null;resolve();};});}else await automationStep(x,ctx);}journalAdd('OK','Automation',run.cancel?'Ablauf gestoppt':'Ablauf beendet',{name:d.name});if(isLab&&!run.cancel)labRecord('rule','',d.name);}catch(e){journalAdd('FEHLER','Automation','Ablauf abgebrochen',{name:d.name,error:e.message});if(isLab)labRecord('error','',d.name+': '+e.message);for(const s of io.sockets.sockets.values())if(s.data.isHost)s.emit('deck-error',{name:d.name,error:e.message});}finally{automationRuns.delete(d.id);automationBroadcast();}});return {};
+ const completion=automationContext.run(chain,async()=>{try{
+  for(const x of steps){
+   if(run.cancel||generation!==automationGeneration||profiles.active().id!==profile)throw Error('Ablauf gestoppt');
+   if(x.action==='delay'){await new Promise(resolve=>{const t=setTimeout(()=>{run.wake=null;resolve();},Math.max(0,Math.min(60,x.value))*1000);run.wake=()=>{clearTimeout(t);run.wake=null;resolve();};});}
+   else await automationStep(x,ctx);
+  }
+  if(run.cancel||generation!==automationGeneration||profiles.active().id!==profile)throw Error('Ablauf gestoppt');
+  journalAdd('OK','Automation','Ablauf beendet',{name:d.name});if(isLab)labRecord('rule','',d.name);deckToast1421(d,ctx);return {ok:true};
+ }catch(e){journalAdd('FEHLER','Automation','Ablauf abgebrochen',{name:d.name,error:e.message});if(isLab)labRecord('error','',d.name+': '+e.message);for(const s of io.sockets.sockets.values())if(s.data.isHost)s.emit('deck-error',{name:d.name,error:e.message});deckToast1421(d,ctx,e.message);return {ok:false,error:e.message};}
+ finally{automationRuns.delete(d.id);automationBroadcast();}});
+ return Object.defineProperty({},'completion',{value:completion,enumerable:false});
 }
+let questionSequence1421=null;
+async function waitSound1421(sound,share,ctx={}){
+ const host=io.sockets.sockets.get(ctx.hostSocket1421)||mediaHost54()||[...io.sockets.sockets.values()].find(s=>s.data.isHost);
+ if(!host?.data.isHost)throw Error('Kein Host für Sound-Wiedergabe verbunden');
+ if(share)for(const sock of io.sockets.sockets.values())if(sock.data.playerId)sock.emit('soundboard-play',{sound});
+ const result=await host.timeout(180000).emitWithAck('sound-wait1421',{sound});
+ if(!result?.ok)throw Error(result?.error||'Soundende nicht bestätigt');
+}
+function questionClick1421(socket,p){
+ if(questionSequence1421)throw Error('Fragerunden-Sound läuft bereits');
+ if(quiz?.open||lastBusy146()||prompter57||command43&&!command43.ended)throw Error('Bitte aktuelle Aufgabe zuerst abschließen.');
+ const profile=profiles.active().id,generation=automationGeneration,ticket=crypto.randomUUID();
+ questionSequence1421={ticket,profile};cancelBuzzDelay();roundOpen=false;roundStart=Date.now();broadcastState();
+ const ctx={questionClick1421:true,hostSocket1421:socket.id,target:'question-click1421'};
+ (async()=>{let error='';try{
+  const result=await triggerDeck('question-click1421',ctx,true);
+  if(result.error)throw Error(result.error);
+  if(!result.started){await waitSound1421('nextQuestion',p.share===true,ctx);}
+ }catch(e){error=e.message||'Fragensound fehlgeschlagen';}
+ finally{if(questionSequence1421?.ticket===ticket){questionSequence1421=null;broadcastState();for(const sock of io.sockets.sockets.values())if(sock.data.isHost)sock.emit('question-sequence1421',{running:false,error});}}
+ })();
+ return {ticket};
+}
+function questionGate1421(){if(questionSequence1421)throw Error('Bitte warten, die Fragerunden-Ansage läuft noch.');}
 // Instant commands use the same validated action catalog and automation engine.
 const instantRuntime147=new Map(),instantBusy147=new Set();
 const instantList147=()=>[...(profiles.data.globalInstant147||[]),...(profiles.active().settings?.instant147||[])];
@@ -1034,7 +1093,7 @@ async function instantFire147(p){
  }else{
   const steps=(deckCondition(b)?b.steps:b.elseSteps||[]).map(x=>{const y={...x};for(const f of catalogActions.get(x.action)?.fields||[])if(['player','target'].includes(f.type)&&y[f.key]==='subject1413'){const subject=String(d.subjectName1418?d.name:d.subject1413||'').trim();const matches=[...connectedPlayers.values()].filter(p=>(!d.subjectName1418&&p.id===subject)||p.name.toLowerCase()===subject.toLowerCase());if(matches.length!==1)throw Error('Spieler betreffend fehlt oder ist nicht eindeutig');y[f.key]=matches[0].id;}return y;});
   if(!steps.length)return {skipped:true};
-  const x=steps[0],counter=steps.length===1&&/^counter-(add|subtract|set|reset)$/.test(x.action),score=steps.length===1&&/^score-(add|subtract|set|reset|multiply|divide|formula|random|equalize|sum|placement|copy|transfer|swap|convert)$/.test(x.action);
+  const x=steps[0],counter=steps.length===1&&/^counter-(add|subtract|set|reset)$/.test(x.action),score=steps.length===1&&/^score-(add|subtract|set|reset|multiply|divide|formula|random|equalize|sum|placement|copy|transfer|swap|convert|add-currency1421)$/.test(x.action);
   if(counter||score){instantBusy147.add(key);try{
     if(counter){const c=counterList47().find(c=>c.id===x.arg);if(!c)throw Error('Counter fehlt');let change;mediaResult=await counterAction47({id:x.arg,action:x.action.slice(8),value:x.value,capture147:v=>{change=v;}});r.undo=change?{kind:'counter',id:x.arg,before:change.before,after:change.value}:null;}
     else{const before=automationUndo.at(-1);const job=automationStep(x),changes=automationUndo.at(-1);await job;r.undo=changes&&changes!==before?{kind:'score',changes}:null;}
@@ -1045,13 +1104,15 @@ async function instantFire147(p){
 }
 
 const ruleLimits47=new Map();
-function triggerDeck(event,ctx={}){
+async function triggerDeck(event,ctx={},wait=false){
+ let started=0;
  for(const d of deckList().sort((a,b)=>(b.priority||0)-(a.priority||0)))if(d.enabled&&d.trigger===event&&deckInContext(d)&&!automationRuns.has(d.id)){
   if(d.filterMetric&&d.filterMetric!==ctx.metric)continue;
   if(d.filterTarget&&d.filterTarget!=='all'&&d.filterTarget!==(ctx.player||ctx.target||ctx.timer))continue;
   if(['score-threshold-up','counter-threshold-up'].includes(event)&&!(ctx.before<d.threshold&&ctx.value>=d.threshold)||['score-threshold-down','counter-threshold-down'].includes(event)&&!(ctx.before>=d.threshold&&ctx.value<d.threshold))continue;
-  const key=profiles.active().id+':'+automationGeneration+':'+d.id,limit=ruleLimits47.get(key)||{last:0,count:0};if(d.cooldown&&Date.now()-limit.last<d.cooldown*1000||d.maxRuns&&limit.count>=d.maxRuns||Math.random()*100>=(d.chance??100))continue;try{const result=runDeck(d,ctx);if(!result.skipped){ruleLimits47.set(key,{last:Date.now(),count:limit.count+1});if(ruleLimits47.size>5000)ruleLimits47.delete(ruleLimits47.keys().next().value);}}catch(e){journalAdd('WARNUNG','Automation','Auslöser nicht ausgeführt',{name:d.name,error:e.message});}
+  const key=profiles.active().id+':'+automationGeneration+':'+d.id,limit=ruleLimits47.get(key)||{last:0,count:0};if(d.cooldown&&Date.now()-limit.last<d.cooldown*1000||d.maxRuns&&limit.count>=d.maxRuns||Math.random()*100>=(d.chance??100))continue;try{const result=runDeck(d,ctx);if(!result.skipped){started++;ruleLimits47.set(key,{last:Date.now(),count:limit.count+1});if(ruleLimits47.size>5000)ruleLimits47.delete(ruleLimits47.keys().next().value);if(wait){const done=await result.completion;if(!done?.ok)return {started,error:done?.error||'Regel fehlgeschlagen'};}}}catch(e){journalAdd('WARNUNG','Automation','Auslöser nicht ausgeführt',{name:d.name,error:e.message});if(wait)return {started,error:e.message};}
  }
+ return {started};
 }
 function emitRule(event,ctx={}){queueMicrotask(()=>{triggerDeck(event,ctx);mediaEvent140(event,ctx);});}
 function signalDeck(){
@@ -1080,6 +1141,48 @@ function statsView(){const s=publicState();return {show:s.showName,game:currentG
 
 // Media playback is an independent OBS browser source, not a player broadcast.
 const mediaFiles=new Map();
+// Large uploads use bounded chunks and temporary files rather than large Socket.IO messages.
+const fs1421=require('node:fs'),os1421=require('node:os');
+const uploadDir1421=fs1421.mkdtempSync(path.join(os1421.tmpdir(),'showlex-media-'));
+const uploads1421=new Map(),relayFiles1421=new Map();
+const MB1421=1024*1024,quota1421=400*MB1421;
+function mediaLimit1421(type,mime,channel){return (type==='audio'?(channel==='background'||!channel?100:50):type==='video'?200:mime==='image/gif'?50:20)*MB1421;}
+function mediaSizeError1421(size,max){return 'Datei zu groß: '+(size/MB1421).toFixed(2)+' MB; maximal '+max/MB1421+' MB pro Datei.';}
+function removeUpload1421(map,id){const file=map.get(id);if(!file)return;map.delete(id);if(file.filePath)try{fs1421.unlinkSync(file.filePath);}catch{}}
+function storedBytes1421(){return [...uploads1421.values(),...relayFiles1421.values(),...mediaFiles.values()].reduce((n,f)=>n+(f.size||f.bytes?.length||0),0);}
+function upload1421(socket,p){
+ if(!socket.data.isHost)throw Error('Keine Host-Berechtigung');
+ const profile=profiles.active().id,action=p.action;
+ if(action==='begin'){
+  const purpose=p.purpose,kind=String(p.type||''),mime=String(p.mime||''),size=Number(p.size);
+  if(!['relay','temporary'].includes(purpose)||!['audio','video','image'].includes(kind)||!new RegExp('^'+kind+'/[a-zA-Z0-9.+-]+$').test(mime))throw Error('Dateityp nicht unterstützt');
+  let meta=null,channel='',itemId='';
+  if(purpose==='relay'){if(socket.id!==mediaOwner54)throw Error('Medienplayer nicht aktiv');channel=mediaId54(p.channel);itemId=mediaId54(p.itemId);const cfg=mediaConfig54(),item=cfg.items.find(x=>x.id===itemId);if(!cfg.channels.some(x=>x.id===channel)||!item||item.source!=='local'||item.type!==kind||kind==='image')throw Error('Medium oder Kanal fehlt');}
+  else meta=mediaConfig({name:p.name,type:kind,start:p.start??0,end:p.end??null,volume:p.volume??1});
+  if(kind==='image'&&!/^image\/(png|jpeg|webp|gif)$/.test(mime))throw Error('Bildformat nicht unterstützt');
+  const max=mediaLimit1421(kind,mime,channel);if(!Number.isSafeInteger(size)||size<=0)throw Error('Datei ist leer oder ungültig');if(size>max)throw Error(mediaSizeError1421(size,max));
+  if(uploads1421.size>=8||storedBytes1421()+size>quota1421)throw Error('Temporärer Medienspeicher voll (400 MB). Nicht benötigte temporäre Dateien löschen.');
+  const id=crypto.randomUUID(),filePath=path.join(uploadDir1421,id);fs1421.writeFileSync(filePath,Buffer.alloc(0),{flag:'wx'});
+  uploads1421.set(id,{id,filePath,size,received:0,mime,kind,purpose,meta,channel,itemId,owner:socket.id,profile,at:Date.now()});return {id};
+ }
+ const u=uploads1421.get(p.id);if(!u||u.owner!==socket.id||u.profile!==profile)throw Error('Upload nicht verfügbar');
+ if(action==='abort'){removeUpload1421(uploads1421,u.id);return {};}
+ if(action==='chunk'){
+  if(!Buffer.isBuffer(p.bytes)||!p.bytes.length||p.bytes.length>512*1024||p.offset!==u.received||u.received+p.bytes.length>u.size)throw Error('Ungültiger Upload-Abschnitt');
+  fs1421.appendFileSync(u.filePath,p.bytes);u.received+=p.bytes.length;u.at=Date.now();return {received:u.received};
+ }
+ if(action==='finish'){
+  if(u.received!==u.size)throw Error('Upload unvollständig');
+  uploads1421.delete(u.id);
+  if(u.purpose==='temporary'){const f={...u.meta,id:u.id,url:'/api/showlex-media/'+u.id,temporary:true,mime:u.mime,filePath:u.filePath,size:u.size,profile};mediaFiles.set(u.id,f);return {id:u.id,url:f.url};}
+  relayFiles1421.set(u.id,{...u,at:Date.now(),active:false});return {id:u.id};
+ }
+ throw Error('Unbekannte Uploadaktion');
+}
+function cleanUploads1421(socketId){for(const [id,u] of uploads1421)if(u.owner===socketId||Date.now()-u.at>180000)removeUpload1421(uploads1421,id);for(const [id,u] of relayFiles1421)if(!u.active&&(u.owner===socketId||Date.now()-u.at>180000))removeUpload1421(relayFiles1421,id);}
+setInterval(cleanUploads1421,60000).unref();
+process.on('exit',()=>{try{fs1421.rmSync(uploadDir1421,{recursive:true,force:true});}catch{}});
+function mediaList1421(){return [...mediaLibrary(),...[...mediaFiles.values()].filter(f=>!f.profile||f.profile===profiles.active().id).map(({bytes,mime,filePath,profile,size,...m})=>({...m,size:size||bytes?.length}))];}
 // Host-local media mixer. Only metadata is saved in profiles; full-size files stay in browser storage.
 const defaults54=()=>[{id:'background',name:'Hintergrundmusik',volume:70,buzz:false,duck:false},{id:'probe',name:'Hörproben',volume:100,buzz:true,duck:false},{id:'voice',name:'Soundeffekte / Ansagen',volume:100,buzz:false,duck:true}];
 let mediaOwner54=null;
@@ -1089,7 +1192,7 @@ function audience55(x,fallback={host:true,all:false,players:[],teams:[]}){
  const ids=v=>[...new Set(Array.isArray(v)?v.filter(x=>typeof x==='string'&&x.length<=100).slice(0,200):[])];
  return {host:x.host!==false,all:!!x.all,players:ids(x.players),teams:ids(x.teams)};
 }
-function relayStop55(key){const old=relays55.get(key);if(!old)return;for(const sock of old.sockets)sock.emit('media55-output',{action:'stop',channel:key});relays55.delete(key);}
+function relayStop55(key){const old=relays55.get(key);if(!old)return;for(const sock of old.sockets)sock.emit('media55-output',{action:'stop',channel:key});relays55.delete(key);if(old.fileId)removeUpload1421(relayFiles1421,old.fileId);}
 function relayClear55(){for(const key of relays55.keys())relayStop55(key);}
 function relay55(socket,p){
  if(!socket.data.isHost||socket.id!==mediaOwner54||p.profile!==profiles.active().id)throw Error('Medienplayer nicht aktiv');
@@ -1105,17 +1208,22 @@ function relay55(socket,p){
  if(!item||!c)throw Error('Medium oder Kanal fehlt');
  relayStop55(key);
  const a=audience55(item.audience||c.audience),sockets=[...playerSockets.entries()].filter(([id,sock])=>{const player=connectedPlayers.get(id);return player?.online&&sock.connected&&(a.all||a.players.includes(id)||a.teams.includes(player.teamId));}).map(x=>x[1]);
- if(!sockets.length)return {};
+ if(!sockets.length){const f=relayFiles1421.get(p.uploadId);if(f&&f.owner===socket.id&&!f.active)removeUpload1421(relayFiles1421,f.id);return {};}
  if(!['audio','video'].includes(item.type))throw Error('Spieler-Ausgabe nur für Audio und direkte Videos verfügbar');
- let bytes=null,url=item.url,mime='';
+ let bytes=null,url=item.url,mime='',fileId=null;
  if(item.source==='local'){
-  if(!Buffer.isBuffer(p.bytes)||p.bytes.length<1||p.bytes.length>6*1024*1024)throw Error('Spieler-Ausgabe: lokale Datei maximal 6 MB');
-  mime=String(p.mime||'');if(!/^(audio|video)\/[a-zA-Z0-9.+-]+$/.test(mime))throw Error('Audio-/Videodateityp nicht unterstützt');
-  bytes=p.bytes;url='';
+  if(p.uploadId){
+   const f=relayFiles1421.get(p.uploadId);if(!f||f.active||f.owner!==socket.id||f.profile!==p.profile||f.channel!==key||f.itemId!==item.id)throw Error('Upload nicht verfügbar');
+   f.active=true;fileId=f.id;mime=f.mime;url='/api/showlex-media/'+f.id;
+  }else{
+   if(!Buffer.isBuffer(p.bytes)||p.bytes.length<1||p.bytes.length>6*1024*1024)throw Error('Bitte die aktuelle SHOWLEX-Seite neu laden (große Datei benötigt Paketübertragung).');
+   mime=String(p.mime||'');if(!/^(audio|video)\/[a-zA-Z0-9.+-]+$/.test(mime))throw Error('Audio-/Videodateityp nicht unterstützt');
+   bytes=p.bytes;url='';
+  }
  }
- if(item.source==='temporary'&&!mediaFiles.has(url.split('/').pop()))throw Error('Temporäre Datei nicht mehr verfügbar');
+ if(item.source==='temporary'&&(!mediaFiles.has(url.split('/').pop())||mediaFiles.get(url.split('/').pop())?.profile&&mediaFiles.get(url.split('/').pop()).profile!==p.profile))throw Error('Temporäre Datei nicht mehr verfügbar');
  const token=mediaId54(p.token);
- relays55.set(key,{sockets,token});
+ relays55.set(key,{sockets,token,fileId});
  const data={action:'play',channel:key,token,url,bytes,mime,name:item.name,start:item.start,end:item.end,rate:item.rate,volume:mediaNumber54(p.volume,0,800)};
  for(const sock of sockets)sock.emit('media55-output',data);
  return {recipients:sockets.length};
@@ -1149,14 +1257,16 @@ function counterMediaMatch143(items,link,value){
  const prefix=clean(link.prefix),matches=audio.filter(m=>{if(link.folder&&oldFolder142(m.folder)!==link.folder)return false;const name=clean(m.name),match=name.match(/^(.*?)(\d+)$/);return match&&Number(match[2])===value&&(!prefix||match[1].trim()===prefix);});
  return matches.length===1?{item:matches[0]}:{error:matches.length?'Mehrere Sounds für '+value+' – bitte eindeutig zuordnen.':'Kein Sound für '+value+' gefunden.'};
 }
-function counterSound143(counter,value,active,test){
+function counterSound143(counter,value,active,test,wait=false){
  if(profiles.active().id!==active)return {};
  const config=mediaConfig54(),link=counter.media143;
  const result=counterMediaMatch143(config.items,link,value),h=mediaHost54();
  const error=result.error||(!config.channels.some(c=>c.id===link?.channel)?'Medienkanal fehlt':!h?'Audio in der Medienzentrale aktivieren.':'');
  if(error){if(test)throw Error(error);return {media143:error,media143Error:true};}
  const items=result.items||[result.item];
- h.emit('media143-counter',{profile:active,counter:counter.id,channel:link.channel,id:items[0].id,ids:items.map(x=>x.id),value});
+ const message={profile:active,counter:counter.id,channel:link.channel,id:items[0].id,ids:items.map(x=>x.id),value,wait1421:wait};
+ if(wait)return h.timeout(900000).emitWithAck('media143-counter',message).then(r=>{if(!r?.ok)throw Error(r?.error||'Voiceover nicht bestätigt');return {media143:items.map(x=>x.name).join(' → ')};});
+ h.emit('media143-counter',message);
  return {media143:items.map(x=>x.name).join(' → ')};
 }
 function normalizeLink143(p){
@@ -1178,7 +1288,7 @@ function mediaHost54(){const h=io.sockets.sockets.get(mediaOwner54);return h?.da
 async function commandMedia54(p){
  const h=mediaHost54();if(!h)throw Error('Medienplayer im SL-Browser öffnen und Audio aktivieren.');
  if(!['play','pause','resume','stop','seek','volume','next','previous','playlist','fade','all-stop'].includes(p.action))throw Error('Ungültige Medienaktion');
- const r=await h.timeout(10000).emitWithAck('media54-command',{...p,profile:profiles.active().id});if(!r?.ok)throw Error(r?.error||'Medienplayer antwortet nicht');return {};
+ const r=await h.timeout(p.wait1421?900000:p.action==='play'?300000:10000).emitWithAck('media54-command',{...p,profile:profiles.active().id});if(!r?.ok)throw Error(r?.error||'Medienplayer antwortet nicht');return {};
 }
 function mediaEvent140(event,ctx){
  const h=mediaHost54();if(!h)return;const config=mediaConfig54();
@@ -1390,7 +1500,7 @@ function mediaConfig(p){
  return {name,type,start,end,volume};
 }
 app.get('/api/showlex-media/:id',(req,res)=>{
- const m=mediaFiles.get(req.params.id);if(!m)return res.sendStatus(404);
+ const m=mediaFiles.get(req.params.id)||relayFiles1421.get(req.params.id);if(!m||m.purpose==='relay'&&!m.active)return res.sendStatus(404);if(m.filePath){res.set('Cache-Control','private, no-store');res.set('X-Content-Type-Options','nosniff');res.type(m.mime);return res.sendFile(m.filePath,{acceptRanges:true});}
  res.set('Cache-Control','private, max-age=3600');res.set('Content-Type',m.mime);
  res.set('Accept-Ranges','bytes');const range=req.headers.range;
  if(range){const match=/^bytes=(\d+)-(\d*)$/.exec(range);if(!match)return res.status(416).end();const from=Number(match[1]),to=match[2]?Math.min(Number(match[2]),m.bytes.length-1):m.bytes.length-1;if(from>to||from>=m.bytes.length)return res.status(416).end();res.status(206).set('Content-Range',`bytes ${from}-${to}/${m.bytes.length}`).send(m.bytes.subarray(from,to+1));}
@@ -1401,8 +1511,35 @@ app.get('/api/showlex-media/:id',(req,res)=>{
 let generalTimer={mode:'down',duration:60000,value:60000,started:null,players:false,obs:false,sound:true};
 let generalAlarm=null;
 function timerValue(t=generalTimer){return t.started===null?t.value:t.mode==='down'?Math.max(0,t.value-(Date.now()-t.started)):t.value+Date.now()-t.started;}
-function timerView(){return {...generalTimer,remaining:timerValue(),running:generalTimer.started!==null,serverNow:Date.now()};}
-function sendTimer(sock){sendExtraTimers(sock);const host=sock.data.isHost,player=!!sock.data.playerId,obs=sock.data.stageOBS;const t=timerView();if(host||(player&&t.players)||(obs&&t.obs))sock.emit('general-timer',t);else sock.emit('general-timer',null);}
+function timerMarkerConfig1421(t){const c=t.markerConfig1421||{};return {mode:['once','repeat','release'].includes(c.mode)?c.mode:'off',cooldown:Math.max(0,Math.min(3600,Number(c.cooldown)||0)),players:!!c.players,obs:!!c.obs};}
+function timerMarkerView1421(t,audience='host'){const {markerHits1421,markerConfig1421,markers1421,...rest}=t,c=timerMarkerConfig1421(t);return {...rest,markerConfig1421:audience==='host'?c:undefined,markers1421:audience==='host'||c[audience]===true?(markers1421||[]):[],remaining:timerValue(t),running:t.started!==null,serverNow:Date.now()};}
+function timerView(audience='host'){return timerMarkerView1421(generalTimer,audience);}
+function markerTimers1421(){return [['main',generalTimer],...[...extraTimers]];}
+function markerCan1421(t,id,at,epoch){const c=timerMarkerConfig1421(t),last=t.markerHits1421?.[id];return t.mode==='up'&&t.started!==null&&c.mode!=='off'&&(t.markers1421?.length||0)<200&&(!last||at-last.at>=Math.max(200,c.cooldown*1000)&&(c.mode==='repeat'||c.mode==='release'&&last.epoch!==epoch));}
+function canRepeatMarker1421(id){return !!id&&(roundOpen||quiz?.mode==='multi'&&quiz.open)&&markerTimers1421().some(([_,t])=>t.mode==='up'&&t.started!==null&&timerMarkerConfig1421(t).mode==='repeat'&&(t.markers1421?.length||0)<200);}
+function markerInsert1421(t,id,name,source,player,at=Date.now()){
+ if(t.mode!=='up')throw Error('Marker sind nur für Stoppuhren verfügbar.');
+ const rows=t.markers1421??=[];if(rows.length>=200)throw Error('Maximal 200 Marker pro Stoppuhr.');
+ const p=connectedPlayers.get(player),value=t.started===null?t.value:t.value+Math.max(0,at-t.started);
+ const marker={id:crypto.randomUUID(),name:String(name||'').trim().slice(0,80)||'Marker '+(rows.length+1),ms:Math.max(0,Math.round(value)),source,player:p?.id||'',color:getTeam(p?.teamId||'')?.color||p?.color||''};
+ rows.push(marker);emitRule('timer-marker1421',{timer:id,target:id,player:p?.id,value:marker.ms/1000,timeMs:marker.ms,count:rows.length});return marker;
+}
+function markBuzz1421(id,at=Date.now(),epoch=String(roundStart)){
+ const p=connectedPlayers.get(id);if(!p)return false;let changed=false,main=false,extra=false;
+ for(const [key,t] of markerTimers1421()){if(!markerCan1421(t,id,at,epoch))continue;markerInsert1421(t,key,p.name,'buzzer',id,at);(t.markerHits1421??={})[id]={at,epoch};changed=true;if(key==='main')main=true;else extra=true;}
+ if(main)timerBroadcast();if(extra)extraBroadcast();return changed;
+}
+function markerAction1421(t,id,p){
+ const a=p.action;if(t.mode!=='up')throw Error('Bitte zuerst Stoppuhr auswählen.');
+ if(a==='marker-config1421'){t.markerConfig1421=timerMarkerConfig1421({markerConfig1421:p});return;}
+ if(a==='marker-add1421'){markerInsert1421(t,id,p.name,'host',p.player);return;}
+ if(a==='marker-clear1421'){t.markers1421=[];t.markerHits1421={};return;}
+ const m=(t.markers1421||[]).find(x=>x.id===p.marker);if(!m)throw Error('Marker fehlt');
+ if(a==='marker-rename1421'){const name=String(p.name||'').trim().slice(0,80);if(!name)throw Error('Markername fehlt');m.name=name;}
+ else if(a==='marker-delete1421')t.markers1421=t.markers1421.filter(x=>x.id!==m.id);else throw Error('Unbekannte Markeraktion');
+}
+function clearMarkers1421(t){t.markers1421=[];t.markerHits1421={};}
+function sendTimer(sock){sendExtraTimers(sock);const host=sock.data.isHost,player=!!sock.data.playerId,obs=sock.data.stageOBS;const t=timerView(host?'host':obs?'obs':'players');if(host||(player&&t.players)||(obs&&t.obs))sock.emit('general-timer',t);else sock.emit('general-timer',null);}
 function timerBroadcast(){for(const sock of io.sockets.sockets.values())sendTimer(sock);if([...io.sockets.sockets.values()].some(s=>s.data.studio60Output||s.data.studio60Preview))stageSync();snapshotSoon();}
 function armGeneralTimer(){
  clearTimeout(generalAlarm);generalAlarm=null;
@@ -1416,35 +1553,37 @@ function resetGeneralTimer(){clearTimeout(generalAlarm);generalTimer={mode:'down
 function restoreTimer(x){if(x&&['up','down'].includes(x.mode)&&Number.isFinite(x.value)&&Number.isFinite(x.duration)){generalTimer=x;if(x.mode==='down'&&x.started!==null&&timerValue(x)<=0){generalTimer.value=0;generalTimer.started=null;}armGeneralTimer();}}
 function timerAction(p){
  if(p.id&&p.id!=='main'||['create','delete','rename'].includes(p.action))return extraTimerAction(p);const t=generalTimer,action=p.action;const running=t.started!==null;
- if(action==='configure'){if(!['up','down'].includes(p.mode)||!Number.isFinite(p.duration)||p.duration<0||p.duration>86400000)throw Error('Ungültige Timerdauer');t.mode=p.mode;t.duration=p.duration;t.value=p.mode==='down'?p.duration:0;t.started=null;}
+ if(action.startsWith('marker-')){markerAction1421(t,'main',p);timerBroadcast();broadcastState();return {};}
+ if(action==='configure'){if(!['up','down'].includes(p.mode)||!Number.isFinite(p.duration)||p.duration<0||p.duration>86400000)throw Error('Ungültige Timerdauer');t.mode=p.mode;t.duration=p.duration;t.value=p.mode==='down'?p.duration:0;t.started=null;clearMarkers1421(t);}
  else if(action==='start'){if(t.started===null&&(t.mode==='up'||t.value>0))t.started=Date.now();}
  else if(action==='pause'){t.value=timerValue();t.started=null;}
- else if(action==='reset'){t.started=null;t.value=t.mode==='down'?t.duration:0;}
+ else if(action==='reset'){t.started=null;t.value=t.mode==='down'?t.duration:0;clearMarkers1421(t);}
  else if(action==='adjust'){if(!Number.isFinite(p.ms)||Math.abs(p.ms)>3600000)throw Error('Ungültige Korrektur');t.value=Math.max(0,Math.min(86400000,timerValue()+p.ms));if(t.started!==null)t.started=Date.now();}
  else if(action==='visibility'){t.players=p.players===true;t.obs=p.obs===true;t.sound=p.sound===true;}
  else throw Error('Unbekannte Timeraktion');
- armGeneralTimer();timerBroadcast();if(running!==(t.started!==null))emitRule(t.started!==null?'timer-start':'timer-pause',{timer:'main',target:'main'});return {};
+ armGeneralTimer();timerBroadcast();broadcastState();if(running!==(t.started!==null))emitRule(t.started!==null?'timer-start':'timer-pause',{timer:'main',target:'main'});return {};
 }
 const extraTimers=new Map(),extraAlarms=new Map();
-function extraTimerViews(sock){const host=sock.data.isHost,player=!!sock.data.playerId,obs=sock.data.stageOBS;return [...extraTimers.values()].filter(t=>host||player&&t.players||obs&&t.obs).map(t=>({...t,remaining:timerValue(t),running:t.started!==null,serverNow:Date.now()}));}
+function extraTimerViews(sock){const host=sock.data.isHost,player=!!sock.data.playerId,obs=sock.data.stageOBS;return [...extraTimers.values()].filter(t=>host||player&&t.players||obs&&t.obs).map(t=>timerMarkerView1421(t,host?'host':obs?'obs':'players'));}
 function sendExtraTimers(sock){sock.emit('extra-timers',extraTimerViews(sock));}
-function extraBroadcast(){for(const sock of io.sockets.sockets.values())sendExtraTimers(sock);snapshotSoon();}
+function extraBroadcast(){for(const sock of io.sockets.sockets.values())sendExtraTimers(sock);snapshotSoon();if([...io.sockets.sockets.values()].some(s=>s.data.studio60Output||s.data.studio60Preview))stageSync();}
 function armExtra(t){clearTimeout(extraAlarms.get(t.id));extraAlarms.delete(t.id);if(t.mode==='down'&&t.started!==null){extraAlarms.set(t.id,setTimeout(()=>{if(extraTimers.get(t.id)!==t||t.started===null)return;t.value=0;t.started=null;extraAlarms.delete(t.id);extraBroadcast();emitRule('timer-end',{timer:t.id,target:t.id,value:0});if(t.sound)for(const sock of io.sockets.sockets.values())if(sock.data.isHost||sock.data.playerId&&t.players)sock.emit('soundboard-play',{sound:'timeup'});},timerValue(t)+10));}}
 function clearExtraTimers(){for(const a of extraAlarms.values())clearTimeout(a);extraAlarms.clear();extraTimers.clear();extraBroadcast();}
 function restoreExtraTimers(rows){for(const [id,t] of rows||[]){if(!t||!['up','down'].includes(t.mode)||!Number.isFinite(t.value))continue;if(t.mode==='down'&&t.started!==null&&timerValue(t)<=0){t.value=0;t.started=null;}extraTimers.set(id,t);armExtra(t);}}
 function extraTimerAction(p){
  const a=p.action;if(a==='create'){if(extraTimers.size>=12)throw Error('Maximal 12 zusätzliche Timer');const name=String(p.name||'').trim().slice(0,40);if(!name)throw Error('Timername fehlt');const id=crypto.randomUUID(),t={id,name,mode:'down',duration:60000,value:60000,started:null,players:false,obs:false,sound:true};extraTimers.set(id,t);extraBroadcast();return {id};}
  const t=extraTimers.get(p.id);if(!t)throw Error('Timer fehlt');const was=t.started!==null;
- if(a==='delete'){clearTimeout(extraAlarms.get(t.id));extraAlarms.delete(t.id);extraTimers.delete(t.id);extraBroadcast();return {};}
+ if(a.startsWith('marker-')){markerAction1421(t,t.id,p);extraBroadcast();broadcastState();return {};}
+ if(a==='delete'){clearTimeout(extraAlarms.get(t.id));extraAlarms.delete(t.id);extraTimers.delete(t.id);extraBroadcast();broadcastState();return {};}
  if(a==='rename'){const name=String(p.name||'').trim().slice(0,40);if(!name)throw Error('Timername fehlt');t.name=name;}
- else if(a==='configure'){if(!['up','down'].includes(p.mode)||!Number.isFinite(p.duration)||p.duration<0||p.duration>86400000)throw Error('Ungültige Timerdauer');t.mode=p.mode;t.duration=p.duration;t.value=p.mode==='down'?p.duration:0;t.started=null;}
+ else if(a==='configure'){if(!['up','down'].includes(p.mode)||!Number.isFinite(p.duration)||p.duration<0||p.duration>86400000)throw Error('Ungültige Timerdauer');t.mode=p.mode;t.duration=p.duration;t.value=p.mode==='down'?p.duration:0;t.started=null;clearMarkers1421(t);}
  else if(a==='start'){if(t.started===null&&(t.mode==='up'||t.value>0))t.started=Date.now();}
  else if(a==='pause'){t.value=timerValue(t);t.started=null;}
- else if(a==='reset'){t.started=null;t.value=t.mode==='down'?t.duration:0;}
+ else if(a==='reset'){t.started=null;t.value=t.mode==='down'?t.duration:0;clearMarkers1421(t);}
  else if(a==='adjust'){if(!Number.isFinite(p.ms)||Math.abs(p.ms)>3600000)throw Error('Ungültige Korrektur');t.value=Math.max(0,Math.min(86400000,timerValue(t)+p.ms));if(t.started!==null)t.started=Date.now();}
  else if(a==='visibility'){t.players=p.players===true;t.obs=p.obs===true;t.sound=p.sound!==false;}
  else throw Error('Unbekannte Timeraktion');
- armExtra(t);extraBroadcast();if(was!==(t.started!==null))emitRule(t.started!==null?'timer-start':'timer-pause',{timer:t.id,target:t.id});return {};
+ armExtra(t);extraBroadcast();broadcastState();if(was!==(t.started!==null))emitRule(t.started!==null?'timer-start':'timer-pause',{timer:t.id,target:t.id});return {};
 }
 
 // Hidden question preparation and per-question adjudication.
@@ -1469,7 +1608,7 @@ function interruptOldQuiz(replaceId){prompterCheck57();if(wagerBusy())throw Erro
  if(quiz?.open&&(quiz.wander||quiz.hidden||quiz.mode==='multi'||replaceId!==quiz.id))throw Error('Bitte aktuelle Aufgabe schließen');
  cancelBuzzDelay();clearInterval(stageRevealTimer);roundOpen=false;roundStart=null;buzzes=[];earlyBuzzes=[];answerTimerStartedAt=null;answerTimerBuzzSocketId='';
 }
-function beginBuzzerQuestion({question,key,eligible,wander,hidden}){if(wagerBusy())throw Error('Laufende Einsatzfrage zuerst schließen');if(wager?.round){wager.round=null;wagerSync();}
+function beginBuzzerQuestion({question,key,eligible,wander,hidden}){questionGate1421();if(wagerBusy())throw Error('Laufende Einsatzfrage zuerst schließen');if(wager?.round){wager.round=null;wagerSync();}
  cancelBuzzDelay();clearInterval(stageRevealTimer);buzzes=[];earlyBuzzes=[];answerTimerStartedAt=null;answerTimerBuzzSocketId='';
  for(const p of connectedPlayers.values()){p.buzzerLocked=false;p.lockedUntil=0;}
  quiz={id:crypto.randomUUID(),mode:'buzzer',question,options:[],open:true,range:false,resolution:'manual',allowChange:false,eligible,allPlayers:false,answers:new Map(),key,points:{right:1,wrong:0},scoring:'all',revealed:false,liveDrawings:new Map(),stageShown:new Set(),wander,hidden};
@@ -1725,8 +1864,8 @@ async function labOpen(){
  if(isLab)throw Error('Bereits in der Testumgebung');if(labChild?.port)return {url:labChild.prefix+'/'};
  if(labChild)throw Error('Testumgebung wird gestartet');
  const fs=require('fs/promises'),os=require('os'),dir=await fs.mkdtemp(path.join(os.tmpdir(),'showlex-lab-')),file=path.join(dir,'data.json'),prefix='/testlab/'+crypto.randomBytes(16).toString('hex');
- const profile=structuredClone(profiles.active());profile.id='test-'+crypto.randomUUID();profile.name='TEST · '+profile.name;profile.settings||={};delete profile.settings.taskQueue;delete profile.settings.media;await fs.writeFile(file,JSON.stringify({active:profile.id,profiles:[profile],stageTemplates:profiles.data.stageTemplates||{},lab40:structuredClone(labData())}));
- const child=require('child_process').fork(__filename,[],{env:{PATH:process.env.PATH,HOME:process.env.HOME,PORT:'0',HOST_PASSWORD_HASH,SHOWLEX_DATA_FILE:file,SHOWLEX_TEST_MODE:'1'},stdio:['ignore','ignore','ignore','ipc'],execArgv:['--max-old-space-size=160']});
+ const profile=structuredClone(profiles.active());profile.id='test-'+crypto.randomUUID();profile.name='TEST · '+profile.name;profile.settings||={};delete profile.settings.taskQueue;delete profile.settings.media;await fs.writeFile(file,JSON.stringify({active:profile.id,profiles:[profile],stageTemplates:profiles.data.stageTemplates||{},globalDeck:structuredClone(profiles.data.globalDeck||[]),media54Global:structuredClone(profiles.data.media54Global||{}),globalInstant147:structuredClone(profiles.data.globalInstant147||[]),studio60Global:structuredClone(profiles.data.studio60Global||{}),lab40:structuredClone(labData())}));
+ const child=require('child_process').fork(__filename,[],{env:{PATH:process.env.PATH,HOME:process.env.HOME,NODE_PATH:process.env.NODE_PATH||'',PORT:'0',HOST_PASSWORD_HASH,SHOWLEX_DATA_FILE:file,SHOWLEX_TEST_MODE:'1'},stdio:['ignore','ignore','ignore','ipc'],execArgv:['--max-old-space-size=160']});
  const entry=labChild={child,dir,prefix,port:null};child.once('exit',()=>{if(labChild===entry)labChild=null;fs.rm(dir,{recursive:true,force:true}).catch(()=>{});});
  child.on('message',async m=>{if(!m?.labSave||!m.data||JSON.stringify(m.data).length>3000000)return;try{await profiles.change(d=>{d.lab40=m.data;});if(child.connected)child.send({labAck:m.labSave,ok:true});}catch{if(child.connected)child.send({labAck:m.labSave,ok:false});}});
  try{await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('Testserver konnte nicht gestartet werden')),12000);child.once('message',m=>{clearTimeout(timeout);if(Number.isInteger(m?.port)){entry.port=m.port;resolve();}else reject(Error('Testserver nicht verfügbar'));});child.once('exit',()=>{clearTimeout(timeout);reject(Error('Testserver beendet'));});child.once('error',e=>{clearTimeout(timeout);reject(e);});});}catch(e){child.kill();throw e;}
@@ -1847,7 +1986,7 @@ async function botAct(id,action,manualValue){
  if(wager?.round?.phase==='bet'&&wager.ids.includes(id)&&wager.round.actor!==id&&!wager.round.bets[id]){const r=wager.round;if(action==='manual'&&manualValue&&typeof manualValue==='object'){wagerSubmit(id,{id:r.id,...manualValue});labRecord('bet',id,'Manueller Einsatz');return;}const n=r.opening[id],good=action==='correct'||action!=='wrong'&&Math.random()<labChance(b,{categories:r.category?[r.category]:[]}),pick=action==='manual'?Number(manualValue):good&&r.correct.length?r.correct[crypto.randomInt(r.correct.length)]:(()=>{const wrong=r.options.map((_,i)=>i).filter(i=>!r.correct.includes(i));return wrong.length?wrong[crypto.randomInt(wrong.length)]:crypto.randomInt(r.options.length);})(),amount=wager.full||action==='allin'?n:Math.round(n*b.risk*100)/100;const allocation=r.options.map((_,i)=>i===pick?amount:0);if(wager.mode==='distribution'&&wager.full&&b.risk<.45&&r.options.length>1&&action!=='allin'){let half=wager.type==='allnone'?Math.floor(n/2):Math.floor(n*50)/100;allocation[pick]=half;allocation[(pick+1)%r.options.length]=Math.round((n-half)*100)/100;}wagerSubmit(id,{id:r.id,pick,amount,alloc:allocation,confidence:Math.round(50+b.confidence*50)});labRecord('bet',id,'Einsatz eingeloggt');if(Math.random()<b.chat*.6)labSay(b,'risk');return;}
  if(wager?.round?.phase==='answer'&&wager.round.actor===id&&!wager.round.answer){wagerSubmit(id,{id:wager.round.id,answer:action==='manual'?String(manualValue):'Simulierte Antwort'});labRecord('answer',id,'Vertrauensfrage');return;}
  if(!quiz?.open||!quiz.eligible.includes(id))return;
- if(quiz.mode==='multi'){const list=quiz.multiAnswers.get(id)||[],step=quiz.multiSteps[list.length];if(!multiAllowed1420(quiz,list.length))return;if(step){if(step.mode==='buzzer'){quiz.liveQueues1417??={};const queue=quiz.liveQueues1417[list.length]??=[];if(!queue.includes(id)){queue.push(id);quizBroadcast();}return;}if(step.mode==='manual')return;list.push({value:normalizeAnswer(step,action==='manual'?manualValue:botValue({...step,question:step.question||step.prompt||quiz.question,categories:step.categories||quiz.categories},b,action)),at:Date.now()});quiz.multiAnswers.set(id,list);quizBroadcast();labRecord('answer',id,'Stufe '+list.length+': '+labAnswerText(step,list.at(-1).value));}return;}
+ if(quiz.mode==='multi'){const list=quiz.multiAnswers.get(id)||[],step=quiz.multiSteps[list.length];if(!multiAllowed1420(quiz,list.length))return;if(step){if(step.mode==='buzzer'){quiz.liveQueues1417??={};const queue=quiz.liveQueues1417[list.length]??=[];if(!queue.includes(id)){queue.push(id);markBuzz1421(id,Date.now(),quiz.id+':'+list.length);quizBroadcast();}return;}if(step.mode==='manual')return;list.push({value:normalizeAnswer(step,action==='manual'?manualValue:botValue({...step,question:step.question||step.prompt||quiz.question,categories:step.categories||quiz.categories},b,action)),at:Date.now()});quiz.multiAnswers.set(id,list);quizBroadcast();labRecord('answer',id,'Stufe '+list.length+': '+labAnswerText(step,list.at(-1).value));}return;}
  if(['buzzer','manual'].includes(quiz.mode)||quiz.answers.has(id)&&!quiz.allowChange)return;
  if(action==='auto'&&quiz.answers.has(id))return;
  const value=normalizeAnswer(quiz,action==='manual'?manualValue:botValue(quiz,b,action));quiz.answers.set(id,{value});if(quiz.mode==='writebuzz'){const t=Date.now();buzzes.push({socketId:id,name:p.name,teamId:p.teamId||'',timeMs:t-quiz.startedAt,serverTimestamp:t});broadcastState();}quizBroadcast();labRecord('answer',id,labAnswerText(quiz,value));if(Math.random()<b.chat*.25)labSay(b,labChance(b)>.6?'buzz':'wait');
@@ -2194,23 +2333,25 @@ io.on('connection', (socket) => {
   handle('host-media54-get',async()=>mediaConfig54());
   handle('host-media54-save',async p=>saveMedia54(p));
   handle('host-media54-claim',async()=>{const old=mediaHost54();if(old&&old.id!==socket.id){relayClear55();old.emit('media54-release');}mediaOwner54=socket.id;return mediaConfig54();});
+  socket.on('host-media1421-upload',(p,ack)=>{if(typeof ack!=='function')return;try{ack({ok:true,...upload1421(socket,p||{})});}catch(e){ack({ok:false,error:e.message});}});
+  socket.on('disconnect',()=>cleanUploads1421(socket.id));
   socket.on('host-media55-relay',(p,ack)=>{try{const result=relay55(socket,p||{});if(typeof ack==='function')ack({ok:true,...result});}catch(e){if(typeof ack==='function')ack({ok:false,error:e.message});}});
   handle('host-media54-ended',async p=>{if(socket.id!==mediaOwner54)throw Error('Medienplayer nicht aktiv');emitRule('media-end',{target:String(p.id||''),channel:String(p.channel||'')});return {};});
   handle('host-media54-command',async p=>commandMedia54(p));
-  handle('host-media-list',async()=>({items:[...mediaLibrary(),...[...mediaFiles.values()].map(({bytes,mime,...m})=>m)],state:mediaView()}));
+  handle('host-media-list',async()=>({items:mediaList1421(),state:mediaView()}));
   handle('host-media-save',async p=>{
     const m=mediaConfig(p);
     if(p.file){
       const f=p.file;const mime=String(f.mime||'');if(!/^(audio\/(mpeg|mp4|ogg|wav|webm|aac|x-wav)|video\/(mp4|webm|ogg)|image\/(png|jpeg|webp|gif))$/.test(mime)||!mime.startsWith(m.type+'/')||typeof f.data!=='string'||f.data.length>5600000||!/^[A-Za-z0-9+/]+={0,2}$/.test(f.data))throw Error('Dateityp nicht unterstützt oder Datei zu groß (maximal 4 MB)');
-      const bytes=Buffer.from(f.data,'base64');if(bytes.length>4*1024*1024||!bytes.length)throw Error('Maximal 4 MB pro Datei');if([...mediaFiles.values()].reduce((n,x)=>n+x.bytes.length,0)+bytes.length>25*1024*1024)throw Error('Medien-Zwischenspeicher voll');
+      const bytes=Buffer.from(f.data,'base64');if(bytes.length>4*1024*1024||!bytes.length)throw Error('Maximal 4 MB pro Datei');if(storedBytes1421()+bytes.length>quota1421)throw Error('Medien-Zwischenspeicher voll');
       const id=crypto.randomUUID();mediaFiles.set(id,{...m,id,url:'/api/showlex-media/'+id,temporary:true,mime,bytes});
     }else{
       const url=new URL(String(p.url||''));if(!['http:','https:'].includes(url.protocol)||url.href.length>2500)throw Error('Direkter HTTP(S)-Medienlink erforderlich');const id=String(p.id||crypto.randomUUID());
       await profiles.change(d=>{const x=d.profiles.find(x=>x.id===d.active);x.settings||={};const list=x.settings.media||=[];const i=list.findIndex(v=>v.id===id);if(i<0){if(list.length>=100)throw Error('Maximal 100 Medienlinks');list.push({...m,url:url.href,id});}else list[i]={...m,url:url.href,id};});
     }
-    return {items:[...mediaLibrary(),...[...mediaFiles.values()].map(({bytes,mime,...m})=>m)]};
+    return {items:mediaList1421()};
   });
-  handle('host-media-delete',async p=>{if(mediaFiles.has(p.id))mediaFiles.delete(p.id);else await profiles.change(d=>{const x=d.profiles.find(x=>x.id===d.active);x.settings||={};x.settings.media=(x.settings.media||[]).filter(m=>m.id!==p.id);});if(mediaState?.id===p.id){mediaState=null;mediaBroadcast();armMedia();}return {items:[...mediaLibrary(),...[...mediaFiles.values()].map(({bytes,mime,...m})=>m)]};});
+  handle('host-media-delete',async p=>{if(mediaFiles.has(p.id))removeUpload1421(mediaFiles,p.id);else await profiles.change(d=>{const x=d.profiles.find(x=>x.id===d.active);x.settings||={};x.settings.media=(x.settings.media||[]).filter(m=>m.id!==p.id);});if(mediaState?.id===p.id){mediaState=null;mediaBroadcast();armMedia();}return {items:mediaList1421()};});
   handle('host-media-action',async p=>mediaAction(p));
   handle('host-deck-get',async()=>({items:deckList(),variables:automationVariables,running:[...automationRuns.keys()]}));
   handle('host-deck-save',async p=>{const d=normalizeDeck(p);const profileId=profiles.active().id;ruleLimits47.delete(profileId+':'+automationGeneration+':'+d.id);await profiles.change(data=>{data.globalDeck||=[];const profile=data.profiles.find(x=>x.id===profileId);profile.settings||={};profile.settings.controlDeck||=[];data.globalDeck=data.globalDeck.filter(x=>x.id!==d.id);profile.settings.controlDeck=profile.settings.controlDeck.filter(x=>x.id!==d.id);const list=d.scope==='global'?data.globalDeck:profile.settings.controlDeck;if(list.length>=100)throw Error('Maximal 100 Abläufe je Bereich');list.push(d);});return {items:deckList()};});
@@ -2264,7 +2405,8 @@ io.on('connection', (socket) => {
   });
   handle('host-deck-delete',async p=>{const profileId=profiles.active().id;const run=automationRuns.get(p.id);if(run){run.cancel=true;run.wake?.();}await profiles.change(data=>{data.globalDeck=(data.globalDeck||[]).filter(x=>x.id!==p.id);const profile=data.profiles.find(x=>x.id===profileId);profile.settings||={};profile.settings.controlDeck=(profile.settings.controlDeck||[]).filter(x=>x.id!==p.id);});return {items:deckList()};});
   handle('host-deck-test',async p=>{const d=normalizeDeck(p.deck);return runDeck(d,p.context||{},true);});
-  handle('host-deck-run',async p=>{const d=deckList().find(x=>x.id===p.id);if(!d||d.trigger!=='manual')throw Error('Nur Steuerungsbuttons können manuell ausgeführt werden');return runDeck(d);});
+  handle('host-question-click1421',async p=>questionClick1421(socket,p));
+  handle('host-deck-run',async p=>{const d=deckList().find(x=>x.id===p.id);if(!d||d.trigger!=='manual')throw Error('Nur Steuerungsbuttons können manuell ausgeführt werden');return runDeck(d,{hostSocket1421:socket.id});});
   handle('host-deck-stop',async p=>{const run=automationRuns.get(p.id);if(run){run.cancel=true;run.wake?.();}return {};});
   handle('host-stats-get',async()=>({current:statsView(),archives:profiles.active().settings?.archives||[]}));
   handle('host-stats-save',async p=>{const current=statsView(),name=String(p.name||'').trim().slice(0,100);if(!name)throw Error('Archivname fehlt');const profileId=profiles.active().id;await profiles.change(data=>{const profile=data.profiles.find(x=>x.id===profileId);profile.settings||={};const list=profile.settings.archives||=[];if(list.length>=20)throw Error('Maximal 20 Archive – alte Archive exportieren und löschen');list.push({id:crypto.randomUUID(),name,...current});});return {archives:profiles.active().settings.archives};});
@@ -2289,12 +2431,12 @@ io.on('connection', (socket) => {
     const w=quiz.wander;w.count=Math.min(w.words.length,w.count+1);quiz.question=w.words.slice(0,w.count).join(' ');quizBroadcast();return {};
   });
   handle('host-special-buzz',async p=>{if(quiz?.id!==p.id)throw Error('Aufgabe nicht aktuell');return specialBuzzResult(p.action);});
-  handle('host-multi-open',async p=>{if(command43)throw Error('Kommando-Spiel zuerst entfernen');
+  handle('host-multi-open',async p=>{questionGate1421();if(command43)throw Error('Kommando-Spiel zuerst entfernen');
     const steps=buildSteps(p.steps),question=String(p.question||'Mehrstufige Aufgabe').slice(0,2000);if(['select','locked','ready'].includes(special?.phase))throw Error('Anführerphase zuerst abschließen oder beenden');
     const eligible=[...connectedPlayers.keys()].filter(id=>!Array.isArray(p.targets)||p.targets.includes(id));if(!eligible.length)throw Error('Keine Teilnehmer');
     interruptOldQuiz(p.replaceId);quiz={id:crypto.randomUUID(),mode:'multi',question,open:true,options:[],eligible,allPlayers:!Array.isArray(p.targets),answers:new Map(),multiAnswers:new Map(),multiSteps:steps,multiAdvance1420:multiMode1420({multiAdvance1420:p.advance1420}),multiStage1420:0,multiObs:null,stageShown:new Set(),liveDrawings:new Map(),key:null,points:{right:0,wrong:0},revealed:false};broadcastState();quizBroadcast();return {};
   });
-  handle('multi-buzz1417',async p=>{const q=quiz,id=socket.data.playerId;if(!q||q.mode!=='multi'||q.id!==p.id||!q.open||!q.eligible.includes(id))throw Error('Stufe nicht freigegeben');const i=(q.multiAnswers.get(id)||[]).length;if(q.multiSteps[i]?.mode!=='buzzer'||i!==p.stage||!multiAllowed1420(q,i))throw Error('Keine Buzzerstufe');const player=connectedPlayers.get(id);if(!player||player.buzzerLocked||getTeam(player.teamId||'')?.buzzerLocked)throw Error('Buzzer gesperrt');q.liveQueues1417??={};const queue=q.liveQueues1417[i]??=[];if(!queue.includes(id)){queue.push(id);quizBroadcast();stageSync();}return {};});
+  handle('multi-buzz1417',async p=>{const q=quiz,id=socket.data.playerId;if(!q||q.mode!=='multi'||q.id!==p.id||!q.open||!q.eligible.includes(id))throw Error('Stufe nicht freigegeben');const i=(q.multiAnswers.get(id)||[]).length;if(q.multiSteps[i]?.mode!=='buzzer'||i!==p.stage||!multiAllowed1420(q,i))throw Error('Keine Buzzerstufe');const player=connectedPlayers.get(id);if(!player||player.buzzerLocked||getTeam(player.teamId||'')?.buzzerLocked)throw Error('Buzzer gesperrt');q.liveQueues1417??={};const queue=q.liveQueues1417[i]??=[];if(!queue.includes(id)){queue.push(id);markBuzz1421(id,Date.now(),q.id+':'+i);quizBroadcast();stageSync();}else if(markBuzz1421(id,Date.now(),q.id+':'+i))broadcastState();return {};});
   handle('multi-submit',async p=>{
     const q=quiz,id=socket.data.playerId;
     if(!id||!q||q.mode!=='multi'||q.id!==p.id||!q.open||!q.eligible.includes(id))throw Error('Stufe nicht freigegeben');
@@ -2374,7 +2516,7 @@ io.on('connection', (socket) => {
   handle('host-broadcast-status',async()=>({receivers:[...io.sockets.sockets.values()].filter(s=>s.data.broadcastOBS).length,items:[...broadcasts.values()]}));
   handle('host-broadcast-remove',async p=>{broadcasts.delete(p.id);broadcastSync();return {};});
   handle('host-broadcast-clear',async()=>{broadcasts.clear();broadcastSync();return {};});
-  const openQuiz=async p=>{if(aiSpecial1410?.phase==='open')throw Error('Spezialspiel zuerst schließen');prompterCheck57();if(command43)throw Error('Kommando-Spiel zuerst entfernen');if(wagerBusy())throw Error('Laufende Einsatzfrage zuerst schließen');if(wager?.round){wager.round=null;wagerSync();}if(['select','locked','ready'].includes(special?.phase))throw Error('Anführerphase zuerst abschließen oder beenden');if(quiz?.open&&(quiz.hidden||quiz.wander||quiz.mode==='multi'||p.replaceId!==quiz.id))throw Error('Bitte aktuelle Aufgabe schließen');if(!modes.has(p.mode))throw Error('Unbekannter Modus');const options=Array.isArray(p.options)?p.options.map(x=>String(x).trim().slice(0,200)).filter(Boolean):[];if(['single','multiple'].includes(p.mode)&&(options.length<2||options.length>8))throw Error('2–8 Antwortmöglichkeiten erforderlich');const eligible=[...connectedPlayers.values()].filter(x=>!Array.isArray(p.targets)||p.targets.includes(x.id)).map(x=>x.id);const q={id:crypto.randomUUID(),categories:isLab?validCategories48(p.categories?.length?p.categories:knowledgeView48().options.category):[],mode:p.mode,question:String(p.question||'').slice(0,2000),options,open:true,range:p.mode==='number'&&!!p.range,rangeRule:['exact','inside','overlap'].includes(p.rangeRule)?p.rangeRule:'exact',resolution:'manual',allowChange:!!p.allowChange,eligible,allPlayers:!Array.isArray(p.targets),answers:new Map(),key:null,points:{right:Number(p.right),wrong:Number(p.wrong)},scoring:['multiple','drawing'].includes(p.mode)&&p.scoring==='partial'?'partial':'all',revealed:false,liveDrawings:new Map(),stageShown:new Set()};if(!Object.values(q.points).every(x=>Number.isFinite(x)&&Math.abs(x)<=100000))throw Error('Ungültige Punkte');if(q.mode==='sort')Object.assign(q,sort1410.setup(p,()=>crypto.randomInt(1000000)/1000000));if(p.key!==null&&p.key!==undefined&&['single','multiple','number','text','hybrid','writebuzz'].includes(q.mode))q.key=normalizeAnswer(['hybrid','writebuzz'].includes(q.mode)?{...q,mode:'text'}:q,p.key);q.estimate=estimateConfig(q,p.estimate);configureBalance(q.estimate);q.stageVisibility=['immediate','closed','reveal'].includes(p.stageVisibility)?p.stageVisibility:undefined;q.stageRevealMode=['all','step','manual'].includes(p.stageRevealMode)?p.stageRevealMode:undefined;q.stageDelay=Math.max(1,Math.min(30,Number(p.stageDelay)||stageSettings().revealDelay));cancelBuzzDelay();clearInterval(stageRevealTimer);buzzes=[];earlyBuzzes=[];answerTimerStartedAt=null;answerTimerBuzzSocketId='';for(const player of connectedPlayers.values()){player.lockedUntil=0;player.buzzerLocked=false;}if(q.mode==='buzzer'&&options.length&&p.buzzMC1410)q.mc1410=ai1410.mcConfig(p,options);if(ai1410.requirements.includes(p.requirement1410)){q.requirement1410=p.requirement1410;q.language1410=String(p.language1410||'').slice(0,80);}if(q.mode==='buzzer'){roundStart=Date.now();roundOpen=true;buzzerEnded148=false;}else{roundStart=null;roundOpen=false;}if(q.mode==='writebuzz'){q.startedAt=Date.now();q.allowChange=false;}quiz=q;if(p.mediaId&&mediaEntry(p.mediaId))mediaStart(p.mediaId);broadcastState();quizBroadcast();return {};};
+  const openQuiz=async p=>{questionGate1421();if(aiSpecial1410?.phase==='open')throw Error('Spezialspiel zuerst schließen');prompterCheck57();if(command43)throw Error('Kommando-Spiel zuerst entfernen');if(wagerBusy())throw Error('Laufende Einsatzfrage zuerst schließen');if(wager?.round){wager.round=null;wagerSync();}if(['select','locked','ready'].includes(special?.phase))throw Error('Anführerphase zuerst abschließen oder beenden');if(quiz?.open&&(quiz.hidden||quiz.wander||quiz.mode==='multi'||p.replaceId!==quiz.id))throw Error('Bitte aktuelle Aufgabe schließen');if(!modes.has(p.mode))throw Error('Unbekannter Modus');const options=Array.isArray(p.options)?p.options.map(x=>String(x).trim().slice(0,200)).filter(Boolean):[];if(['single','multiple'].includes(p.mode)&&(options.length<2||options.length>8))throw Error('2–8 Antwortmöglichkeiten erforderlich');const eligible=[...connectedPlayers.values()].filter(x=>!Array.isArray(p.targets)||p.targets.includes(x.id)).map(x=>x.id);const q={id:crypto.randomUUID(),categories:isLab?validCategories48(p.categories?.length?p.categories:knowledgeView48().options.category):[],mode:p.mode,question:String(p.question||'').slice(0,2000),options,open:true,range:p.mode==='number'&&!!p.range,rangeRule:['exact','inside','overlap'].includes(p.rangeRule)?p.rangeRule:'exact',resolution:'manual',allowChange:!!p.allowChange,eligible,allPlayers:!Array.isArray(p.targets),answers:new Map(),key:null,points:{right:Number(p.right),wrong:Number(p.wrong)},scoring:['multiple','drawing'].includes(p.mode)&&p.scoring==='partial'?'partial':'all',revealed:false,liveDrawings:new Map(),stageShown:new Set()};if(!Object.values(q.points).every(x=>Number.isFinite(x)&&Math.abs(x)<=100000))throw Error('Ungültige Punkte');if(q.mode==='sort')Object.assign(q,sort1410.setup(p,()=>crypto.randomInt(1000000)/1000000));if(p.key!==null&&p.key!==undefined&&['single','multiple','number','text','hybrid','writebuzz'].includes(q.mode))q.key=normalizeAnswer(['hybrid','writebuzz'].includes(q.mode)?{...q,mode:'text'}:q,p.key);q.estimate=estimateConfig(q,p.estimate);configureBalance(q.estimate);q.stageVisibility=['immediate','closed','reveal'].includes(p.stageVisibility)?p.stageVisibility:undefined;q.stageRevealMode=['all','step','manual'].includes(p.stageRevealMode)?p.stageRevealMode:undefined;q.stageDelay=Math.max(1,Math.min(30,Number(p.stageDelay)||stageSettings().revealDelay));cancelBuzzDelay();clearInterval(stageRevealTimer);buzzes=[];earlyBuzzes=[];answerTimerStartedAt=null;answerTimerBuzzSocketId='';for(const player of connectedPlayers.values()){player.lockedUntil=0;player.buzzerLocked=false;}if(q.mode==='buzzer'&&options.length&&p.buzzMC1410)q.mc1410=ai1410.mcConfig(p,options);if(ai1410.requirements.includes(p.requirement1410)){q.requirement1410=p.requirement1410;q.language1410=String(p.language1410||'').slice(0,80);}if(q.mode==='buzzer'){roundStart=Date.now();roundOpen=true;buzzerEnded148=false;}else{roundStart=null;roundOpen=false;}if(q.mode==='writebuzz'){q.startedAt=Date.now();q.allowChange=false;}quiz=q;if(p.mediaId&&mediaEntry(p.mediaId))mediaStart(p.mediaId);broadcastState();quizBroadcast();return {};};
   handle('host-quiz-open',openQuiz);
   handle('host-queue-get',async()=>({items:profiles.active().settings?.taskQueue||[]}));
   handle('host-queue-change',async p=>{if(queueLocked)throw Error('Aufgabenverwaltung beschäftigt');queueLocked=true;try{const profileId=profiles.active().id;let items;if(p.action==='start'){const item=(profiles.active().settings?.taskQueue||[]).find(x=>x.id===p.id);if(!item)throw Error('Aufgabe fehlt');await openQuiz({...item.task,replaceId:p.replaceId});p={...p,action:'played'};}await profiles.change(d=>{const profile=d.profiles.find(x=>x.id===profileId);profile.settings||={};items=profile.settings.taskQueue||=[];const i=items.findIndex(x=>x.id===p.id);if(p.action==='save'){if(!p.task||!modes.has(p.task.mode)||JSON.stringify(p.task).length>15000)throw Error('Ungültige Aufgabe');if(p.id&&i<0)throw Error('Aufgabe fehlt');const item={id:p.id||crypto.randomUUID(),task:p.task};if(i<0)items.push(item);else items[i]=item;}else{if(i<0)throw Error('Aufgabe fehlt');if(p.action==='played')items[i].playedAt=Date.now();else if(p.action==='restore')delete items[i].playedAt;else if(p.action==='delete')items.splice(i,1);else if(p.action==='copy')items.splice(i+1,0,{id:crypto.randomUUID(),task:items[i].task});else if(p.action==='move'){const [item]=items.splice(i,1);items.splice(Math.max(0,Math.min(items.length,Number(p.index)||0)),0,item);}else if(p.action==='start'){throw Error('Interner Startfehler');}else throw Error('Unbekannte Aktion');}if(items.length>500||JSON.stringify(items).length>1000000)throw Error('Warteschlange zu groß');});return {items};}finally{queueLocked=false;}});
@@ -2400,7 +2542,7 @@ const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(!a||
     const name=String(p.name||'').trim().slice(0,80);if(!name)throw Error('Showname fehlt');
     const id=profiles.active().id;await profiles.change(d=>{const target=d.profiles.find(x=>x.id===id);target.settings||={};if(choiceEnabled53(target))target.settings.gameChoice53=true;target.name=name;});broadcastState();return profiles.list();
   });
-  handle('host-profile-action',async p=>{prompterCheck57();if(connectedPlayers.size)throw Error('Bitte zuerst alle Spieler abmelden.');lastClear146();aiSpecial1410=null;aiPrompt1410='';activeLibraryGame146='';cmdStopTimers();command43=null;await profiles.change(d=>{const target=d.profiles.find(x=>x.id===p.id);if(p.action==='select'){if(!target)throw Error('Profil fehlt');d.active=target.id;}else if(p.action==='create'||p.action==='duplicate'){const name=cleanName(p.name);if(!name)throw Error('Name fehlt');const n=p.action==='duplicate'&&target?structuredClone(target):{layout:null,settings:{},color:'#f97316'};n.id=profiles.id();n.name=name;d.profiles.push(n);d.active=n.id;}else if(p.action==='rename'){if(!target)throw Error('Profil fehlt');target.settings||={};if(choiceEnabled53(target))target.settings.gameChoice53=true;target.name=cleanName(p.name,target.name);if(/^#[0-9a-f]{6}$/i.test(p.color||''))target.color=p.color;}else if(p.action==='delete'){if(!target||target.id==='musiklex'||target.id===d.active)throw Error('Aktives Profil oder Standardprofil kann nicht gelöscht werden');d.profiles=d.profiles.filter(x=>x.id!==target.id);}else if(p.action==='reset'){if(target)target.layout=null;}else throw Error('Unbekannte Aktion');});if(['select','create','duplicate'].includes(p.action)){earlyBuzzEnabled1417=profiles.active().settings?.earlyBuzzEnabled1417!==false;pointValue=profiles.active().settings?.roundDefaultStep140??pointValue;cancelChoice53();mediaHost54()?.emit('media54-release');mediaOwner54=null;clearCustomSession();quiz=null;special=null;wager=null;neutralOverride=null;automationGeneration++;automationVariables=Object.create(null);automationPolicies={};automationUndo=[];clearExtraTimers();statsRounds.clear();automationSignal=null;mediaState=null;mediaFiles.clear();mediaBroadcast();armMedia();resetGeneralTimer();quizBroadcast();specialBroadcast();cancelBuzzDelay();roundOpen=false;roundStart=null;buzzes=[];earlyBuzzes=[];answerTimerStartedAt=null;answerTimerBuzzSocketId='';teams=structuredClone(profiles.active().settings?.teams||[{id:'team-1',name:'Team 1',color:'#3b82f6'},{id:'team-2',name:'Team 2',color:'#ef4444'}]);teams.forEach(t=>t.buzzerLocked=false);nextTeamId=3;}broadcastState();return profiles.list();});
+  handle('host-profile-action',async p=>{questionGate1421();prompterCheck57();if(connectedPlayers.size)throw Error('Bitte zuerst alle Spieler abmelden.');lastClear146();aiSpecial1410=null;aiPrompt1410='';activeLibraryGame146='';cmdStopTimers();command43=null;await profiles.change(d=>{const target=d.profiles.find(x=>x.id===p.id);if(p.action==='select'){if(!target)throw Error('Profil fehlt');d.active=target.id;}else if(p.action==='create'||p.action==='duplicate'){const name=cleanName(p.name);if(!name)throw Error('Name fehlt');const n=p.action==='duplicate'&&target?structuredClone(target):{layout:null,settings:{},color:'#f97316'};n.id=profiles.id();n.name=name;d.profiles.push(n);d.active=n.id;}else if(p.action==='rename'){if(!target)throw Error('Profil fehlt');target.settings||={};if(choiceEnabled53(target))target.settings.gameChoice53=true;target.name=cleanName(p.name,target.name);if(/^#[0-9a-f]{6}$/i.test(p.color||''))target.color=p.color;}else if(p.action==='delete'){if(!target||target.id==='musiklex'||target.id===d.active)throw Error('Aktives Profil oder Standardprofil kann nicht gelöscht werden');d.profiles=d.profiles.filter(x=>x.id!==target.id);}else if(p.action==='reset'){if(target)target.layout=null;}else throw Error('Unbekannte Aktion');});if(['select','create','duplicate'].includes(p.action)){earlyBuzzEnabled1417=profiles.active().settings?.earlyBuzzEnabled1417!==false;pointValue=profiles.active().settings?.roundDefaultStep140??pointValue;cancelChoice53();mediaHost54()?.emit('media54-release');mediaOwner54=null;clearCustomSession();quiz=null;special=null;wager=null;neutralOverride=null;automationGeneration++;automationVariables=Object.create(null);automationPolicies={};automationUndo=[];clearExtraTimers();statsRounds.clear();automationSignal=null;mediaState=null;mediaFiles.clear();mediaBroadcast();armMedia();resetGeneralTimer();quizBroadcast();specialBroadcast();cancelBuzzDelay();roundOpen=false;roundStart=null;buzzes=[];earlyBuzzes=[];answerTimerStartedAt=null;answerTimerBuzzSocketId='';teams=structuredClone(profiles.active().settings?.teams||[{id:'team-1',name:'Team 1',color:'#3b82f6'},{id:'team-2',name:'Team 2',color:'#ef4444'}]);teams.forEach(t=>t.buzzerLocked=false);nextTeamId=3;}broadcastState();return profiles.list();});
   handle('host-metric-config',async p=>{
     const profileId=profiles.active().id;
     if(p.id==='round'&&p.action==='save'){
@@ -2476,8 +2618,9 @@ const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(!a||
     const player = connectedPlayers.get(playerId(socket));
     if (!player) return;
 
-    if(quiz?.mc1410?.resolved)return;
-    if(quiz && (quiz.mode!=='buzzer'||!quiz.open||!quiz.eligible.includes(playerId(socket))))return;
+    if(questionSequence1421)return;
+    if(quiz?.mc1410?.resolved&&!standaloneBuzzer1421())return;
+    if(quiz && !standaloneBuzzer1421() && (quiz.mode!=='buzzer'||!quiz.open||!quiz.eligible.includes(playerId(socket))))return;
     const now = Date.now();
     const attemptKey=quiz?.id||roundStart||'idle';if(attemptRound!==attemptKey){attemptRound=attemptKey;buzzAttempts.clear();}
     const previousAttempt=buzzAttempts.get(playerId(socket));if(!previousAttempt||now-previousAttempt.at>200){const count=(previousAttempt?.count||0)+1;buzzAttempts.set(playerId(socket),{count,at:now});emitRule('buzz-attempt',{player:playerId(socket),count,timeMs:roundStart?now-roundStart:undefined});}
@@ -2516,7 +2659,7 @@ const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(!a||
       socket.emit('buzz-locked', { lockedUntil: player.lockedUntil });
       return;
     }
-    if (buzzes.some((b) => b.socketId === playerId(socket))) return;
+    if (buzzes.some((b) => b.socketId === playerId(socket))){if(markBuzz1421(playerId(socket),now,String(roundStart))){socket.emit('buzz-confirmed',{});broadcastState();}return;}
 
     const buzz = {
       socketId: playerId(socket),
@@ -2526,8 +2669,8 @@ const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(!a||
       serverTimestamp: now
     };
 
-    buzzes.push(buzz);
-    if(quiz?.wander||quiz?.hidden)roundOpen=false;
+    buzzes.push(buzz);markBuzz1421(playerId(socket),now,String(roundStart));
+    if(quiz?.open&&(quiz?.wander||quiz?.hidden))roundOpen=false;
     buzzes.sort((a, b) => a.serverTimestamp - b.serverTimestamp);
 
     // Der Antworttimer startet beim ersten gültigen Buzz der Runde.
@@ -2542,47 +2685,13 @@ const a=quiz.answers.get(p.target),player=connectedPlayers.get(p.target);if(!a||
   });
 
   legacy('host-wrong-buzz', ({delay}={}) => {
-    if(!socket.data.isHost||buzzDelayTimer||!buzzes.length||quiz?.mode==='writebuzz')return;if(quiz?.wander||quiz?.hidden)return specialBuzzResult('wrong',!!delay);
-    if(quiz?.mc1410)return mcAnswer1410(buzzes[0]?.socketId,{id:quiz.id,correct:false},true);wrongBuzzQueue146(!!delay);
+    if(!socket.data.isHost||buzzDelayTimer||!buzzes.length||quiz?.open&&quiz.mode==='writebuzz')return;if(quiz?.open&&(quiz?.wander||quiz?.hidden))return specialBuzzResult('wrong',!!delay);
+    if(quiz?.open&&quiz?.mc1410)return mcAnswer1410(buzzes[0]?.socketId,{id:quiz.id,correct:false},true);wrongBuzzQueue146(!!delay);
   });
 
-  legacy('host-start', () => {if(aiSpecial1410?.phase==='open')throw Error('Spezialspiel zuerst schließen');prompterCheck57();if(command43)throw Error('Kommando-Spiel zuerst entfernen');
-    if(quiz?.mc1410?.resolved)throw Error('MC-Buzzer ist bereits richtig beantwortet. Aufgabe schließen.');if(quiz?.open&&quiz.mode!=='buzzer')throw Error('Buzzer nur bei Buzzeraufgaben verfügbar');
-    if(quiz?.open&&(quiz.wander||quiz.hidden)&&buzzes.length)throw Error('Bitte zuerst die Antwort bewerten');
-    cancelBuzzDelay();
-    buzzes = [];
-    roundStart = Date.now();
-    buzzerEnded148=false;roundOpen = true;
-    answerTimerStartedAt = null;
-    answerTimerBuzzSocketId = '';
-    broadcastState();
-  });
-
-  legacy('host-close', () => {
-    if(quiz?.open&&quiz.mode!=='buzzer')throw Error('Buzzer nur bei Buzzeraufgaben verfügbar');
-    cancelBuzzDelay();
-    buzzerEnd148();roundOpen = false;
-    broadcastState();if(quiz?.mc1410)quizBroadcast();
-  });
-
-  legacy('host-reset', () => {
-    prompterCheck57();
-    if(quiz?.open&&(quiz.wander||quiz.hidden||quiz.mode==='multi')||special?.phase==='select')throw Error('Bitte Spezialmodus zuerst beenden');
-    cancelBuzzDelay();
-    quiz=null;quizBroadcast();
-    roundOpen = false;
-    roundStart = null;
-    buzzes = [];
-    earlyBuzzes = [];
-    answerTimerStartedAt = null;
-    answerTimerBuzzSocketId = '';
-    for (const player of connectedPlayers.values()) {
-      player.lockedUntil = 0;
-      player.buzzerLocked = false;
-    }
-    for (const team of teams.values()) team.buzzerLocked = false;
-    broadcastState();
-  });
+  legacy('host-start',()=>rearmBuzzer1421(false));
+  legacy('host-close',()=>{if(quiz?.open&&quiz.mode!=='buzzer')throw Error('Buzzer nur bei Buzzeraufgaben verfügbar');cancelBuzzDelay();buzzerEnd148();roundOpen=false;broadcastState();if(quiz?.mc1410)quizBroadcast();});
+  legacy('host-reset',()=>rearmBuzzer1421(true));
 
   legacy('host-rename-player', ({ id, name }) => {
     const player = connectedPlayers.get(String(id || ''));
@@ -2936,7 +3045,7 @@ async function aiTick1410(){
  else if(last.phase==='running'&&!last.pending&&lb146.leader(last)?.id!==id){if(rt.lastObserved!==last.started){rt.lastObserved=last.started;rt.lastSeenAt=Date.now();}const subjective=Date.now()-rt.lastSeenAt;if(subjective<5000+(1-cfg.risk)*11000&&last.history.length===0)continue;const key=last.started+':last:'+last.history.length;aiSchedule1410(p,rt,key,{question:aiPrompt1410,mode:'text'},()=>lastCurrent146()===last&&last.phase==='running'&&!last.pending&&lb146.leader(last)?.id!==id,a=>{if(a.value!=null&&a.certainty>.55-cfg.risk*.4)lastPlayerBuzz146({data:{playerId:id},emit:()=>{}});});}continue;}
  if(!q&&roundOpen&&aiPrompt1410&&!p.buzzerLocked){const rawKey='raw:'+roundStart;if(buzzes[0]?.socketId===id){aiSchedule1410(p,rt,rawKey+':answer:'+buzzes[0].serverTimestamp,{question:aiPrompt1410,mode:'text'},()=>!quiz&&roundOpen&&buzzes[0]?.socketId===id,a=>rt.output=String(a.value??'Weiß ich nicht'));}else if(!buzzes.some(b=>b.socketId===id)){aiSchedule1410(p,rt,rawKey,{question:aiPrompt1410,mode:'text'},()=>!quiz&&roundOpen&&!buzzes.some(b=>b.socketId===id),async a=>{if(a.value!=null&&a.certainty>.55-cfg.risk*.4)await automationStep({action:'buzzer-simulate',arg:id});});}continue;}if(!q||!q.open||!q.eligible.includes(id))continue;
  let view=quizView({data:{playerId:id,isHost:false}});if(!view)continue;
- if(view.mode==='multi'){const step=view.step;if(!step)continue;if(['buzzer','manual'].includes(step.mode)){const queue=q.liveQueues1417?.[view.index]||[];if(step.mode==='buzzer'&&queue.includes(id)&&queue[0]!==id)continue;aiSchedule1410(p,rt,q.id+':multi-live:'+view.index+':'+(queue[0]===id?'answer':'ready'),{...step,mode:'text'},()=>quiz===q&&q.open&&q.eligible.includes(id)&&multiAllowed1420(q,view.index)&&(q.multiAnswers.get(id)||[]).length===view.index,a=>{if(step.mode==='buzzer'&&!queue.includes(id)){if(a.value!=null&&a.certainty>.55-cfg.risk*.4){q.liveQueues1417??={};const active=q.liveQueues1417[view.index]??=[];if(!active.includes(id))active.push(id);quizBroadcast();}}else rt.output=String(a.value??'Weiß ich nicht');});continue;}aiSchedule1410(p,rt,q.id+':multi:'+view.index,step,()=>quiz===q&&q.open&&q.eligible.includes(id)&&multiAllowed1420(q,view.index)&&(q.multiAnswers.get(id)||[]).length===view.index,a=>{if(a.value==null)return;const value=aiValue1410(a.value,step);const list=q.multiAnswers.get(id)||[];list.push({value:step.mode==='drawing'?String(value):normalizeAnswer(step,value),at:Date.now()});q.multiAnswers.set(id,list);rt.output=String(value);quizBroadcast();});continue;}
+ if(view.mode==='multi'){const step=view.step;if(!step)continue;if(['buzzer','manual'].includes(step.mode)){const queue=q.liveQueues1417?.[view.index]||[];if(step.mode==='buzzer'&&queue.includes(id)&&queue[0]!==id)continue;aiSchedule1410(p,rt,q.id+':multi-live:'+view.index+':'+(queue[0]===id?'answer':'ready'),{...step,mode:'text'},()=>quiz===q&&q.open&&q.eligible.includes(id)&&multiAllowed1420(q,view.index)&&(q.multiAnswers.get(id)||[]).length===view.index,a=>{if(step.mode==='buzzer'&&!queue.includes(id)){if(a.value!=null&&a.certainty>.55-cfg.risk*.4){q.liveQueues1417??={};const active=q.liveQueues1417[view.index]??=[];if(!active.includes(id)){active.push(id);markBuzz1421(id,Date.now(),q.id+':'+view.index);}quizBroadcast();}}else rt.output=String(a.value??'Weiß ich nicht');});continue;}aiSchedule1410(p,rt,q.id+':multi:'+view.index,step,()=>quiz===q&&q.open&&q.eligible.includes(id)&&multiAllowed1420(q,view.index)&&(q.multiAnswers.get(id)||[]).length===view.index,a=>{if(a.value==null)return;const value=aiValue1410(a.value,step);const list=q.multiAnswers.get(id)||[];list.push({value:step.mode==='drawing'?String(value):normalizeAnswer(step,value),at:Date.now()});q.multiAnswers.set(id,list);rt.output=String(value);quizBroadcast();});continue;}
  if(view.mode==='buzzer'){if(!roundOpen&&!q.wander&&!q.hidden||q.mc1410?.resolved||p.buzzerLocked||p.lockedUntil>Date.now())continue;
  const first=buzzes[0]?.socketId;const input={...view,options:view.mc1410?.mode==='digital'?view.options:[],question:view.question||aiPrompt1410,mode:view.mc1410?.mode==='digital'&&view.options.length?'single':'text',disabled:view.mc1410?.disabled,requirement:view.requirement1410,language:view.language1410};
  if(first===id){if(view.mc1410?.mode==='digital'&&!view.mc1410.canAnswer)continue;aiSchedule1410(p,rt,q.id+':answer:'+buzzes[0].serverTimestamp+':'+view.options.length,input,()=>quiz===q&&q.open&&buzzes[0]?.socketId===id&&!q.mc1410?.resolved,a=>{if(a.value==null){rt.output='Weiß ich nicht';return;}rt.output=String(input.mode==='single'?view.options[a.value]??a.value:a.value);if(view.mc1410?.mode==='digital')mcAnswer1410(id,{id:q.id,revision:q.revision||0,value:a.value});});}
