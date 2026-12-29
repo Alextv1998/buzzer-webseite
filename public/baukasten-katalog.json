@@ -2131,7 +2131,7 @@
     {
       "group": "🎵 Medien – SL-Mischpult",
       "id": "media54-all-stop",
-      "label": "Alle SL-Medien stoppen",
+      "label": "Alle Medien für alle stoppen (Medienzentrale)",
       "fields": [],
       "manual": false
     },

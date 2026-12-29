@@ -40,6 +40,15 @@ function linkDialog(original={},preset={}){
  qb(f,'Link kopieren',safe(()=>copy(targetValue())));
  const status=qel('p','',f),save=qel('button','Speichern',f);save.type='submit';qb(f,'Abbrechen',()=>d.close());f.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{await rpc('host-links143',{action:'save',id:original.id,name:name.value,icon:icon.value,color:color.value,target:targetValue(),bubble:bubble.checked,panel:panel.checked,nav:nav.checked});d.close();}catch(e){status.textContent=e.message;}finally{save.disabled=false;}};d.showModal();
 }
+window.linkBubbleMenu1425=(id,popout)=>{
+ const l=links().find(x=>'link:'+x.id===id);if(!l)return false;
+ const x=advancedDialog('Link-Bubble · '+l.name);if(!x)return false;const {d,f}=x;
+ qb(f,'Link bearbeiten',()=>{d.close();linkDialog(l);});
+ qb(f,'Nur Bubble entfernen',safe(async()=>{await rpc('host-links143',{...l,action:'save',bubble:false});d.close();}));
+ qb(f,'Link vollständig löschen',safe(async()=>{if(confirm('„'+l.name+'“ vollständig löschen?')){await rpc('host-links143',{action:'delete',id:l.id});d.close();}}));
+ if(popout)qb(f,'Auslagern / Pop-out',()=>{d.close();popout();});
+ qb(f,'Abbrechen',()=>d.close());d.showModal();return true;
+};
 function direct(card){
  const x=advancedDialog('Link zu '+panelTitle(card));if(!x)return;const {d,f}=x;
  const target={kind:'panel',id:instance(card),sub:''},name=panelTitle(card);
@@ -62,7 +71,7 @@ function render(force=false){
  qel('h4','Links verwalten',root);if(!list.length)qel('p','Noch keine Links. Am Zielpanel auf 🔗 klicken oder hier einen Link erstellen.',root);
  for(const l of list){const line=qel('div',undefined,root);line.className='link143-row';qel('strong',(l.icon||'🔗')+' '+l.name,line);const a=qel('div',undefined,line);a.className='controls';qb(a,'Öffnen',safe(()=>go(l.target)));qb(a,'✎',()=>linkDialog(l));qb(a,'↑',safe(()=>rpc('host-links143',{action:'move',id:l.id,delta:-1})));qb(a,'↓',safe(()=>rpc('host-links143',{action:'move',id:l.id,delta:1})));qb(a,'Kopieren',safe(()=>copy(l.target)));qb(a,'×',safe(async()=>{if(confirm(l.name+' löschen?'))await rpc('host-links143',{action:'delete',id:l.id});}));}
  for(const l of list.filter(x=>x.nav))btn(nav,l);nav.hidden=!list.some(x=>x.nav);
- for(const l of list.filter(x=>x.bubble)){const b=btn(bubbles,l);b.dataset.bubbleKey49='link:'+l.id;}
+ for(const l of list.filter(x=>x.bubble)){const b=btn(bubbles,l);b.dataset.bubbleKey49='link:'+l.id;b.title+=' · Rechtsklick: bearbeiten, entfernen oder auslagern';}
  window.renderBubbleOverlay49?.(true);if(dashboardInitialized)syncAllMirrors();
 }
 window.renderLinks143=render;
