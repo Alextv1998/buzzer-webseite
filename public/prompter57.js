@@ -102,8 +102,7 @@ function activeCall(action,extra={}){return call(action,{id:v?.id,...extra});}
 function sound58(grade){ensureAudio();playSoundboard(grade==='right'?'correct':'wrong');}
 async function grade58(member,i,grade){
  const value=member.grades[i]===grade?null:grade;ensureAudio();
- const result=await activeCall('grade',{target:member.id,index:i,value});
- if(result&&autoSound58&&['right','wrong'].includes(value))sound58(value);
+ await activeCall('grade',{target:member.id,index:i,value,hostSound1426:autoSound58});
 }
 function openPopup(){
  if(popup&&!popup.closed){popup.focus();return;}
@@ -130,7 +129,7 @@ function renderGame(){
  qel('small',member.grades.filter(g=>g!==null).length+' / '+v.answers.length+' bewertet · '+v.metricName,root);
  const feedback=row(root);button(feedback,'🔊 Richtig-Sound',()=>sound58('right'));button(feedback,'🔊 Falsch-Sound',()=>sound58('wrong'));
  const soundLabel=qel('label',undefined,feedback);soundLabel.className='task-toggle';const soundCheck=qel('input',undefined,soundLabel);soundCheck.type='checkbox';soundCheck.checked=autoSound58;soundCheck.onchange=()=>autoSound58=soundCheck.checked;qel('span','Sounds automatisch',soundLabel);
- qel('small','Sound nur beim Spielleiter; die Sound-Tasten ändern keine Punkte.',root);
+ qel('small','Bei Bewertung hört der betroffene Kandidat den Sound; der Schalter steuert den Host-Sound. Die Sound-Tasten sind nur für den Host und ändern keine Punkte.',root);
  const answers=qel('div',undefined,root);answers.className='p57-grade';
  v.answers.forEach((a,i)=>{const line=qel('div',undefined,answers);line.className='p57-answer';const label=qel('div',undefined,line);qel('strong',(i+1)+'. '+a.value,label);if(a.context)qel('small','… '+a.context+' …',label);
  const tools=row(line);for(const [grade,text,title] of [['right','✓','Richtig (+1 Punkt)'],['wrong','✕','Falsch (0 Punkte)'],['skip','–','Übersprungen (0 Punkte)']]){const btn=button(tools,text,()=>grade58(member,i,grade));btn.title=title;btn.setAttribute('aria-label',title);btn.dataset.grade=grade;btn.setAttribute('aria-pressed',String(member.grades[i]===grade));}});

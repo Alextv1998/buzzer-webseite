@@ -32,3 +32,5 @@
 .i147-mini-root .i147-trigger{flex:1}
 .tooltip47{white-space:pre-line}
 .i147-group-sort{font-size:12px;min-height:23px;margin-left:6px;padding:2px 6px!important}
+
+.i147-alias{font-size:12px;line-height:1.15;opacity:.82;font-weight:500;overflow-wrap:anywhere}.i147-alias:empty{display:none}.i147-bubble .i147-alias{font-size:10px}

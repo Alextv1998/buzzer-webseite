@@ -384,7 +384,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
 #playerView #media55Notice{margin:0;color:#fbbf24}
 #playerView #media55Notice:empty{display:none}
 @media(max-width:540px){#playerView .player-header1416{gap:12px;padding-bottom:14px}#playerView .player-identity1416 #helloPlayer{flex-basis:140px}#playerView .player-music1416{max-width:none;padding:10px 12px}#playerView .player-volume1416{gap:8px}}
-</style><style>#earlyBuzzOverview1420[hidden],[data-mirror-target="earlyBuzzOverview1420"][hidden]{display:none!important}</style><style>.toast1421-root{position:fixed;z-index:2147483647;display:grid;gap:8px;max-width:min(420px,90vw);pointer-events:none}.toast1421-root.top-right{right:18px;top:18px}.toast1421-root.top-center{left:50%;transform:translateX(-50%);top:18px}.toast1421-root.bottom-right{right:18px;bottom:18px}.toast1421-root.bottom-center{left:50%;transform:translateX(-50%);bottom:18px}.toast1421{pointer-events:auto;display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid #ffffff50;border-radius:12px;background:#166534;color:#fff;box-shadow:0 6px 24px #0007;font-weight:650;overflow-wrap:anywhere}.toast1421.info{background:#1d4ed8}.toast1421.warning{background:#92400e}.toast1421.neutral{background:#475569}.toast1421.error{background:#991b1b}.toast1421 button{padding:4px 8px;min-width:28px;background:#0003}</style><style>.marker1421-panel{padding:10px;border:1px solid #475569;border-radius:10px;margin-top:8px}.marker1421-panel[hidden]{display:none!important}.marker1421-panel details>summary{cursor:pointer;font-weight:700}.marker1421-list{max-height:230px;overflow:auto}.marker1421-row{display:flex;align-items:center;gap:8px;padding:5px;border-bottom:1px solid #ffffff20;font-variant-numeric:tabular-nums}.marker1421-row>span{flex:1;overflow-wrap:anywhere}.marker1421-row button{padding:4px 8px}.marker1421-panel input[type=checkbox]{width:auto}</style><link rel="stylesheet" href="playerlibrary1422.css?v=1.4.22"><link rel="stylesheet" href="showlex1424.css?v=1.4.24"></head>
+</style><style>#earlyBuzzOverview1420[hidden],[data-mirror-target="earlyBuzzOverview1420"][hidden]{display:none!important}</style><style>.toast1421-root{position:fixed;z-index:2147483647;display:grid;gap:8px;max-width:min(420px,90vw);pointer-events:none}.toast1421-root.top-right{right:18px;top:18px}.toast1421-root.top-center{left:50%;transform:translateX(-50%);top:18px}.toast1421-root.bottom-right{right:18px;bottom:18px}.toast1421-root.bottom-center{left:50%;transform:translateX(-50%);bottom:18px}.toast1421{pointer-events:auto;display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid #ffffff50;border-radius:12px;background:#166534;color:#fff;box-shadow:0 6px 24px #0007;font-weight:650;overflow-wrap:anywhere}.toast1421.info{background:#1d4ed8}.toast1421.warning{background:#92400e}.toast1421.neutral{background:#475569}.toast1421.error{background:#991b1b}.toast1421 button{padding:4px 8px;min-width:28px;background:#0003}</style><style>.marker1421-panel{padding:10px;border:1px solid #475569;border-radius:10px;margin-top:8px}.marker1421-panel[hidden]{display:none!important}.marker1421-panel details>summary{cursor:pointer;font-weight:700}.marker1421-list{max-height:230px;overflow:auto}.marker1421-row{display:flex;align-items:center;gap:8px;padding:5px;border-bottom:1px solid #ffffff20;font-variant-numeric:tabular-nums}.marker1421-row>span{flex:1;overflow-wrap:anywhere}.marker1421-row button{padding:4px 8px}.marker1421-panel input[type=checkbox]{width:auto}</style><link rel="stylesheet" href="playerlibrary1422.css?v=1.4.22"><link rel="stylesheet" href="showlex1424.css?v=1.4.24"><style>.bubble51-actions{flex-wrap:wrap}.bubble51-actions select[data-bubble-auto1426]{max-width:100%;min-width:0;font-size:12px;min-height:28px;padding:4px 6px}.bubble51-row{flex-wrap:wrap}</style></head>
 <body>
   <main class="wrap">
     <div class="brand-title">SHOWLEX</div><small id="brandVersion">Version wird geladen …</small><div id="connectionNotice" role="status" hidden></div>
@@ -588,7 +588,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
   </main>
 
   
-<script src="/socket.io/socket.io.js"></script><link rel="stylesheet" href="qualification1410.css?v=1.4.10-qual"><script src="qualification1410.js?v=1.4.10-qual"></script><script src="neutral39.js?v=1.4.10-qual"></script><script src="preview145-bridge.js?v=1.4.10"></script>
+<script src="/socket.io/socket.io.js"></script><link rel="stylesheet" href="qualification1410.css?v=1.4.10-qual"><script src="qualification1410.js?v=1.4.26"></script><script src="neutral39.js?v=1.4.10-qual"></script><script src="preview145-bridge.js?v=1.4.10"></script>
   <script>
     const socket = io(window.showlexSocketOptions); const labStorage=showlexStorage(localStorage),labSession=showlexStorage(sessionStorage);
     const rawEmit=socket.emit.bind(socket);
@@ -1136,11 +1136,11 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
     };
     const customSoundPlayers = {};
 
-    function playSoundboard(sound) {
+    function playSoundboard(sound, fallback=false) {
       if(volume47(sound)===0)return;
       if(sound==='answerReveal'){const c=state.revealSound62||{},v=c.variant||'signature';if(v==='off')return;const a=new Audio(v==='custom'?c.custom:'/sounds/lock-'+v+'.wav');a.volume=volume47(sound);a.play().catch(()=>{});return;}
       try {
-        if (customSoundFiles[sound]) {
+        if (!fallback&&customSoundFiles[sound]) {
           if (!customSoundPlayers[sound]) {
             customSoundPlayers[sound] = new Audio(customSoundFiles[sound]);
             customSoundPlayers[sound].preload = 'auto';
@@ -1149,7 +1149,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
           audio.pause();
           audio.currentTime = 0;
           audio.volume=volume47(sound);
-          audio.play().catch(() => {});
+          audio.play().catch(() => {if(['correct','wrong'].includes(sound))playSoundboard(sound,true);});
           return;
         }
         ensureAudio();
@@ -1162,6 +1162,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
           o.connect(g); g.connect(audioContext.destination); o.start(now+start); o.stop(now+start+duration);
         };
         if (sound==='timeup') { tone(660,0,.16,'square',.11); tone(660,.22,.16,'square',.11); tone(440,.44,.42,'square',.12); }
+        else if(sound==='correct'){tone(880,0,.14,'sine',.17);tone(1320,.15,.22,'sine',.16);}else if(sound==='wrong'){tone(220,0,.17,'triangle',.17);tone(150,.18,.24,'triangle',.16);}
         else if (sound==='buzzer') { playBuzzSound(); } else if(sound==='early'){playEarlySound();}
       } catch (_) {}
     }
@@ -5041,16 +5042,25 @@ async function bubbleMove51(key,target,after=false){
  bubbleBusy49=true;tooltip47.hidden=true;renderBubbleOverlay49(true);
  try{await qcall('host-bubble-order51',{order});}finally{bubbleBusy49=false;renderBubbleOverlay49(true);}
 }
+const bubbleEvents1426=[['never','Niemals'],['library','Spiel aus Bibliothek übernehmen'],['change','Aktuelles Spiel wechselt'],['start','Spielbeginn (Spiel wird gesetzt)'],['end','Spielende (Spielwechsel / Leeren)']];
+function bubbleOpen1426(key){
+ if(role!=='host')return;
+ if(key.startsWith('counter:')){if((state.counters47||[]).some(c=>c.id===key.slice(8)))openCounter144(key.slice(8));return;}
+ if(key.startsWith('timer:')){const t=extraTimerList.find(t=>t.id===key.slice(6));if(t)timerWindow(t);return;}
+ if(!Object.hasOwn(bubbleLabels49,key)||key==='category'&&!state.lab)return;
+ const win=$('float-'+key),btn=$('float-'+key+'-btn');if(win?.hidden&&btn)btn.click();
+}
+socket.on('bubble-auto1426',v=>{if(role==='host'&&v.profile===(state.profileId1421||profileId))for(const key of v.keys||[])bubbleOpen1426(key);});
 function renderBubbleOverlay49(force=false){
  if(role!=='host')return;
  applyBubbles49();
- const rows=bubbles49().filter(([k])=>k!=='category'||state.lab),sig=JSON.stringify([profileId,state.lab,rows,state.bubbleOverlay49,bubbleBusy49]);if(!force&&sig===bubbleSig49)return;bubbleSig49=sig;
+ const rows=bubbles49().filter(([k])=>k!=='category'||state.lab),sig=JSON.stringify([profileId,state.lab,rows,state.bubbleOverlay49,state.bubbleAuto1426,bubbleBusy49]);if(!force&&sig===bubbleSig49)return;bubbleSig49=sig;
  const root=$('bubbleOverlay49Content');root.replaceChildren();
  const all=rows.map(([key])=>key);
  const tools=qel('div',undefined,root);tools.className='bubble49-tools';
  qb(tools,'Alle einblenden',()=>setBubbles49(all,true)).disabled=bubbleBusy49;
  qb(tools,'Alle ausblenden',()=>setBubbles49(all,false)).disabled=bubbleBusy49;
- const list=qel('div',undefined,root);list.className='bubble51-list';
+ qel('small','Automatisch öffnen bei: Wähle pro Fenster-Bubble einen Auslöser. Die Sichtbarkeit in der Bubble-Leiste bleibt unabhängig. Links und Instant-Befehle werden nicht automatisch ausgeführt.',root);const list=qel('div',undefined,root);list.className='bubble51-list';
  rows.forEach(([key,name],i)=>{
   const row=qel('div',undefined,list);row.className='bubble51-row';row.dataset.bubbleOrderKey51=key;
   const grip=qb(row,'⠿',()=>{});grip.className='bubble51-grip';grip.draggable=!bubbleBusy49;grip.title='Zum Verschieben ziehen';grip.setAttribute('aria-label',name+' verschieben');grip.disabled=bubbleBusy49;
@@ -5059,6 +5069,11 @@ function renderBubbleOverlay49(force=false){
   const up=qb(actions,'↑',()=>bubbleMove51(key,rows[i-1]?.[0]));up.disabled=bubbleBusy49||i===0;up.title='Nach vorne';
   const down=qb(actions,'↓',()=>bubbleMove51(key,rows[i+1]?.[0],true));down.disabled=bubbleBusy49||i===rows.length-1;down.title='Nach hinten';
   const on=bubbleVisible49(key),b=qb(actions,on?'EIN':'AUS',()=>setBubbles49([key],!on));b.disabled=bubbleBusy49;b.setAttribute('aria-pressed',String(on));b.className='bubble51-toggle';
+  if(Object.hasOwn(bubbleLabels49,key)||key.startsWith('timer:')||key.startsWith('counter:')){
+   const select=qel('select',undefined,actions);select.dataset.bubbleAuto1426=key;select.title='Automatisch öffnen bei';select.setAttribute('aria-label',name+' automatisch öffnen bei');
+   for(const [v,t] of bubbleEvents1426)select.add(new Option(t,v));select.value=state.bubbleAuto1426?.[key]||'never';select.disabled=bubbleBusy49;
+   select.onchange=()=>qcall('host-bubble-auto1426',{key,event:select.value});
+  }
  });
  if(dashboardInitialized)syncAllMirrors();
 }
@@ -5095,10 +5110,11 @@ document.addEventListener('dragstart',e=>{const b=e.target.closest('[data-answer
 document.addEventListener('dragover',e=>{const t=e.target.closest('[data-answer-key50]');if(!answerDrag50||!t||t.closest('.dash-card')!==answerDrag50.card||panelTabLocked46(answerDrag50.card))return;e.preventDefault();e.dataTransfer.dropEffect='move';const r=t.getBoundingClientRect();const after=e.clientY>r.top+r.height/2;for(const x of answerDrag50.card.querySelectorAll('.answer-drop-before50,.answer-drop-after50'))x.classList.remove('answer-drop-before50','answer-drop-after50');t.classList.add(after?'answer-drop-after50':'answer-drop-before50');},true);
 document.addEventListener('drop',e=>{const t=e.target.closest('[data-answer-key50]');if(!answerDrag50||!t||t.closest('.dash-card')!==answerDrag50.card)return;e.preventDefault();const {card,key}=answerDrag50,r=t.getBoundingClientRect();answerDrag50=null;for(const x of card.querySelectorAll('.answer-drop-before50,.answer-drop-after50'))x.classList.remove('answer-drop-before50','answer-drop-after50');if(!panelTabLocked46(card))changeAnswerLayout50(key,'drop',t.dataset.answerKey50,e.clientY>r.top+r.height/2);},true);
 document.addEventListener('dragend',()=>{answerDrag50=null;for(const x of document.querySelectorAll('.answer-drop-before50,.answer-drop-after50'))x.classList.remove('answer-drop-before50','answer-drop-after50');},true);
-</script><script src="qualification1410-host.js?v=1.4.10-qual"></script><script src="host43.js?v=1.4.11"></script><script src="host39.js?v=1.4.21"></script><script src="effects1413.js?v=1.4.13"></script><script src="media54.js?v=1.4.25"></script><script src="prompter57.js?v=1.4.10"></script><script src="links143.js?v=1.4.25"></script><script src="live148.js?v=1.4.10"></script><script src="regie145.js?v=1.4.25"></script><script src="showlex146.js?v=1.4.10-sort"></script><script src="instant147.js?v=1.4.25"></script><link rel="stylesheet" href="instant147.css?v=1.4.10"><link rel="stylesheet" href="showlex146.css?v=1.4.10"><link rel="stylesheet" href="regie145.css?v=1.4.10"><script>for(const [a,b] of [["quickNew140","quizNew"],["quickMulti140","multiNew"],["quickEdit140","quizEdit43Btn"]]){$(a).onclick=()=>$(b).click();} $("quickEdit140").disabled=$("quizEdit43Btn").disabled;</script><script src="ai1410-ui.js?v=1.4.10"></script><link rel="stylesheet" href="ai1410.css?v=1.4.10"><script src="sort1410-ui.js?v=1.4.10-sort"></script><link rel="stylesheet" href="sort1410.css?v=1.4.10-sort"><section id="yt1413Output" hidden style="position:fixed;right:80px;bottom:18px;width:min(460px,calc(100vw - 100px));z-index:2100;background:#202938;border-radius:12px;padding:8px"></section><script src="youtube1413.js?v=1.4.13"></script><script src="playerlibrary1422.js?v=1.4.24"></script><script>
+</script><script src="qualification1410-host.js?v=1.4.26"></script><script src="host43.js?v=1.4.26"></script><script src="host39.js?v=1.4.21"></script><script src="effects1413.js?v=1.4.13"></script><script src="media54.js?v=1.4.25"></script><script src="prompter57.js?v=1.4.26"></script><script src="links143.js?v=1.4.25"></script><script src="live148.js?v=1.4.10"></script><script src="regie145.js?v=1.4.25"></script><script src="showlex146.js?v=1.4.10-sort"></script><script src="instant147.js?v=1.4.26"></script><link rel="stylesheet" href="instant147.css?v=1.4.26"><link rel="stylesheet" href="showlex146.css?v=1.4.10"><link rel="stylesheet" href="regie145.css?v=1.4.10"><script>for(const [a,b] of [["quickNew140","quizNew"],["quickMulti140","multiNew"],["quickEdit140","quizEdit43Btn"]]){$(a).onclick=()=>$(b).click();} $("quickEdit140").disabled=$("quizEdit43Btn").disabled;</script><script src="ai1410-ui.js?v=1.4.10"></script><link rel="stylesheet" href="ai1410.css?v=1.4.10"><script src="sort1410-ui.js?v=1.4.10-sort"></script><link rel="stylesheet" href="sort1410.css?v=1.4.10-sort"><section id="yt1413Output" hidden style="position:fixed;right:80px;bottom:18px;width:min(460px,calc(100vw - 100px));z-index:2100;background:#202938;border-radius:12px;padding:8px"></section><script src="youtube1413.js?v=1.4.13"></script><script src="playerlibrary1422.js?v=1.4.24"></script><script>
 (()=>{const ctrl=PlayerLibrary1422.controller({profileRoot:$('playerLibrary1422'),slotRoot:$('obsPlayers1422'),request:p=>rpc('host-player-library1422',p),base:()=>new URL((window.showlexLabPrefix||'')+'/',location.origin).href});
 $('openPlayerLibrary1422').onclick=()=>{openPanel61('playerlibrary1422');ctrl.load();};$('openObsPlayers1422').onclick=()=>{openPanel61('obsplayers1422');ctrl.load();};
 socket.on('host-auth-result',r=>{if(r.ok)ctrl.load();});socket.on('state',s=>{if(role==='host')ctrl.stateChanged(s);});
 })();
 </script><script src="showlex1424.js?v=1.4.24"></script></body>
 </html>
+

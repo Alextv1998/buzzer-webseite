@@ -42,7 +42,8 @@ function updateTile(root){
  t.dataset.id=d.id;t.dataset.tooltip=Object.entries(d.bindings).map(([g,b])=>label(g)+': '+desc(b)).join('\n');t.title=t.dataset.tooltip;
  t.style.setProperty('--instant-color',d.dynamic&&Number.isFinite(n)&&validThreshold&&n>=threshold?d.highColor:d.color);
  const set=(sel,text)=>{const e=root.querySelector(sel);if(e.textContent!==text)e.textContent=text;};
- set('.i147-name',(d.icon?d.icon+' ':'')+d.name);
+ const alias=d.aliasLabel1426;set('.i147-name',(d.icon?d.icon+' ':'')+(alias?(alias.player||'Nicht zugewiesen'):d.name));
+ set('.i147-alias',alias?alias.alias:'');
  set('.i147-value',d.display==='none'?'':Number.isFinite(n)?d.display==='timer'?timerSeconds(n*1000):formatNumber(n)+(d.progress&&d.maxSource1425==='game'&&validLimit?' / '+formatNumber(limit):''):'–');
  const voice=voiceStatus148.get(d.id);if(voice&&voice.until<Date.now())voiceStatus148.delete(d.id);
  set('.i147-status',safeEdit?'Bearbeitungsmodus':!d.available?'Anderes Spiel':!d.enabled?'Deaktiviert':d.locked?'Gesperrt':!d.allowed?(d.aliasMissing1424?'Alias nicht zugewiesen':'Bedingung nicht erfüllt'):pending.has(d.id)||d.busy?'Läuft …':wait>0?'Cooldown '+Math.ceil(wait)+' s':voice&&voice.until>=Date.now()?voice.text:d.liveTargetError1423||((d.progress&&d.maxSource1425==='game'&&!validLimit||d.dynamic&&d.thresholdSource1425==='game'&&!validThreshold)?'Fragenanzahl nicht festgelegt / ungültig':'Bereit'));
@@ -89,7 +90,7 @@ window.bindInstant147=root=>{if(root.matches?.('[data-instant147]'))bind(root);f
 function tile(root,d,mode='normal'){
  const box=node(root,'div');box.className='i147-tile '+(mode==='bubble'?'i147-bubble':'');box.dataset.instant147=d.id;
  if(mode==='bubble')box.dataset.bubbleKey49='instant:'+d.id;
- const t=button(box,'',()=>{});t.className='i147-trigger';node(t,'span').className='i147-name';node(t,'strong').className='i147-value';node(t,'small').className='i147-status';node(t,'progress');
+ const t=button(box,'',()=>{});t.className='i147-trigger';node(t,'span').className='i147-name';node(t,'span').className='i147-alias';node(t,'strong').className='i147-value';node(t,'small').className='i147-status';node(t,'progress');
  const tools=node(box,'div');tools.className='i147-tools';const gear=button(tools,'⚙',()=>{});gear.className='i147-edit';gear.title='Instant-Befehl bearbeiten';const undo=button(tools,'↶',()=>{});undo.className='i147-undo';undo.title='Letzte eigene Wertungs- / Counteränderung rückgängig';undo.hidden=true;
  const pop=button(tools,'↗',()=>window.popoutInstant147?.(d.id,d.name));pop.title='In Browser-Tab oder Regiefenster öffnen';
  bind(box);return box;

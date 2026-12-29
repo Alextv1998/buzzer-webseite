@@ -26,16 +26,20 @@ function chooseCategories(values){return categoryCall48({category:[...new Set(va
 function categoryButtons(root,values,toggle){
  const line=div(root,'cat43-buttons');for(const c of values){const b=btn(line,c,()=>toggle(c));const on=activeCats().includes(c);b.classList.toggle('cat43-selected',on);b.setAttribute('aria-pressed',String(on));}return line;
 }
+function difficulty1426(root){
+ const d=sel(root,'Schwierigkeit',[['easy','Leicht'],['medium','Mittel'],['hard','Schwer']],categoryState48()?.options?.difficulty1426||'medium');
+ d.dataset.labDifficulty1426='';d.onchange=()=>categoryCall48({difficulty1426:d.value});return d;
+}
 let categorySig='';
 function renderCategories(){
  const visible=role==='host'&&!!state.lab&&!!categoryState48();
  $43('float-category-btn').hidden=!visible;$43('quizCategory43').hidden=!visible;
  if(!visible){$43('float-category').hidden=true;return;}
- const sig=JSON.stringify([profileId,categories(),activeCats(),favoriteCats()]);if(sig===categorySig)return;categorySig=sig;
+ const sig=JSON.stringify([profileId,categories(),activeCats(),favoriteCats(),categoryState48()?.options?.difficulty1426]);if(sig===categorySig)return;categorySig=sig;
  const chosen=activeCats(),favs=favoriteCats(),all=categories(),label=chosen.length?chosen.join(' + '):'Allgemeinwissen (Standard)';
  $43('float-category-btn').textContent='🧠 '+(chosen.length>1?chosen.length+' Gebiete':chosen[0]||'Allgemeinwissen');$43('float-category-btn').title='Aktive Wissensgebiete: '+label;
  function paint(root,full){
-  root.replaceChildren();qel('strong','🧠 '+label,root);
+  root.replaceChildren();qel('strong','🧠 '+label,root);difficulty1426(root);
   const controls=row(root);btn(controls,'Standard',()=>chooseCategories([]));if(!full)btn(controls,'Wissensgebiete wählen',()=>{$43('float-category').hidden=false;});
   if(favs.length)categoryButtons(root,favs,c=>chooseCategories([c]));
   else if(!full)qel('p','Favoriten über die Kategorie-Blase festlegen.',root).className='small';
@@ -48,13 +52,13 @@ function renderCategories(){
  if(dashboardInitialized)syncAllMirrors();
 }
 window.renderLabCategory43=function(root){
- const selected=activeCats();qel('strong','Aktuelles Wissensgebiet: '+(selected.join(' + ')||'Allgemeinwissen (Standard)'),root);
+ const selected=activeCats();qel('strong','Aktuelles Wissensgebiet: '+(selected.join(' + ')||'Allgemeinwissen (Standard)'),root);difficulty1426(root);
  const r=row(root);btn(r,'Kategorie-Schnellwahl',()=>{$43('float-category').hidden=false;});btn(r,'Standard',()=>chooseCategories([]));
  if(favoriteCats().length)categoryButtons(root,favoriteCats(),c=>chooseCategories([c]));
 };
 window.taskCategory43=function(root,catFields,selected){
  selected=selected.map(c=>c==='Film & Serien'||c==='Film'?'Filme & Serien':c);
- const box=div(root,'cat43-task');qel('strong','🧠 Wissensgebiete',box);const info=qel('p','',box);info.className='small';
+ const box=div(root,'cat43-task');qel('strong','🧠 Wissensgebiete',box);if(state.lab)difficulty1426(box);const info=qel('p','',box);info.className='small';
  const use=check(box,'Globale Schnellwahl übernehmen',selected.length===0);const picker=div(box,'cat43-buttons');
  for(const c of categories()){
   const l=qel('label',undefined,picker);l.className='task-toggle cat43-check';const e=qel('input',undefined,l);e.type='checkbox';e.checked=selected.includes(c);qel('span',c,l);catFields.push([c,e]);e.onchange=()=>info.textContent='Eigene Auswahl: '+catFields.filter(x=>x[1].checked).map(x=>x[0]).join(' + ');
