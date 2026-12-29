@@ -1039,11 +1039,27 @@ const instantList147=()=>[...(profiles.data.globalInstant147||[]),...(profiles.a
 const instantScope147=d=>d.scope!=='game'||(d.gameId?d.gameId===activeLibraryGame146:d.game===currentGameName);
 const instantKey147=id=>profiles.active().id+':'+id;
 const instantGesture147=g=>/^(ctrl\+)?(shift\+)?(alt\+)?(left|right|middle|double|wheel-up|wheel-down|hold)$/.test(g);
+// A dynamic live display uses exactly the same identity resolution as the action target.
+function instantSubject1423(d){
+ const subject=String(d.subjectName1418?d.name:d.subject1413||'').trim();
+ if(!subject)return {id:null,error:'Spieler betreffend fehlt'};
+ const matches=[...connectedPlayers.values()].filter(p=>(!d.subjectName1418&&p.id===subject)||p.name.toLowerCase()===subject.toLowerCase());
+ return matches.length===1?{id:matches[0].id,error:''}:{id:null,error:matches.length?'Spielername nicht eindeutig':'Spieler betreffend fehlt'};
+}
+function instantDisplayTarget1423(d){
+ if(d.display!=='score'||d.target!=='subject1413')return {};
+ const subject=instantSubject1423(d);if(!subject.id)return {liveTarget1423:null,liveTargetError1423:subject.error};
+ try{
+  const m=metricById(d.metric),ids=scoreTargets(m,subject.id);if(ids.length!==1)return {liveTarget1423:null,liveTargetError1423:'Keine passende Wertung'};
+  return {liveTarget1423:ids[0],liveTargetError1423:''};
+ }catch{return {liveTarget1423:null,liveTargetError1423:'Wertung fehlt'};}
+}
 function normalizeInstant147(p,id){
  if(!p||typeof p!=='object'||Array.isArray(p))throw Error('Ungültiger Befehl');
  const str=(v,n=80)=>String(v??'').trim().slice(0,n),num=(v,def=0)=>Number.isFinite(Number(v))?Math.max(-1e9,Math.min(1e9,Number(v))):def;
  const d={id,name:str(p.name),icon:str(p.icon,16),color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#2563eb',highColor:/^#[0-9a-f]{6}$/i.test(p.highColor)?p.highColor:'#16a34a',scope:['global','show','game'].includes(p.scope)?p.scope:'show',game:str(p.game),gameId:str(p.gameId,100),tab:str(p.tab)||'Allgemein',category:str(p.category)||'Befehle',subcategory:str(p.subcategory),order:num(p.order),enabled:p.enabled!==false,locked:p.locked===true,confirm:p.confirm===true,cooldown:Math.max(0,Math.min(3600,num(p.cooldown))),bubble:p.bubble===true,mini:p.mini===true,display:['counter','score','timer','variable'].includes(p.display)?p.display:'none',target:str(p.target,100),metric:str(p.metric,100)||'round',progress:p.progress===true,min:num(p.min),max:num(p.max,100),dynamic:p.dynamic===true,threshold:num(p.threshold),bindings:{},subjectName1418:p.subjectName1418===true,subject1413:str(p.subject1413,100)};
  if(!d.name||d.scope==='game'&&!d.game&&!d.gameId||d.progress&&d.max<=d.min)throw Error('Name, Spiel oder Fortschrittsgrenzen ungültig');
+ if(d.display==='score'&&d.target==='subject1413'&&!d.subjectName1418&&!d.subject1413)throw Error('Aktiviere „Name als Spieler betreffend verwenden“ oder wähle ein festes Ziel.');
  const checked=normalizeDeck({name:d.name,kind:'button',steps:[{action:'buzzer-start'}],conditions:p.conditions||[],logic:p.logic});d.conditions=checked.conditions;d.logic=checked.logic;
  const entries=Object.entries(p.bindings||{});if(!entries.length||entries.length>56)throw Error('Mindestens eine, maximal 56 Belegungen erforderlich');
  for(const [g,b] of entries){if(!instantGesture147(g)||!b||typeof b!=='object')throw Error('Ungültige Mausbelegung');
@@ -1056,7 +1072,7 @@ function normalizeInstant147(p,id){
 // The deadline is measured with the server's monotonic clock. The browser receives a duration,
  // not an absolute timestamp to compare against its potentially skewed wall clock.
 function instantRemaining149(d,r){return Math.max(0,Math.min(Math.max(0,Number(d.cooldown)||0)*1000,(r.cooldownDeadline149||0)-performance.now()));}
-function instantView147(){return instantList147().map(d=>{const r=instantRuntime147.get(instantKey147(d.id))||{};return {...d,available:instantScope147(d),allowed:deckCondition(d),until:r.until||0,cooldownRemainingMs:instantRemaining149(d,r),cooldownToken149:r.cooldownDeadline149||0,undo:!!r.undo,busy:instantBusy147.has(instantKey147(d.id))||[...automationRuns.keys()].some(k=>k.startsWith('instant147:'+d.id+':')||Object.values(d.bindings).some(b=>b.type==='deck'&&b.deckId===k))};});}
+function instantView147(){return instantList147().map(d=>{const r=instantRuntime147.get(instantKey147(d.id))||{};return {...d,...instantDisplayTarget1423(d),available:instantScope147(d),allowed:deckCondition(d),until:r.until||0,cooldownRemainingMs:instantRemaining149(d,r),cooldownToken149:r.cooldownDeadline149||0,undo:!!r.undo,busy:instantBusy147.has(instantKey147(d.id))||[...automationRuns.keys()].some(k=>k.startsWith('instant147:'+d.id+':')||Object.values(d.bindings).some(b=>b.type==='deck'&&b.deckId===k))};});}
 async function instantManage147(p){
  const list=instantList147(),existing=list.find(d=>d.id===p.id),profile=profiles.active().id;let duplicatedId1418;
  if(p.action==='get')return {items:instantView147()};
@@ -1091,7 +1107,7 @@ async function instantFire147(p){
  if(b.type==='deck'){
   const deck=deckList().find(x=>x.id===b.deckId&&x.trigger==='manual');if(!deck)throw Error('Steuerungsbutton nicht gefunden');runDeck(deck);r.undo=null;
  }else{
-  const steps=(deckCondition(b)?b.steps:b.elseSteps||[]).map(x=>{const y={...x};for(const f of catalogActions.get(x.action)?.fields||[])if(['player','target'].includes(f.type)&&y[f.key]==='subject1413'){const subject=String(d.subjectName1418?d.name:d.subject1413||'').trim();const matches=[...connectedPlayers.values()].filter(p=>(!d.subjectName1418&&p.id===subject)||p.name.toLowerCase()===subject.toLowerCase());if(matches.length!==1)throw Error('Spieler betreffend fehlt oder ist nicht eindeutig');y[f.key]=matches[0].id;}return y;});
+  const steps=(deckCondition(b)?b.steps:b.elseSteps||[]).map(x=>{const y={...x};for(const f of catalogActions.get(x.action)?.fields||[])if(['player','target'].includes(f.type)&&y[f.key]==='subject1413'){const resolved=instantSubject1423(d);if(!resolved.id)throw Error('Spieler betreffend fehlt oder ist nicht eindeutig');y[f.key]=resolved.id;}return y;});
   if(!steps.length)return {skipped:true};
   const x=steps[0],counter=steps.length===1&&/^counter-(add|subtract|set|reset)$/.test(x.action),score=steps.length===1&&/^score-(add|subtract|set|reset|multiply|divide|formula|random|equalize|sum|placement|copy|transfer|swap|convert|add-currency1421)$/.test(x.action);
   if(counter||score){instantBusy147.add(key);try{
