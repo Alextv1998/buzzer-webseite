@@ -623,7 +623,7 @@ function settings140(root){
 window.openMediaTab143=n=>{if(['Bibliothek','Player','Mixer','Soundboard','Counter','Warteschlange','Editor','Einstellungen','YouTube','Effekte'].includes(n)){tab140=n;paintCenter140();mirrors141();}};
 function paintCenter140(){
  if(role!=='host')return;const root=$('media140Center');if(!root)return;
- const views={'Bibliothek':null,'Player':player140,'Mixer':mixer140,'Soundboard':sound140,'Counter':counters143,'Warteschlange':queue140,'Editor':editor140,'Einstellungen':settings140,'YouTube':r=>window.YouTube1413?.panel(r),'Effekte':effects1413};
+ const views={'Bibliothek':null,'Player':player140,'Mixer':mixer140,'Soundboard':sound140,'Counter':counters143,'Warteschlange':queue140,'Editor':editor140,'Einstellungen':settings140,'YouTube':r=>window.YouTube1413?.panel(r),'Effekte':effects1413,'Private Ausgabe':r=>{qel('p','Separate Musikausgabe für ausgewählte Kandidaten – ohne OBS und ohne den normalen Opera-Mixer.',r);qb(r,'Chrome-Link anzeigen',()=>window.privateMedia1427?.());}};
  root.replaceChildren();
  // Navigation is always the first element, independent of media data and optional panels.
  const tabs=qel('div',undefined,root);tabs.className='m140-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Medienbereiche');

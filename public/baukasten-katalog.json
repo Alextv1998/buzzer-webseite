@@ -2193,6 +2193,66 @@
         }
       ],
       "manual": false
+    },
+    {
+      "group": "🂠 Karten",
+      "id": "cards1427-auto",
+      "label": "Zufällige Karte geben (automatische Sichtbarkeit)",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🂠 Karten",
+      "id": "cards1427-secret",
+      "label": "Verdeckte Karte geben",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🂠 Karten",
+      "id": "cards1427-public",
+      "label": "Offene Karte geben",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🂠 Karten",
+      "id": "cards1427-reveal-all",
+      "label": "Alle Karten aufdecken",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🂠 Karten",
+      "id": "cards1427-shuffle",
+      "label": "Karten mischen",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🂠 Karten",
+      "id": "cards1427-reset",
+      "label": "Karten zurücksetzen",
+      "fields": [],
+      "manual": false
     }
   ],
   "triggers": [
