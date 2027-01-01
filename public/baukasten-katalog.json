@@ -2331,6 +2331,13 @@
       "manual": false
     },
     {
+      "id": "board-close1432",
+      "label": "Spielfeldrunde schließen",
+      "group": "▦ Spielfelder",
+      "fields": [],
+      "manual": false
+    },
+    {
       "id": "feedback-open1428",
       "label": "Feedback öffnen",
       "group": "★ Spielfeedback",

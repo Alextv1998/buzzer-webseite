@@ -2096,6 +2096,8 @@ $('chatClear').onclick=()=>{if(chatTab1413==='all'||!confirm('Aktuellen Chat lö
 $('chatClearAll1413').onclick=()=>{if(confirm('Alle lokalen Chatverläufe löschen?')){chatRows=[];chatCounts1413.clear();chatBadge1413();chatPaint();}};socket.on('state',()=>chatPaint());
 
 
+window.restoreBubble1432=(w,k)=>{try{const p=JSON.parse(labStorage.getItem('showlex-float-'+profileId+'-'+k));if(!p)return;Object.assign(w.style,{width:Math.max(260,Math.min(p.w,innerWidth-12))+'px',height:Math.max(180,Math.min(p.h,innerHeight-12))+'px',left:Math.max(0,Math.min(p.x,innerWidth-w.offsetWidth))+'px',top:Math.max(0,Math.min(p.y,innerHeight-w.offsetHeight))+'px',right:'auto',bottom:'auto'});}catch{}};
+window.enableBubbleDrag1432=(w,k)=>{const h=w.querySelector('header');if(!h)return;const save=()=>{if(!w.hidden){const r=w.getBoundingClientRect();if(r.width&&r.height)try{labStorage.setItem('showlex-float-'+profileId+'-'+k,JSON.stringify({x:r.x,y:r.y,w:r.width,h:r.height}));}catch{}}};h.onpointerdown=e=>{if(e.button!==0||e.target.closest('button'))return;const r=w.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;Object.assign(w.style,{left:r.left+'px',top:r.top+'px',right:'auto',bottom:'auto',zIndex:'2002'});for(const other of document.querySelectorAll('.floating-tool'))if(other!==w)other.style.zIndex='2000';const move=v=>{w.style.left=Math.max(0,Math.min(innerWidth-w.offsetWidth,v.clientX-dx))+'px';w.style.top=Math.max(0,Math.min(innerHeight-w.offsetHeight,v.clientY-dy))+'px';};const end=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);save();};window.addEventListener('pointermove',move);window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);};if(typeof ResizeObserver!=='undefined')new ResizeObserver(save).observe(w);};
 let floatUnread=0;window.clearHostChat147=()=>{if(chatTab1413==='all')chatCounts1413.clear();else chatCounts1413.delete(chatTab1413);chatBadge1413();chatPaint();};for(const k of ['chat','sound','points','game','journal','timer','media','deck','category','counter','rules','notes']){const el=$('float-'+k),btn=$('float-'+k+'-btn'),key=()=>`showlex-float-${profileId}-${k}`;const save=()=>{if(!el.hidden){const r=el.getBoundingClientRect();labStorage.setItem(key(),JSON.stringify({x:r.x,y:r.y,w:r.width,h:r.height}));}};btn.onclick=()=>{el.hidden=!el.hidden;if(!el.hidden){try{const r=JSON.parse(labStorage.getItem(key()));if(r){el.style.width=Math.min(r.w,innerWidth-12)+'px';el.style.height=Math.min(r.h,innerHeight-12)+'px';el.style.left=Math.max(0,Math.min(r.x,innerWidth-el.offsetWidth))+'px';el.style.top=Math.max(0,Math.min(r.y,innerHeight-el.offsetHeight))+'px';el.style.right='auto';el.style.bottom='auto';}}catch(_){}if(k==='chat')window.clearHostChat147();}};el.querySelector('[data-min]').onclick=()=>{save();el.hidden=true;};el.querySelector('header').onpointerdown=e=>{if(e.target.closest('button'))return;const r=el.getBoundingClientRect(),x=e.clientX,y=e.clientY;el.style.right=el.style.bottom='auto';el.style.zIndex='2002';for(const other of document.querySelectorAll('.floating-tool'))if(other!==el)other.style.zIndex='2000';const move=v=>{el.style.left=Math.max(0,Math.min(innerWidth-el.offsetWidth,r.x+v.clientX-x))+'px';el.style.top=Math.max(0,Math.min(innerHeight-el.offsetHeight,r.y+v.clientY-y))+'px';};const end=()=>{window.removeEventListener('pointermove',move);save();};window.addEventListener('pointermove',move);window.addEventListener('pointerup',end,{once:true});};new ResizeObserver(save).observe(el);}
 
 
@@ -4788,6 +4790,13 @@ const deckCatalog={
       "manual": false
     },
     {
+      "id": "board-close1432",
+      "label": "Spielfeldrunde schließen",
+      "group": "▦ Spielfelder",
+      "fields": [],
+      "manual": false
+    },
+    {
       "id": "feedback-open1428",
       "label": "Feedback öffnen",
       "group": "★ Spielfeedback",
@@ -5359,7 +5368,7 @@ const floatLabels47={chat:'Chat',sound:'Soundboard',points:'Rundenpunkte',game:'
 function showBubbleTip47(b){if(!b)return;const name=b.title||b.dataset.tooltip||floatLabels47[b.id.replace(/^float-|\-btn$/g,'')]||b.textContent.trim();if(!name)return;b.dataset.tooltip=name;b.removeAttribute('title');b.setAttribute('aria-label',name);tooltip47.textContent=name;tooltip47.hidden=false;const r=b.getBoundingClientRect(),t=tooltip47.getBoundingClientRect();tooltip47.style.left=Math.max(6,Math.min(innerWidth-t.width-6,r.left+(r.width-t.width)/2))+'px';tooltip47.style.top=Math.max(6,r.top-t.height-8)+'px';}
 const launcher47=document.querySelector('.float-launch');launcher47.addEventListener('pointerover',e=>showBubbleTip47(e.target.closest('button')));launcher47.addEventListener('pointerout',e=>{if(!e.target.closest('button')?.contains(e.relatedTarget))tooltip47.hidden=true;});launcher47.addEventListener('focusin',e=>showBubbleTip47(e.target.closest('button')));launcher47.addEventListener('focusout',()=>tooltip47.hidden=true);launcher47.addEventListener('click',()=>tooltip47.hidden=true);
 
-const bubbleLabels49={chat:'💬 Chat',sound:'🔊 Soundboard',points:'🏆 Rundenpunkte',game:'🎮 Aktuelles Spiel',timer:'⏱️ Allgemeiner Timer',counter:'🔢 Counter',deck:'🎛️ Steuerungsbaukasten',media:'🎵 Mediensteuerung',journal:'📋 Logbuch',category:'🧠 Wissensgebiete',rules:'📜 Spielregeln',notes:'📝 Notizen',showclock1427:'⏱ Showzeitnehmer',analysis1427:'🧠 KI-Analyse',board1428:'▦ Spielfelder',random1428:'🎲 Zufallsgeneratoren',feedback1428:'★ Spielfeedback'};
+const bubbleLabels49={chat:'💬 Chat',sound:'🔊 Soundboard',points:'🏆 Rundenpunkte',game:'🎮 Aktuelles Spiel',timer:'⏱️ Allgemeiner Timer',counter:'🔢 Counter',deck:'🎛️ Steuerungsbaukasten',media:'🎵 Mediensteuerung',journal:'📋 Logbuch',category:'🧠 Wissensgebiete',rules:'📜 Spielregeln',notes:'📝 Notizen',showclock1427:'⏱ Showzeitnehmer',analysis1427:'🧠 KI-Analyse',board1428:'▦ Spielfelder',random1428:'🎲 Zufallsgeneratoren',feedback1428:'★ Spielfeedback',gamechoice1430:'🎲 Spielwahl'};
 let bubbleSig49='',bubbleBusy49=false;
 function bubbles49(){
  const base=k=>[k,bubbleLabels49[k]];
@@ -5367,7 +5376,7 @@ function bubbles49(){
  const timers=extraTimerList.map(t=>['timer:'+t.id,'⏱️ '+t.name]);
  const shortcuts=(state.links143||[]).filter(l=>l.bubble).map(l=>['link:'+l.id,(l.icon||'🔗')+' '+l.name]);
  const notes=[];const instant=(state.instant147||[]).filter(d=>d.available&&d.bubble).map(d=>['instant:'+d.id,(d.icon||'⚡')+' '+d.name]);
- const defaults=[base('rules'),base('notes'),base('showclock1427'),base('board1428'),base('random1428'),base('feedback1428'),...(state.lab?[base('analysis1427')]:[]),...notes,...instant,base('counter'),...counters,...shortcuts,base('category'),...timers,...['deck','media','timer','journal','game','points','sound','chat'].map(base)];
+ const defaults=[base('rules'),base('notes'),base('showclock1427'),base('board1428'),base('random1428'),base('feedback1428'),base('gamechoice1430'),...(state.lab?[base('analysis1427')]:[]),...notes,...instant,base('counter'),...counters,...shortcuts,base('category'),...timers,...['deck','media','timer','journal','game','points','sound','chat'].map(base)];
  const names=new Map(defaults), saved=Array.isArray(state.bubbleOrder51)?state.bubbleOrder51:[];
  const keys=[...new Set([...saved,...names.keys()])].filter(k=>names.has(k));
  return keys.map(k=>[k,names.get(k)]);
@@ -5466,6 +5475,6 @@ document.addEventListener('dragend',()=>{answerDrag50=null;for(const x of docume
 $('openPlayerLibrary1422').onclick=()=>{openPanel61('playerlibrary1422');ctrl.load();};$('openObsPlayers1422').onclick=()=>{openPanel61('obsplayers1422');ctrl.load();};
 socket.on('host-auth-result',r=>{if(r.ok)ctrl.load();});socket.on('state',s=>{if(role==='host')ctrl.stateChanged(s);});
 })();
-</script><script src="showlex1424.js?v=1.4.24"></script><link rel="stylesheet" href="showlex1427.css?v=1.4.27"><script src="showlex1427.js?v=1.4.31"></script><link rel="stylesheet" href="showlex1428.css?v=1.4.31"><script src="board1428.js?v=1.4.31"></script><script src="board-render1428.js?v=1.4.31"></script><script src="showlex1428.js?v=1.4.31"></script></body>
+</script><script src="showlex1424.js?v=1.4.24"></script><link rel="stylesheet" href="showlex1427.css?v=1.4.27"><script src="showlex1427.js?v=1.4.32"></script><link rel="stylesheet" href="showlex1428.css?v=1.4.32"><script src="board1428.js?v=1.4.32"></script><script src="board-render1428.js?v=1.4.32"></script><script src="showlex1428.js?v=1.4.32"></script></body>
 </html>
 

@@ -44,3 +44,8 @@
 .pyramid-prep-scroll1431 thead tr>th:first-child{z-index:4}
 .pyramid-prep-scroll1431 input{min-width:160px;width:180px}
 .pyramid-preparation1431 .sl1428-actions:last-child{position:sticky;bottom:0;background:#182231;padding:8px 0}
+
+.board-field1428.board-symbol-layout1432{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,20%);align-items:center;gap:2px;overflow:hidden;padding:2px}
+.board-symbol-layout1432 .board-label1428{min-width:0;max-height:100%;overflow:auto;scrollbar-width:none;overflow-wrap:anywhere;line-height:1.08;padding:0}
+.board-symbol1432{position:relative;z-index:1;min-width:0;text-align:center;line-height:1;color:#fff;font-size:clamp(7px,1.5cqw,20px);overflow:hidden;text-shadow:0 1px 3px #000;pointer-events:none}
+.board-field1428:not(.board-symbol-layout1432) .board-label1428{max-width:100%;max-height:100%;overflow:auto;scrollbar-width:none}
