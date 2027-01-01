@@ -648,7 +648,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
     }
 
     let disabledPanels52=new Set();
-    function panelAvailable52(key){return !disabledPanels52.has(key)&&(window.instantPanelAvailable147?.(key)??true);}
+    function panelAvailable52(key){return (key!=='analysis1427'||!!state.lab)&&!disabledPanels52.has(key)&&(window.instantPanelAvailable147?.(key)??true);}
     function applyPanelAvailability52(){
       for(const c of document.querySelectorAll('#dashboard .dash-card')){
         c.classList.toggle('panel-unavailable52',!panelAvailable52(c.dataset.origin||c.dataset.card));
@@ -664,7 +664,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
       const f=qel('form',undefined,d);qel('h3','Panel-Verwaltung',f);
       qel('p','Verfügbare Panels für dieses Showprofil. Deaktivierte Panels und Kopien werden ausgeblendet; ihre Positionen und Daten bleiben gespeichert.',f);
       const search=qel('input',undefined,f);search.type='search';search.placeholder='Panel suchen …';search.setAttribute('aria-label','Panel suchen');
-      const draft=new Set(disabledPanels52),cards=originalPanels52();
+      const draft=new Set(disabledPanels52),cards=originalPanels52().filter(c=>c.dataset.card!=='analysis1427'||!!state.lab);
       const tools=qel('div',undefined,f);tools.className='panel52-actions';
       const list=qel('div',undefined,f);list.className='panel52-list';
       const status=qel('p','',f);status.className='small';status.setAttribute('aria-live','polite');
@@ -853,7 +853,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
     function duplicatePanel(source,id){
       if(tabLocked46(id))return;
       const clone=source.cloneNode(true); clone.querySelectorAll("iframe[data-studio61-frame]").forEach(f=>f.remove()); mirrorCounter++; const instance='copy-'+Date.now()+'-'+mirrorCounter;
-      clone.dataset.instance=instance; clone.dataset.tabId=id; clone.dataset.origin=source.dataset.origin||source.dataset.card; clone.classList.remove('panel-hidden','panel-collapsed','workspace-off','dragging');
+      clone.dataset.instance=instance; clone.dataset.tabId=id; clone.dataset.origin=source.dataset.origin||source.dataset.card; clone.classList.remove('panel-hidden','panel-collapsed','workspace-off','dragging','labUnavailable1427');clone.classList.toggle('panel-unavailable52',!panelAvailable52(clone.dataset.origin));
       clone.style.left='8px'; clone.style.top='8px'; clone.style.zIndex=''; clone.querySelectorAll('.panel-action').forEach(x=>x.remove());
       const h=clone.querySelector('.dash-head h3'); if(h) h.insertAdjacentHTML('beforeend',' <span class="mirror-panel-badge">Kopie</span>');
       rewriteMirrorIds(clone, source.dataset.origin||source.dataset.card);
@@ -940,7 +940,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
     }
 
     function syncMirrorPanel(clone){
-      if(!clone||clone.dataset.origin==='studio60')return;const direct1429=['library','gamechoice1430','board1428','random1428','feedback1428'].includes(clone.dataset.origin);const focus=document.activeElement;if(!direct1429&&focus&&clone.contains(focus)&&focus.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=button])')){focus.addEventListener('blur',()=>queueMicrotask(()=>syncMirrorPanel(clone)),{once:true});return;}
+      if(!clone||clone.dataset.origin==='studio60')return;const direct1429=['library','gamechoice1430','board1428','random1428','feedback1428','analysis1427'].includes(clone.dataset.origin);const focus=document.activeElement;if(!direct1429&&focus&&clone.contains(focus)&&focus.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=button])')){focus.addEventListener('blur',()=>queueMicrotask(()=>syncMirrorPanel(clone)),{once:true});return;}
       const source = getMirrorSource(clone);
       if(!source) return;
 
@@ -973,6 +973,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
       card._workspaceResizeObserver=null;
     }
     function initDashboardLayout() {
+      if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',()=>initDashboardLayout(),{once:true});return;}
       if(dashboardInitialized) return; const board=$('dashboard'); if(!board) return; window.prepareInstantPanels147?.(); dashboardInitialized=true; loadWorkspaceConfig(); installBoardGrip();
       const unifiedState=readLayoutState(); disabledPanels52=new Set(Array.isArray(unifiedState?.panelDisabled52)?unifiedState.panelDisabled52.filter(k=>typeof k==='string'):[]); for(const t of workspaceTabs)if(typeof t.locked!=="boolean")t.locked=!!unifiedState?.locked;
       let saved=readLayoutState()?.panels || {};
@@ -5465,6 +5466,6 @@ document.addEventListener('dragend',()=>{answerDrag50=null;for(const x of docume
 $('openPlayerLibrary1422').onclick=()=>{openPanel61('playerlibrary1422');ctrl.load();};$('openObsPlayers1422').onclick=()=>{openPanel61('obsplayers1422');ctrl.load();};
 socket.on('host-auth-result',r=>{if(r.ok)ctrl.load();});socket.on('state',s=>{if(role==='host')ctrl.stateChanged(s);});
 })();
-</script><script src="showlex1424.js?v=1.4.24"></script><link rel="stylesheet" href="showlex1427.css?v=1.4.27"><script src="showlex1427.js?v=1.4.27"></script><link rel="stylesheet" href="showlex1428.css?v=1.4.30"><script src="board1428.js?v=1.4.30"></script><script src="board-render1428.js?v=1.4.30"></script><script src="showlex1428.js?v=1.4.30"></script></body>
+</script><script src="showlex1424.js?v=1.4.24"></script><link rel="stylesheet" href="showlex1427.css?v=1.4.27"><script src="showlex1427.js?v=1.4.31"></script><link rel="stylesheet" href="showlex1428.css?v=1.4.31"><script src="board1428.js?v=1.4.31"></script><script src="board-render1428.js?v=1.4.31"></script><script src="showlex1428.js?v=1.4.31"></script></body>
 </html>
 
