@@ -16,3 +16,21 @@
 .library-pin-slot1429 strong{overflow-wrap:anywhere;flex:1}
 .library-available1429{flex-basis:100%;color:#aab8ca}
 .library-draw-error1429{color:#fca5a5;margin:4px 0}
+/* 1.4.30 – independent game selection and batch board editing */
+.choice-result1430{display:flex;align-items:center;gap:8px;justify-content:space-between;border:1px solid #39465b;border-radius:8px;padding:7px;background:#1a2535}
+.choice-result1430>div{flex:1;min-width:0}.choice-result1430 small{display:block;color:#aab8ca;overflow-wrap:anywhere}
+.choice-result1430 .choice-lock1430{width:37px;min-width:37px;min-height:36px;font-size:17px}
+.choice-result1430 .choice-lock1430[aria-pressed=true]{background:#a64e12;border-color:#f97316}
+.preview-tools1430{display:flex;align-items:end;gap:8px}.preview-tools1430 label{display:flex;flex-direction:column;min-width:90px;max-width:180px;flex:1}.preview-tools1430 input{max-width:100%;margin:0}
+.preview-resize1430{position:relative;min-height:100px;max-height:1800px;overflow:auto;resize:vertical;min-width:0;border:1px solid #42506a;border-radius:9px;padding:4px;box-sizing:border-box}
+.preview-resize1430 .board-wrap1428{width:var(--preview-zoom1430,100%);max-width:none;min-width:0}
+.preview-resize1430:fullscreen,.preview-full1430{background:#101722;padding:16px;max-height:none;overflow:auto;width:100%;height:100%!important}
+.preview-full1430{position:fixed;inset:0;z-index:10000}
+.editor-window1430{resize:both;min-width:min(400px,95vw);min-height:300px;max-width:98vw;max-height:96vh;overflow:auto}
+.sl1428-editgrid:has(.board-table1430:not([hidden])){display:block}.board-table1430[hidden],.sl1428-editgrid>[hidden]{display:none!important}
+.board-table-scroll1430{max-height:58vh;overflow:auto;border:1px solid #3c4d64;border-radius:8px;scrollbar-gutter:stable}
+.board-table1430 table{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.board-table1430 th{position:sticky;top:0;background:#26344a;z-index:2;text-align:left;white-space:nowrap;padding:9px}
+.board-table1430 td{padding:5px;border-bottom:1px solid #39465b;white-space:nowrap}
+.board-table1430 tr:nth-child(even) td{background:#1c293c}
+.board-table1430 td input[type=text]{min-width:130px}.board-table1430 td input[type=number]{min-width:75px;width:75px}.board-table1430 td input[type=color]{min-width:42px;width:42px;height:34px;padding:3px}.board-table1430 td select{min-width:125px}.board-table1430 td button{margin-right:4px}

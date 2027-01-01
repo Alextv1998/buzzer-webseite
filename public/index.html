@@ -562,6 +562,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
 
 <section class="dash-card" data-card="ai1410" data-size="large"><div class="dash-head"><h3>🤖 Virtuelle Mitspieler &amp; Spezialspiele</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div><div id="ai1410Host"></div></section>
 <section class="dash-card" data-card="library" data-size="large"><div class="dash-head"><h3>📚 Spielebibliothek</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div><div id="gameLibrary"></div></section>
+<section class="dash-card" data-card="gamechoice1430" data-size="large"><div class="dash-head"><h3>🎲 Spielwahl</h3><div class="dash-tools"><button class="size-btn">↔</button><span class="drag-handle">⠿</span></div></div><div id="gameChoice1430"></div></section>
 
       </div>
       <section id="float-chat" class="floating-tool" hidden><header>💬 Chat<button type="button" data-min="chat">−</button></header><div class="float-body">
@@ -939,7 +940,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
     }
 
     function syncMirrorPanel(clone){
-      if(!clone||clone.dataset.origin==='studio60')return;const direct1429=['library','board1428','random1428','feedback1428'].includes(clone.dataset.origin);const focus=document.activeElement;if(!direct1429&&focus&&clone.contains(focus)&&focus.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=button])')){focus.addEventListener('blur',()=>queueMicrotask(()=>syncMirrorPanel(clone)),{once:true});return;}
+      if(!clone||clone.dataset.origin==='studio60')return;const direct1429=['library','gamechoice1430','board1428','random1428','feedback1428'].includes(clone.dataset.origin);const focus=document.activeElement;if(!direct1429&&focus&&clone.contains(focus)&&focus.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=button])')){focus.addEventListener('blur',()=>queueMicrotask(()=>syncMirrorPanel(clone)),{once:true});return;}
       const source = getMirrorSource(clone);
       if(!source) return;
 
@@ -2116,8 +2117,8 @@ function offerDialog53(groupDefault='',excludeDefault=true,filters1428={},select
  const players=state.players.filter(p=>p.online&&!p.dummy&&!p.virtual);if(!players.length){d.remove();return alert('Kein verbundener menschlicher Spieler.');}
  const player=deckSelect(f,'Kandidat',players.map(p=>[p.id,p.name]));
  const drawn=(selection1429.drawn||[]).filter(id=>libraryGames.some(g=>g.id===id)),slots=(selection1429.slots||Array.from({length:3},()=>null)).slice();
- const modes=[['mixed','Mit fixierten Spielen neu ziehen'],...(drawn.length?[['drawn','Bereits gezogene Vorschläge senden']]:[]),['random','Nur zufällige Spiele'],['manual','Spiele selbst markieren']];
- const method=deckSelect(f,'Auswahl',modes,drawn.length?'drawn':'mixed');
+ const modes=[['mixed','Mit fixierten Spielen neu ziehen'],...(drawn.length===slots.length?[['drawn','Bereits gezogene Vorschläge senden']]:[]),['random','Nur zufällige Spiele'],['manual','Spiele selbst markieren']];
+ const method=deckSelect(f,'Auswahl',modes,drawn.length===slots.length?'drawn':'mixed');
  const seconds=advancedField(f,'Zeitlimit (Sekunden; 0 = keines)','input',0);seconds.type='number';seconds.min=0;seconds.max=3600;
  const checkbox=(label,on)=>{const l=qel('label',undefined,f);l.className='task-toggle';const x=qel('input',undefined,l);x.type='checkbox';x.checked=on;qel('span',label,l);return x;};
  const rules=checkbox('Regeln anzeigen',true),auto=checkbox('Ausgewähltes Spiel automatisch übernehmen',false);
@@ -2133,7 +2134,7 @@ function offerDialog53(groupDefault='',excludeDefault=true,filters1428={},select
 let choiceSig53='';
 function paintChoice53(){
  const host=$('libraryChoice53'),player=$('playerChoice53'),c=state.gameChoice53,root=role==='host'?host:role==='player'?player:null;if(!root)return;
- const sig=JSON.stringify([role,c]);if(root.dataset.signature===sig)return;root.dataset.signature=sig;root.replaceChildren();root.hidden=!c;if(!c)return;
+ const sig=JSON.stringify([role,c]);if(root.dataset.signature===sig)return;root.dataset.signature=sig;root.replaceChildren();root.hidden=!c;if(!c){if(role==='host'&&dashboardInitialized)syncPanels1429('gamechoice1430');return;}
  qel('h3',role==='host'?'Spielauswahl · '+c.playerName:'Wähle das nächste Spiel',root);
  const status={open:'Auswahl offen',selected:'Entscheidung getroffen',expired:'Zeit abgelaufen',activating:'Wird übernommen',activated:'Spiel übernommen'}[c.phase];qel('p',status,root);
  if(c.deadline&&c.phase==='open'){const timer=qel('p','',root);timer.dataset.choiceDeadline53=c.deadline;}
@@ -2149,40 +2150,43 @@ function showLibraryStats1413(){const d=qel('dialog',undefined,document.body),f=
 const libraryUI1429=new Map();
 function libraryScroll1429(root,fn){const nodes=[root,root.querySelector('.library-list'),root.closest('.panel-body46'),root.closest('.dash-card'),document.scrollingElement].filter(Boolean),positions=nodes.map(n=>[n,n.scrollTop,n.scrollLeft]);fn();for(const [n,y,x] of positions){n.scrollTop=y;n.scrollLeft=x;}}
 function paintLibrary(){
- const root=$('gameLibrary'),profile=state.profileId1421||profileId||'default';if(root._refresh1428&&root._profile1428===profile){root._refresh1428();return;}
- root._profile1428=profile;root.replaceChildren();root.className='library-ui';
- const cardKey=root.closest('.dash-card')?.dataset.card||'library';const sync=()=>syncPanels1429(cardKey);
- const ui=libraryUI1429.get(profile)||{search:'',group:'',compatibility:'',status:'',mode:'',count:3,exclude:true,pins:[],drawn:[],error:''};libraryUI1429.set(profile,ui);
- const top=qel('div',undefined,root);top.className='library-tools';const search=qel('input',undefined,top);search.placeholder='Spiele suchen';search.value=ui.search;
- const filters=qel('div',undefined,root);filters.className='library-tools';
+ const root=$('gameLibrary'),choiceRoot=$('gameChoice1430'),profile=state.profileId1421||profileId||'default';if(root._refresh1428&&root._profile1428===profile){root._refresh1428();return;}
+ root._profile1428=profile;root.replaceChildren();root.className='library-ui';choiceRoot.replaceChildren();choiceRoot.className='library-ui';
+ const cardKey=root.closest('.dash-card')?.dataset.card||'library';const sync=()=>{syncPanels1429(cardKey);syncPanels1429('gamechoice1430');};
+ const ui=libraryUI1429.get(profile)||{search:'',group:'',compatibility:'',status:'',mode:'',count:3,exclude:true,pins:[],drawn:[],error:''};libraryUI1429.set(profile,ui);ui.library??={search:'',group:'',compatibility:'',status:'',mode:''};
+ const top=qel('div',undefined,root);top.className='library-tools';const choiceTop=qel('div',undefined,choiceRoot);choiceTop.className='library-tools';const search=qel('input',undefined,choiceTop);search.placeholder='Spiele suchen';search.value=ui.search;
+ const filters=qel('div',undefined,choiceRoot);filters.className='library-tools';
  const group=qel('select',undefined,filters),aiFilter=qel('select',undefined,filters),statusFilter=qel('select',undefined,filters),modeFilter=qel('select',undefined,filters);
  aiFilter.add(new Option('Alle KI-Kennzeichnungen',''));for(const label of window.AI1410.labels)aiFilter.add(new Option(label,label));aiFilter.value=ui.compatibility;
  statusFilter.add(new Option('Alle Spielstatus',''));for(const [v,t] of Object.entries(gameStatuses1427))statusFilter.add(new Option(t,v));statusFilter.value=ui.status;
  const count=qel('select',undefined,filters);count.add(new Option('2 Vorschläge','2'));count.add(new Option('3 Vorschläge','3'));count.value=String(ui.count);
- const selection=qel('section',undefined,root);selection.className='library-selection1429';
+ const selection=qel('section',undefined,choiceRoot);selection.className='library-selection1429';
  const toggle=qel('label',undefined,selection);toggle.className='library-toggle';const exclude=qel('input',undefined,toggle);exclude.type='checkbox';exclude.checked=ui.exclude;qel('span','Gespielte ausschließen',toggle);
  const slotBox=qel('div',undefined,selection);slotBox.className='library-pins1429';
  const actions=qel('div',undefined,selection);actions.className='library-actions';
  const results=qel('div',undefined,selection);results.className='library-results';
+ const manageFilters=qel('div',undefined,root);manageFilters.className='library-tools';const libSearch=qel('input',undefined,manageFilters);libSearch.placeholder='Spiele suchen';libSearch.value=ui.library.search;const libGroup=qel('select',undefined,manageFilters),libAI=qel('select',undefined,manageFilters),libStatus=qel('select',undefined,manageFilters),libMode=qel('select',undefined,manageFilters);for(const n of aiFilter.options)libAI.add(new Option(n.text,n.value));for(const n of statusFilter.options)libStatus.add(new Option(n.text,n.value));libAI.value=ui.library.compatibility;libStatus.value=ui.library.status;
  const list=qel('div',undefined,root);list.className='library-list';
- const choice=qel('section',undefined,root);choice.id='libraryChoice53';choice.className='choice53-card';choice.hidden=true;
+ const choice=qel('section',undefined,choiceRoot);choice.id='libraryChoice53';choice.className='choice53-card';choice.hidden=true;
  const activate=g=>activateLibraryGame(g);
  const params=()=>({group:ui.group,exclude:ui.exclude,compatibility:ui.compatibility,status:ui.status,mode:ui.mode,search:ui.search});
- const matches=g=>(!ui.status||status1427(g)===ui.status)&&(!ui.compatibility||AI1410.compatibility(g)===ui.compatibility)&&(!ui.group||g.groups.includes(ui.group))&&(!ui.mode||g.answerMode===ui.mode)&&(g.name+' '+g.category).toLowerCase().includes(ui.search.toLowerCase());
+ const matchesFilter=(g,f)=>(!f.status||status1427(g)===f.status)&&(!f.compatibility||AI1410.compatibility(g)===f.compatibility)&&(!f.group||g.groups.includes(f.group))&&(!f.mode||g.answerMode===f.mode)&&(g.name+' '+g.category).toLowerCase().includes(f.search.toLowerCase());const matches=g=>matchesFilter(g,ui);
  const randomEligible=g=>matches(g)&&status1427(g)==='playable'&&(!ui.exclude||!libraryUsed.has(g.id))&&(!state.players.some(p=>p.virtual)||AI1410.compatibility(g)!==AI1410.labels[2]);
  const fill=(sel,label,entries,value)=>{const sig=JSON.stringify(entries);if(sel._options1429!==sig){sel._options1429=sig;sel.replaceChildren(new Option(label,''),...entries.map(([v,t])=>new Option(t,v)));if(value&&!entries.some(([v])=>v===value))sel.add(new Option(value+' (nicht im Filter)',value));}sel.value=value;};
  const slots=()=>Array.from({length:ui.count},(_,i)=>ui.pins[i]||null);
- function renderSelection(){ui.pins=ui.pins.filter(id=>libraryGames.some(g=>g.id===id)).slice(0,ui.count);slotBox.replaceChildren();
- for(const [i,id] of slots().entries()){const line=qel('div',undefined,slotBox);line.className='library-pin-slot1429';const g=libraryGames.find(x=>x.id===id);qel('small','Platz '+(i+1),line);qel('strong',g?g.name:'Zufälliges Spiel',line);if(g){const outside=!matches(g)||ui.exclude&&libraryUsed.has(g.id);if(outside)qel('small','Außerhalb Filter · bewusst fixiert',line);const remove=qb(line,'×',()=>togglePin(id));remove.title='Fixierung entfernen';remove.setAttribute('aria-label','Fixierung entfernen: '+g.name);}else qel('small','🎲',line);}
- const available=libraryGames.filter(g=>randomEligible(g)&&!ui.pins.includes(g.id)).length;const info=qel('small',ui.pins.length+' fixiert · '+(ui.count-ui.pins.length)+' zufällig · '+available+' passende Zufallsspiele',slotBox);info.className='library-available1429';
+ const pinCount=()=>slots().filter(Boolean).length;
+ function renderSelection(){ui.pins=slots().map(id=>libraryGames.some(g=>g.id===id)?id:null);slotBox.replaceChildren();
+ for(const [i,id] of slots().entries()){const line=qel('div',undefined,slotBox);line.className='library-pin-slot1429';const g=libraryGames.find(x=>x.id===id);qel('small','Platz '+(i+1),line);qel('strong',g?g.name:'Zufälliges Spiel',line);if(g){if(!matches(g)||ui.exclude&&libraryUsed.has(g.id))qel('small','Außerhalb Filter · bewusst fixiert',line);const remove=qb(line,'🔒',()=>togglePin(id,i));remove.title='Fixierung entfernen';remove.setAttribute('aria-label','Fixierung entfernen: '+g.name);}else qel('small','🎲',line);}
+ const available=libraryGames.filter(g=>randomEligible(g)&&!ui.pins.includes(g.id)).length;const info=qel('small',pinCount()+' fixiert · '+(ui.count-pinCount())+' zufällig · '+available+' passende Zufallsspiele',slotBox);info.className='library-available1429';
  results.replaceChildren();if(ui.error){const e=qel('p',ui.error,results);e.className='library-draw-error1429';}
- for(const id of ui.drawn){const g=libraryGames.find(x=>x.id===id);if(!g)continue;const item=qel('div',undefined,results);qb(item,g.name,()=>activate(g));if(g.category)qel('small',g.category,item);if(!ui.pins.includes(id)&&!randomEligible(g))qel('small','Nicht mehr im Zufallspool · neu ziehen zum Senden',item);}
- for(const n of list.querySelectorAll('[data-pin-id]')){const on=ui.pins.includes(n.dataset.pinId);n.textContent=on?'✓ Fixiert':'Fixieren';n.classList.toggle('is-pinned1429',on);n.disabled=!on&&ui.pins.length>=ui.count;n.setAttribute('aria-pressed',String(on));}
+ // Preserve slot positions: a library pin replaces its own suggestion rather than shifting other locks.
+ for(let i=0;i<ui.count;i++){const id=ui.pins[i]||ui.drawn[i];const g=libraryGames.find(x=>x.id===id);if(!g)continue;const item=qel('div',undefined,results);item.className='choice-result1430';item.dataset.slot=String(i);const body=qel('div',undefined,item);qb(body,g.name,()=>activate(g));if(g.category)qel('small',g.category,body);if(!ui.pins.includes(id)&&!randomEligible(g))qel('small','Nicht mehr im Zufallspool · neu ziehen zum Senden',body);const locked=ui.pins[i]===id;const lock=qb(item,locked?'🔒':'🔓',()=>togglePin(id,i));lock.className='choice-lock1430';lock.setAttribute('aria-pressed',String(locked));lock.setAttribute('aria-label',(locked?'Fixierung entfernen: ':'Fixieren: ')+g.name);lock.title=locked?'Fixierung entfernen':'Vorschlag fixieren';lock.disabled=drawButton.disabled||(!locked&&ui.pins.includes(id));}
+ for(const n of list.querySelectorAll('[data-pin-id]')){const on=ui.pins.includes(n.dataset.pinId);n.textContent=on?'✓ Fixiert':'Fixieren';n.classList.toggle('is-pinned1429',on);n.disabled=drawButton.disabled||!on&&pinCount()>=ui.count;n.setAttribute('aria-pressed',String(on));}
  }
- function togglePin(id){if(ui.pins.includes(id))ui.pins=ui.pins.filter(x=>x!==id);else if(ui.pins.length<ui.count)ui.pins.push(id);else return;ui.error='';libraryScroll1429(root,renderSelection);sync();}
- const draw=async()=>{drawButton.disabled=true;ui.error='';try{const r=await rpc('host-library-draw1427',{slots:slots(),...params(),request1429:Date.now()});ui.drawn=r.games.map(g=>g.id);}catch(e){ui.error=e.message;}finally{drawButton.disabled=false;libraryScroll1429(root,renderSelection);sync();}};
+ function togglePin(id,idx){if(drawButton.disabled)return;ui.pins=slots();const existing=ui.pins.indexOf(id);if(existing>=0){ui.pins[existing]=null;}else{const suggested=ui.drawn.indexOf(id);const target=Number.isInteger(idx)?idx:suggested>=0&&!ui.pins[suggested]?suggested:ui.pins.indexOf(null);if(target<0||ui.pins[target])return;ui.pins[target]=id;for(let i=0;i<ui.drawn.length;i++)if(i!==target&&ui.drawn[i]===id)ui.drawn[i]=null;ui.drawn[target]=id;}ui.error='';libraryScroll1429(choiceRoot,renderSelection);sync();}
+ const draw=async()=>{if(drawButton.disabled)return;drawButton.disabled=true;count.disabled=true;sendChoice.disabled=true;ui.error='';renderSelection();sync();try{const r=await rpc('host-library-draw1427',{slots:slots(),...params(),request1429:Date.now()});ui.drawn=r.games.map(g=>g.id);}catch(e){ui.error=e.message;}finally{drawButton.disabled=false;count.disabled=false;sendChoice.disabled=false;libraryScroll1429(choiceRoot,renderSelection);sync();}};
  const drawButton=qb(actions,'Vorschläge ziehen',draw);drawButton.className='library-primary';
- const sendChoice=qb(actions,'An Spieler senden',()=>offerDialog53(ui.group,ui.exclude,params(),{slots:slots(),drawn:ui.drawn.slice()}));sendChoice.hidden=!state.gameChoiceEnabled53;
+ const sendChoice=qb(actions,'An Spieler senden',()=>offerDialog53(ui.group,ui.exclude,params(),{slots:slots(),drawn:Array.from({length:ui.count},(_,i)=>ui.pins[i]||ui.drawn[i]).filter(Boolean)}));sendChoice.hidden=!state.gameChoiceEnabled53;
  const reset=qb(actions,'↻ Gespielte zurücksetzen',async()=>{if(await qcall('host-library-choice53',{action:'reset-used'})){libraryUsed.clear();root._refresh1428();}});
  const save=async games=>{try{++libraryLoadGen1428;const r=await rpc('host-library-save',{games});libraryGames=r.games;paintLibrary();refreshGamePicker();sync();return true;}catch(e){alert(e.message);return false;}};
  const edit=g=>{const d=qel('dialog',undefined,document.body);const f=qel('form',undefined,d);const fields={};for(const [k,label,tag] of [['name','Spieltitel','input'],['category','Untertitel','input'],['questionCount1425','Fragenanzahl (leer = variabel / kein festes Limit)','input'],['playerRules','Regeltext für Spieler','textarea'],['answerMode','Antwortsystem','select'],['aiCompatibility1410','KI-Kompatibilität','select'],['status1427','Spielstatus','select'],['groups','Gruppen (mit Semikolon trennen)','input'],['rules','Spielregeln','textarea'],['points','Punktevergabe','textarea']]){const l=qel('label',label,f);const e=qel(tag,undefined,l);if(k==='answerMode'){e.add(new Option('Keine Vorgabe',''));for(const [v,t] of Object.entries(qModes))e.add(new Option(t,v));e.add(new Option('Besonderes Antwortsystem','special1413'));}if(k==='status1427'){for(const [v,t] of Object.entries(gameStatuses1427))e.add(new Option(t,v));e.value=status1427(g);}else if(k==='aiCompatibility1410'){for(const label of AI1410.labels)e.add(new Option(label,label));e.value=AI1410.compatibility(g);}else e.value=k==='groups'?g.groups.join('; '):g[k]||'';fields[k]=e;if(k==='questionCount1425'){e.type='number';e.min='1';e.max='10000';e.step='1';e.placeholder='Variabel';}if(k==='answerMode')window.stageEditor146?.(f,e,g);if(k==='category'){e.maxLength=500;const counter=qel('small','',l);const update=()=>{counter.textContent=e.value.length+' / 500 Zeichen';counter.style.color=e.value.length>=450?'#fb923c':'';};e.addEventListener('input',update);update();}if(k==='category'||k==='groups')window.librarySuggestions146?.(f,e,k);}fields.name.required=true;const b=qel('button','Speichern',f);b.type='submit';qb(f,'Abbrechen',()=>d.close());f.onsubmit=e=>{e.preventDefault();const x={...g,...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()]))};x.questionCount1425=fields.questionCount1425.value===''?null:Number(fields.questionCount1425.value);x.groups=window.canonicalGroups146?.(x.groups)||x.groups.split(';').map(v=>v.trim()).filter(Boolean);x.category=window.canonicalCategory146?.(x.category)??x.category;x.stageModes146=fields.answerMode.value==='multi'?(f._stageModes146||[]):[];save(libraryGames.some(v=>v.id===x.id)?libraryGames.map(v=>v.id===x.id?x:v):[...libraryGames,x]).then(ok=>{if(ok)d.close();});};d.onclose=()=>d.remove();d.showModal();};
@@ -2190,8 +2194,8 @@ function paintLibrary(){
  const rowCache=new Map();
  function refresh(){
  fill(group,'Alle Gruppen',[...new Set(libraryGames.flatMap(g=>g.groups))].sort().map(v=>[v,v]),ui.group);fill(modeFilter,'Alle Antwortsysteme',[...new Set(libraryGames.map(g=>g.answerMode).filter(Boolean))].map(v=>[v,qModes[v]||v]),ui.mode);
- sendChoice.hidden=!state.gameChoiceEnabled53;statButton.textContent='Statistik · '+libraryGames.length+' Spiele';
- const next=libraryGames.filter(matches).sort((a,b)=>a.name.localeCompare(b.name,'de')),keep=new Set(next.map(g=>g.id));
+ fill(libGroup,'Alle Gruppen',[...new Set(libraryGames.flatMap(g=>g.groups))].sort().map(v=>[v,v]),ui.library.group);fill(libMode,'Alle Antwortsysteme',[...new Set(libraryGames.map(g=>g.answerMode).filter(Boolean))].map(v=>[v,qModes[v]||v]),ui.library.mode);sendChoice.hidden=!state.gameChoiceEnabled53;statButton.textContent='Statistik · '+libraryGames.length+' Spiele';
+ const next=libraryGames.filter(g=>matchesFilter(g,ui.library)).sort((a,b)=>a.name.localeCompare(b.name,'de')),keep=new Set(next.map(g=>g.id));
  for(const [id,r] of rowCache)if(!keep.has(id)){r.node.remove();rowCache.delete(id);}
  let cursor=list.firstElementChild;
  for(const g of next){const sig=JSON.stringify(g),old=rowCache.get(g.id);if(old?.sig===sig){if(old.node!==cursor)list.insertBefore(old.node,cursor);cursor=old.node.nextElementSibling;continue;}
@@ -2200,10 +2204,11 @@ function paintLibrary(){
  }
  renderSelection();
  }
- root._refresh1428=()=>{libraryScroll1429(root,()=>{refresh();markSelectedGame48();paintChoice53();});sync();};
+ root._refresh1428=()=>{libraryScroll1429(root,()=>libraryScroll1429(choiceRoot,()=>{refresh();markSelectedGame48();paintChoice53();}));sync();};
  function filterChange(){ui.search=search.value;ui.group=group.value;ui.compatibility=aiFilter.value;ui.status=statusFilter.value;ui.mode=modeFilter.value;ui.exclude=exclude.checked;root._refresh1428();}
  search.oninput=group.onchange=aiFilter.onchange=statusFilter.onchange=modeFilter.onchange=exclude.onchange=filterChange;
- count.onchange=()=>{ui.count=Number(count.value);ui.pins=ui.pins.slice(0,ui.count);ui.error='';root._refresh1428();};
+ count.onchange=()=>{ui.count=Number(count.value);ui.pins=ui.pins.slice(0,ui.count);ui.drawn=ui.drawn.slice(0,ui.count);ui.error='';root._refresh1428();};
+ const libFilter=()=>{Object.assign(ui.library,{search:libSearch.value,group:libGroup.value,compatibility:libAI.value,status:libStatus.value,mode:libMode.value});root._refresh1428();};libSearch.oninput=libGroup.onchange=libAI.onchange=libStatus.onchange=libMode.onchange=libFilter;
  root._refresh1428();
 }
 setInterval(()=>{if(role==='host'&&profileId&&libraryProfile!==profileId){libraryProfile=profileId;loadLibrary();loadQueue();}if(role==='host'&&dashboardInitialized)updateDashboardHeight();},1000);
@@ -5460,6 +5465,6 @@ document.addEventListener('dragend',()=>{answerDrag50=null;for(const x of docume
 $('openPlayerLibrary1422').onclick=()=>{openPanel61('playerlibrary1422');ctrl.load();};$('openObsPlayers1422').onclick=()=>{openPanel61('obsplayers1422');ctrl.load();};
 socket.on('host-auth-result',r=>{if(r.ok)ctrl.load();});socket.on('state',s=>{if(role==='host')ctrl.stateChanged(s);});
 })();
-</script><script src="showlex1424.js?v=1.4.24"></script><link rel="stylesheet" href="showlex1427.css?v=1.4.27"><script src="showlex1427.js?v=1.4.27"></script><link rel="stylesheet" href="showlex1428.css?v=1.4.29"><script src="board1428.js?v=1.4.29"></script><script src="board-render1428.js?v=1.4.29"></script><script src="showlex1428.js?v=1.4.29"></script></body>
+</script><script src="showlex1424.js?v=1.4.24"></script><link rel="stylesheet" href="showlex1427.css?v=1.4.27"><script src="showlex1427.js?v=1.4.27"></script><link rel="stylesheet" href="showlex1428.css?v=1.4.30"><script src="board1428.js?v=1.4.30"></script><script src="board-render1428.js?v=1.4.30"></script><script src="showlex1428.js?v=1.4.30"></script></body>
 </html>
 
