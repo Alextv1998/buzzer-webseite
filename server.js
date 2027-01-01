@@ -406,7 +406,8 @@ function offerChoice53(p){
  if(!choiceEnabled53())throw Error('Spielerauswahl ist in diesem Showprofil nicht aktiv.');
  const player=connectedPlayers.get(p.player);if(!player||player.dummy||player.virtual||!player.online||!playerSockets.has(player.id))throw Error('Bitte einen verbundenen menschlichen Spieler auswählen.');
  const games=profiles.active().settings?.games||[],pool=games.filter(g=>aiGameAllowed1410(g)&&gameFilter1428(g,p));
- let selected;if(Array.isArray(p.slots)||p.random===true){const slots=Array.isArray(p.slots)?p.slots:Array.from({length:Math.min(50,Math.max(0,Number(p.count)||0))},()=>null);selected=pickGames1427(pool,slots,games.filter(aiGameAllowed1410));}
+ let selected;if(p.drawn1429===true){const ids=p.slots,fixed=new Set(Array.isArray(p.fixed1429)?p.fixed1429:[]);if(!Array.isArray(ids)||ids.length<1||ids.length>50||new Set(ids).size!==ids.length)throw Error('Ungültige Vorschläge');const allowed=games.filter(aiGameAllowed1410);selected=ids.map(id=>fixed.has(id)?allowed.find(g=>g.id===id):pool.find(g=>g.id===id&&(g.status1427||'playable')==='playable'));if(selected.some(g=>!g))throw Error('Vorschläge passen nicht mehr zu den aktuellen Filtern. Bitte neu ziehen.');}
+ else if(Array.isArray(p.slots)||p.random===true){const slots=Array.isArray(p.slots)?p.slots:Array.from({length:Math.min(50,Math.max(0,Number(p.count)||0))},()=>null);selected=pickGames1427(pool,slots,games.filter(aiGameAllowed1410));}
  else {if(!Array.isArray(p.ids)||p.ids.length<1||p.ids.length>50||new Set(p.ids).size!==p.ids.length)throw Error('1 bis 50 Spiele auswählen.');selected=p.ids.map(id=>pool.find(g=>g.id===id));if(selected.some(g=>!g))throw Error('Ein Spiel ist nicht mehr verfügbar oder ausgeschlossen.');}
  const seconds=Number(p.seconds||0);if(!Number.isFinite(seconds)||seconds<0||seconds>3600)throw Error('Zeitlimit 0–3600 Sekunden.');
  cancelChoice53();gameChoice53={id:crypto.randomUUID(),profile:profiles.active().id,player:player.id,playerName:player.name,options:selected.map(g=>({id:g.id,name:g.name,category:g.category,playerRules:g.playerRules||''})),showRules:!!p.showRules,auto:!!p.auto,phase:'open',selected:'',deadline:seconds?Date.now()+seconds*1000:0};
@@ -3427,7 +3428,7 @@ function rndView1428(role){const all=rng1428().history||[];return role==='host'?
 function canPlayer1428(s){const id=s.data.playerId,p=connectedPlayers.get(id);if(!p||!p.online||playerSockets.get(id)!==s||p.dummy||p.virtual||s.data.isHost)throw Error('Keine Spielerberechtigung');return p;}
 function feedbackView1428(role,id){const f=feedback1428(),a=f.active;if(role==='host')return {enabled:f.enabled!==false,active:a?{id:a.id,name:a.name,players:Object.values(a.entries).map(x=>({name:x.name,id:x.id,status:x.status}))}:null};const e=own1428(a?.entries,id);return e&&a?{id:a.id,name:a.name,status:e.status}:null;}
 function save1428(key,mutate){return profileSetting(s=>{const x=s[key]??=(key==='board1428'?{templates:[],assignments:{},active:null}:key==='rng1428'?{history:[]}:{enabled:true,active:null,history:[]});mutate(x);});}
-function boardInit1428(b){return {board:structuredClone(b),live:{positions:{},rows:{},fired:{},letter:'',letters:[]}};}
+function boardInit1428(b){return {board:structuredClone(b),live:{positions:{},rows:{},fields:{},fired:{},letter:'',letters:[]}};}
 async function boardLoadGame1428(id){const c=cfg1428(),ids=own1428(c.assignments,id)||[],b=c.templates.find(t=>t.id===ids[0]);boardUndo1428.delete(profiles.active().id);if(c.active||b)await save1428('board1428',s=>s.active=b?boardInit1428(b):null);}
 function boardTarget1428(value,ctx={}){if(connectedPlayers.has(value)||teams.some(t=>t.id===value))return value;const m=metricById('round');return oneTarget(m,value,ctx);}
 function boardScore1428(metric,target,points){const m=metricById(metric);let id=target;if(m.scope==='team')id=connectedPlayers.get(target)?.teamId||target;if(m.scope==='player'&&!connectedPlayers.has(id))throw Error('Figur benötigt eine Spielerzuordnung');const before=scoreGet(m,id);if(!Number.isFinite(before))throw Error('Wertungsziel fehlt');applyScores([[m,id,before+points]]);return {metric:m.id,target:id,before,after:scoreGet(m,id)};}
@@ -3435,16 +3436,37 @@ function boardEvents1428(a,f,event,owner,scoreChanges,newEvents,status){if(!f)re
 let boardBusy1428=false;
 async function boardAction1428(p,player=null){
  const c=cfg1428(),action=p.action,host=!player;if(!host&&!['move','click','field-state'].includes(action))throw Error('Nur Host');
- if(action==='get'){return {templates:c.templates,assignments:c.assignments,active:c.active,people:people1428(),teams,metrics:[metricById('round'),...metrics()].map(({id,name,scope})=>({id,name,scope}))};}
+ if(action==='get'){return {templates:c.templates,assignments:c.assignments,active:c.active,people:people1428(),teams,metrics:[metricById('round'),...metrics()].map(({id,name,scope})=>({id,name,scope})),counters:counterList47().map(({id,name})=>({id,name})),decks:deckList().filter(d=>d.trigger==='manual').map(({id,name})=>({id,name})),sounds:sounds47};}
+ if(action==='preview'){if(!Array.isArray(p.ids)||p.ids.length>12)throw Error('Maximal 12 Spieler je Vorschau');return {views:[...new Set(p.ids)].filter(id=>connectedPlayers.has(id)).map(id=>({id,name:connectedPlayers.get(id).name,board:boardView1428('player',id)}))};}
  if(action==='save'||action==='duplicate'){const b=boardCore1428.normalize(p.board);if(action==='duplicate'||!b.id)b.id=crypto.randomUUID();if(['__proto__','constructor','prototype'].includes(b.id))throw Error('Ungültige ID');await save1428('board1428',s=>{const i=s.templates.findIndex(x=>x.id===b.id);if(i<0){if(s.templates.length>=50)throw Error('Maximal 50 Spielfelder');s.templates.push(b);}else s.templates[i]=b;if(JSON.stringify(s.templates).length>9000000)throw Error('Spielfeldbibliothek erreicht das Speicherlimit (9 MB)');});return {id:b.id};}
  if(action==='delete'){if(!p.confirm)throw Error('Löschen bestätigen');await save1428('board1428',s=>{s.templates=s.templates.filter(x=>x.id!==p.id);for(const k of Object.keys(s.assignments))s.assignments[k]=s.assignments[k].filter(id=>id!==p.id);if(s.active?.board.id===p.id)s.active=null;});return {};}
  if(action==='assign'){if(!(profiles.active().settings?.games||[]).some(g=>g.id===p.game))throw Error('Spiel fehlt');const ids=[...new Set(Array.isArray(p.ids)?p.ids:[])];if(ids.length>20||ids.some(id=>!c.templates.some(b=>b.id===id)))throw Error('Ungültige Spielfeldzuordnung');await save1428('board1428',s=>{s.assignments[p.game]=ids;});return {};}
  if(action==='load'||action==='hide'){const b=c.templates.find(x=>x.id===p.id);if(action==='load'&&!b)throw Error('Spielfeld fehlt');boardUndo1428.delete(profiles.active().id);await save1428('board1428',s=>s.active=action==='hide'?null:boardInit1428(b));return {};}
  if(!c.active)throw Error('Kein aktives Spielfeld');if(boardBusy1428)throw Error('Spielfeld wird gerade aktualisiert');boardBusy1428=true;
- const pid=profiles.active().id,a=structuredClone(c.active),b=a.board,l=a.live,prev=structuredClone(a),scoreChanges=[],newEvents=[],applied=[];
+ const pid=profiles.active().id,a=structuredClone(c.active),b=a.board,l=a.live,prev=structuredClone(a),scoreChanges=[],newEvents=[],applied=[],after=[];let menu=false,released=false;
  try{
  if(!host&&(!boardCore1428.allows(b,'player',player)||!b.showPlayer))throw Error('Spielfeld nicht freigegeben');
- const field=id=>b.fields.find(f=>f.id===id),token=id=>b.tokens.find(t=>t.id===id),allowed=f=>host||boardCore1428.allows(f,'player',player);
+ const field=id=>b.fields.find(f=>f.id===id),token=id=>b.tokens.find(t=>t.id===id),allowed=f=>host||boardCore1428.allows(f,'player',player);if(p.board&&p.board!==b.id)throw Error('Spielfeld wurde gewechselt');
+ const rowFor=target=>{if(b.kind==='pyramid'){if(!connectedPlayers.has(target))throw Error('Pyramiden-Spieler fehlt');return l.rows[target]??={};}return l.fields??={};};
+ const current=(f,target)=>{const row=rowFor(target);return row[f.id]||{state:f.state};};
+ function setField(f,target,values){const row=rowFor(target),old=row[f.id]||{state:f.state};if(values.state&&!b.states.some(s=>s.id===values.state))throw Error('Status fehlt');row[f.id]={...old,...values};if(values.state&&old.state!==values.state)boardEvents1428(a,f,'status',target,scoreChanges,newEvents,values.state);}
+ if(action==='gesture'){
+  const f=field(p.field);if(!f)throw Error('Feld nicht verfügbar');if(!boardCore1428.gestures.includes(p.gesture))throw Error('Klickart fehlt');const target=p.player||token(p.token)?.owner||'';if(b.kind==='pyramid'&&!connectedPlayers.has(target))throw Error('Pyramiden-Spieler fehlt');const acts=boardCore1428.actionsFor(b,f,p.gesture);
+  for(const [i,act] of acts.entries()){
+   const t=act.target||target,other=act.field?field(act.field):f;if(act.field&&!other)throw Error('Zielfeld fehlt');
+   if(['open','close','toggle','status','color','label','reveal'].includes(act.type)){
+    const dest=act.type==='reveal'?other:f;const was=current(dest,t);
+    if(act.type==='color')setField(dest,t,{color:act.color});else if(act.type==='label')setField(dest,t,{name:act.label});else setField(dest,t,{state:act.type==='open'||act.type==='reveal'?'open':act.type==='close'?'locked':act.type==='toggle'?(was.state==='locked'?'open':'locked'):act.state});
+   }else if(act.type==='points'){if(!t)throw Error('Für Punkte zuerst Spieler oder Spielfigur auswählen');const key='gesture:'+f.id+':'+p.gesture+':'+i+':'+(act.once==='game'?'game':t);if(act.once!=='unlimited'&&l.fired[key])continue;if(act.points)scoreChanges.push({metric:act.metric,target:t,points:act.points});if(act.once!=='unlimited')l.fired[key]=true;
+   }else if(act.type==='trigger')boardEvents1428(a,f,'click',t,scoreChanges,newEvents);
+   else if(act.type==='menu')menu=true;
+   else if(act.type==='sound'){if(!sounds47.includes(act.sound))throw Error('Sound fehlt');after.push(()=>emitSound47(act.sound,act.audience));}
+   else if(act.type==='counter'){if(!counterList47().some(c=>c.id===act.counter))throw Error('Counter fehlt');after.push(()=>counterAction47({id:act.counter,action:'add',value:act.amount}));}
+   else if(act.type==='deck'){const d=deckList().find(d=>d.id===act.deck&&d.trigger==='manual'&&d.enabled&&deckInContext(d));if(!d)throw Error('Steuerungsbefehl nicht verfügbar');after.push(()=>runDeck(d,{player:connectedPlayers.has(t)?t:undefined,target:t,field:f.id,board:b.id}));}
+   else if(act.type==='move'){const tok=token(act.token||p.token)||b.tokens.find(x=>x.owner===t);if(!tok)throw Error('Spielfigur fehlt');if(!other.field||other.locked)throw Error('Zielfeld nicht verfügbar');const old=field((l.positions[tok.id]||tok).field);l.positions[tok.id]={x:other.x,y:other.y,field:other.id};if(old?.id!==other.id){boardEvents1428(a,old,'leave',tok.owner,scoreChanges,newEvents);boardEvents1428(a,other,'enter',tok.owner,scoreChanges,newEvents);if(other.role==='goal')boardEvents1428(a,other,'reach',tok.owner,scoreChanges,newEvents);}}
+  }
+ }else if(action==='reveal-all'){if(b.kind!=='pyramid')throw Error('Keine Pyramide');const ids=p.player?[p.player]:people1428().map(x=>x.id);for(const id of ids)for(const f of b.fields)if(current(f,id).state==='locked')setField(f,id,{state:'open'});}
+ else
  if(action==='reset'){a.live=boardInit1428(b).live;}
  else if(action==='undo'){const history=boardUndo1428.get(pid)||[],last=history.at(-1);if(!last)throw Error('Keine Änderung zum Rückgängigmachen');for(const ch of last.scores)if(scoreGet(metricById(ch.metric),ch.target)!==ch.after)throw Error('Wertung inzwischen verändert');if(last.scores.length)applyScores(last.scores.map(ch=>[metricById(ch.metric),ch.target,ch.before]));await save1428('board1428',s=>s.active=last.prev);history.pop();return {};}
  else if(action==='visibility'){b.showPlayer=p.players!==false;b.showOBS=p.obs!==false;}
@@ -3461,19 +3483,22 @@ async function boardAction1428(p,player=null){
  }else if(action==='click'||action==='field-state'){
  const f=field(p.field);if(!f||!allowed(f))throw Error('Feld nicht verfügbar');const target=player?.id||p.player;if(target&&!connectedPlayers.has(target)&&!teams.some(t=>t.id===target))throw Error('Spieler fehlt');
  if(action==='click'){if(!host&&!boardCore1428.permission(b,player,'click',f.id))throw Error('Feld nicht freigegeben');boardEvents1428(a,f,'click',target,scoreChanges,newEvents);}
- else{if(b.kind!=='pyramid'||!connectedPlayers.has(target))throw Error('Pyramiden-Spieler fehlt');if(!b.states.some(s=>s.id===p.state))throw Error('Status fehlt');if(!host&&!boardCore1428.permission(b,player,'status',f.id)&&!(p.state==='open'&&boardCore1428.permission(b,player,'reveal',f.id)))throw Error('Status nicht freigegeben');const row=l.rows[target]??={},old=row[f.id]||{state:f.state};row[f.id]={state:p.state,name:host&&p.name!==undefined?String(p.name).slice(0,120):old.name};if(old.state!==p.state)boardEvents1428(a,f,'status',target,scoreChanges,newEvents,p.state);if(host&&p.manualAward===true){for(const [i,act] of f.actions.entries())if(act.event==='status'&&!act.auto&&(!act.state||act.state===p.state)&&act.points){const key=f.id+':'+i+':'+(act.once==='player'?target:'game');if(act.once!=='unlimited'&&l.fired[key])continue;scoreChanges.push({metric:act.metric,target,points:act.points});if(act.once!=='unlimited')l.fired[key]=true;}}}
+ else{if(b.kind==='pyramid'&&!connectedPlayers.has(target))throw Error('Pyramiden-Spieler fehlt');if(!host&&b.kind!=='pyramid')throw Error('Nur Host');if(!b.states.some(s=>s.id===p.state))throw Error('Status fehlt');if(!host&&!boardCore1428.permission(b,player,'status',f.id)&&!(p.state==='open'&&boardCore1428.permission(b,player,'reveal',f.id)))throw Error('Status nicht freigegeben');setField(f,target,{state:p.state,...(host&&p.name!==undefined?{name:String(p.name).slice(0,120)}:{})});if(host&&p.manualAward===true){for(const [i,act] of f.actions.entries())if(act.event==='status'&&!act.auto&&(!act.state||act.state===p.state)&&act.points){const key=f.id+':'+i+':'+(act.once==='player'?target:'game');if(act.once!=='unlimited'&&l.fired[key])continue;scoreChanges.push({metric:act.metric,target,points:act.points});if(act.once!=='unlimited')l.fired[key]=true;}}}
  }else throw Error('Unbekannte Spielfeldaktion');
  // Aggregate and preflight all awards; undo only if intervening changes have not modified values.
  const items=new Map;for(const ch of scoreChanges){const m=metricById(ch.metric),target=m.scope==='team'?(connectedPlayers.get(ch.target)?.teamId||ch.target):ch.target, key=m.id+':'+target;const before=scoreGet(m,target);if(!Number.isFinite(before))throw Error('Wertungsziel fehlt');const x=items.get(key)||{m,target,before,value:before};x.value+=ch.points;items.set(key,x);}
  if(items.size){applyScores([...items.values()].map(x=>[x.m,x.target,x.value]));for(const x of items.values())applied.push({metric:x.m.id,target:x.target,before:x.before,after:scoreGet(x.m,x.target)});}
- if(profiles.active().id!==pid)throw Error('Showprofil gewechselt');try{await save1428('board1428',s=>s.active=a);}catch(e){if(profiles.active().id===pid){for(const ch of applied)if(scoreGet(metricById(ch.metric),ch.target)===ch.after)scoreWrite(metricById(ch.metric),ch.target,ch.before,[],{raw:true});broadcastState();}throw e;}
- const h=boardUndo1428.get(pid)||[];h.push({prev,scores:applied});if(h.length>12)h.shift();boardUndo1428.set(pid,h);
+ if(profiles.active().id!==pid)throw Error('Showprofil gewechselt');const changed=JSON.stringify(a)!==JSON.stringify(prev)||applied.length>0;try{if(changed)await save1428('board1428',s=>s.active=a);}catch(e){if(profiles.active().id===pid){for(const ch of applied)if(scoreGet(metricById(ch.metric),ch.target)===ch.after)scoreWrite(metricById(ch.metric),ch.target,ch.before,[],{raw:true});broadcastState();}throw e;}
+ if(changed){const h=boardUndo1428.get(pid)||[];h.push({prev,scores:applied});if(h.length>12)h.shift();boardUndo1428.set(pid,h);}
  // Bound rule loops: rules caused by a board action do not recursively create new board triggers.
  for(const e of newEvents)emitRule(e.event,{...e.ctx,board1428:true});
- return {};
- }finally{boardBusy1428=false;}
+ boardBusy1428=false;released=true;for(const fn of after){if(profiles.active().id!==pid||activeBoard1428()?.id!==b.id)throw Error('Spielfeld wurde gewechselt; weitere Aktionen gestoppt');await fn();}
+ return {menu,board1429:host?boardView1428('host'):undefined};
+ }finally{if(!released)boardBusy1428=false;}
 }
-async function randomAction1428(p){
+let rngQueue1429=Promise.resolve();
+function randomAction1428(p){const pid=profiles.active().id;const next=rngQueue1429.catch(()=>{}).then(()=>{if(profiles.active().id!==pid)throw Error('Showprofil gewechselt');return randomActionNow1429(p);});rngQueue1429=next;return next;}
+async function randomActionNow1429(p){
  const type=p.type;if(!['number','player','truth','letter'].includes(type))throw Error('Generator fehlt');
  const past=rng1428().history||[],audience=type==='truth'?'host':['host','public','player','obs'].includes(p.audience)?p.audience:'host',exclude=new Set(Array.isArray(p.exclude)?p.exclude.map(String):String(p.exclude||'').split(/[;,]/).map(s=>s.trim()).filter(Boolean));let pool,value,name;
  if(type==='truth'){const chance=Number(p.chance??50);if(!Number.isFinite(chance)||chance<0||chance>100)throw Error('Wahrheitswahrscheinlichkeit 0–100');value=crypto.randomInt(1000000)<chance*10000?'Wahrheit':'Lüge';}
