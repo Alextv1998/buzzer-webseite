@@ -2253,6 +2253,176 @@
       "label": "Karten zurücksetzen",
       "fields": [],
       "manual": false
+    },
+    {
+      "id": "board-load1428",
+      "label": "Spielfeld laden",
+      "group": "▦ Spielfelder",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spielfeld-ID",
+          "type": "board1428"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "id": "board-move1428",
+      "label": "Figur um X Felder bewegen",
+      "group": "▦ Spielfelder",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Figur-ID",
+          "type": "boardToken1428"
+        },
+        {
+          "key": "value",
+          "label": "Schritte",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "manual": false
+    },
+    {
+      "id": "board-field1428",
+      "label": "Pyramidenfeld bewerten",
+      "group": "▦ Spielfelder",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Feld-ID",
+          "type": "boardField1428"
+        },
+        {
+          "key": "other",
+          "label": "Spieler",
+          "type": "player"
+        },
+        {
+          "key": "flag",
+          "label": "Status",
+          "type": "boardStatus1428",
+          "default": "correct"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "id": "board-letter1428",
+      "label": "Pyramidenbuchstaben setzen",
+      "group": "▦ Spielfelder",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Buchstabe",
+          "type": "text"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "id": "board-reset1428",
+      "label": "Spielfeld zurücksetzen",
+      "group": "▦ Spielfelder",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "id": "feedback-open1428",
+      "label": "Feedback öffnen",
+      "group": "★ Spielfeedback",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "id": "feedback-close1428",
+      "label": "Feedback schließen",
+      "group": "★ Spielfeedback",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "id": "random-number1428",
+      "label": "Zahl ziehen",
+      "group": "🎲 Zufall",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Maximalzahl",
+          "type": "number",
+          "default": 10
+        },
+        {
+          "key": "arg",
+          "label": "Sichtbarkeit",
+          "type": "randomAudience1428",
+          "default": "host"
+        },
+        {
+          "key": "flag",
+          "label": "Ohne Wiederholung",
+          "type": "toggle",
+          "default": "off"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "id": "random-player1428",
+      "label": "Spieler ziehen",
+      "group": "🎲 Zufall",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Sichtbarkeit",
+          "type": "randomAudience1428",
+          "default": "host"
+        },
+        {
+          "key": "flag",
+          "label": "Ohne Wiederholung",
+          "type": "toggle",
+          "default": "off"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "id": "random-truth1428",
+      "label": "Wahrheit oder Lüge ziehen",
+      "group": "🎲 Zufall",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Wahrheit (%)",
+          "type": "number",
+          "default": 50
+        }
+      ],
+      "manual": false
+    },
+    {
+      "id": "random-letter1428",
+      "label": "Buchstabe ziehen",
+      "group": "🎲 Zufall",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Sichtbarkeit",
+          "type": "randomAudience1428",
+          "default": "host"
+        },
+        {
+          "key": "flag",
+          "label": "Ohne Wiederholung",
+          "type": "toggle",
+          "default": "off"
+        }
+      ],
+      "manual": false
     }
   ],
   "triggers": [
@@ -2495,6 +2665,51 @@
       "group": "Timer",
       "id": "timer-marker1421",
       "label": "Stoppuhr-Marker gesetzt"
+    },
+    {
+      "id": "board-enter1428",
+      "label": "Feld betreten",
+      "group": "Spielfelder"
+    },
+    {
+      "id": "board-leave1428",
+      "label": "Feld verlassen",
+      "group": "Spielfelder"
+    },
+    {
+      "id": "board-pass1428",
+      "label": "Feld passiert",
+      "group": "Spielfelder"
+    },
+    {
+      "id": "board-click1428",
+      "label": "Feld angeklickt",
+      "group": "Spielfelder"
+    },
+    {
+      "id": "board-reach1428",
+      "label": "Ziel erreicht",
+      "group": "Spielfelder"
+    },
+    {
+      "id": "board-status1428",
+      "label": "Pyramidenstatus geändert",
+      "group": "Spielfelder"
+    },
+    {
+      "id": "random-number1428",
+      "label": "Zahl gezogen",
+      "group": "Zufall"
+    },
+    {
+      "id": "random-player1428",
+      "label": "Spieler gezogen",
+      "group": "Zufall"
+    },
+    {
+      "id": "random-letter1428",
+      "label": "Buchstabe gezogen",
+      "group": "Zufall"
     }
   ]
 }

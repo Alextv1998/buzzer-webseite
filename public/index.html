@@ -602,7 +602,7 @@ input[type=checkbox]:checked{background:#f97316;border-color:#f97316}input[type=
     function acknowledged(event,payload={}){
       if(!socket.connected||!sessionReady)return Promise.reject(Error('Keine aktive Verbindung. Bitte warte auf die Wiederverbindung.'));
       const key=event+'|'+JSON.stringify(payload);const old=pendingRequests.get(key);if(old)return old;
-      if(event!=='host-instant-fire147'&&recentlySent.has(key)&&Date.now()-recentlySent.get(key).at<300)return Promise.resolve(recentlySent.get(key).response);
+      if(!['host-instant-fire147','host-library-get','host-random1428','host-board1428','host-feedback1428','player-board1428','player-feedback1428'].includes(event)&&recentlySent.has(key)&&Date.now()-recentlySent.get(key).at<300)return Promise.resolve(recentlySent.get(key).response);
       const requestId=crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
       const promise=new Promise((resolve,reject)=>{
         socket.timeout(['host-update-install','host-media-save'].includes(event)?90000:15000);
@@ -2106,8 +2106,8 @@ $('libraryGameActivate').onclick=()=>activateLibraryGame(libraryGames.find(g=>g.
 let selectedLibrarySig48;
 socket.on('state',s=>{if(role==='host'&&selectedLibrarySig48!==s.selectedLibraryGame48){selectedLibrarySig48=s.selectedLibraryGame48;refreshGamePicker();}});
 let activeLibraryGameId1417='';socket.on('library-game-activated48',g=>{if(role!=='host')return;activeLibraryGameId1417=g.id;$('currentGameName').value=g.name;$('currentGameRules').value=g.rules;libraryUsed.add(g.id);document.querySelector('#gameLibrary .library-results')?.replaceChildren();if(g.answerMode&&qModes[g.answerMode])lastQuizMode=g.answerMode;if(g.answerMode==='lastbuzz')window.openLastBuzz146?.();markSelectedGame48();});
-async function loadLibrary(){try{const r=await rpc('host-library-get');libraryGames=r.games;libraryUsed.clear();(state.usedLibrary53||[]).forEach(id=>libraryUsed.add(id));paintLibrary();refreshGamePicker();}catch(e){alert(e.message);}}
-function offerDialog53(groupDefault='',excludeDefault=true){
+let libraryLoadGen1428=0;async function loadLibrary(){const gen=++libraryLoadGen1428;try{const r=await rpc('host-library-get',{revision1428:gen});if(gen!==libraryLoadGen1428)return;libraryGames=r.games;libraryUsed.clear();(state.usedLibrary53||[]).forEach(id=>libraryUsed.add(id));paintLibrary();refreshGamePicker();}catch(e){alert(e.message);}}
+function offerDialog53(groupDefault='',excludeDefault=true,filters1428={}){
  if(!state.gameChoiceEnabled53)return;
  const d=qel('dialog',undefined,document.body);d.className='panel-settings52';const f=qel('form',undefined,d);qel('h3','Spielauswahl an Kandidaten senden',f);
  const players=state.players.filter(p=>p.online&&!p.dummy&&!p.virtual);
@@ -2120,10 +2120,10 @@ function offerDialog53(groupDefault='',excludeDefault=true){
  const checkbox=(label,on)=>{const l=qel('label',undefined,f);l.className='task-toggle';const x=qel('input',undefined,l);x.type='checkbox';x.checked=on;qel('span',label,l);return x;};
  const exclude=checkbox('Gespielte Spiele ausschließen',excludeDefault),rules=checkbox('Regeln anzeigen',true),auto=checkbox('Ausgewähltes Spiel automatisch übernehmen',false);
  const list=qel('div',undefined,f);list.className='choice53-dialog-list';const chosen=new Set();
- const slots=[];const fixed=qel('div',undefined,f);for(let i=0;i<3;i++)slots.push(deckSelect(fixed,'Platz '+(i+1),[['','Zufällig']]));const update=()=>{const pool=libraryGames.filter(g=>(!state.players.some(p=>p.virtual)||AI1410.compatibility(g)!==AI1410.labels[2])&&(!group.value||g.groups?.includes(group.value))&&(!exclude.checked||!libraryUsed.has(g.id)));for(const id of chosen)if(!pool.some(g=>g.id===id))chosen.delete(id);list.replaceChildren();for(const g of pool){const l=qel('label',undefined,list),c=qel('input',undefined,l);c.type='checkbox';c.checked=chosen.has(g.id);c.onchange=()=>c.checked?chosen.add(g.id):chosen.delete(g.id);qel('span',g.name,l);}for(const slot of slots){const v=slot.value;slot.replaceChildren(new Option('Zufällig',''),...pool.map(g=>new Option(g.name,g.id)));slot.value=pool.some(g=>g.id===v)?v:'';}fixed.hidden=method.value!=='mixed';list.hidden=method.value!=='manual';count.parentElement.hidden=method.value!=='random';};
+ const slots=[];const fixed=qel('div',undefined,f);for(let i=0;i<3;i++)slots.push(deckSelect(fixed,'Platz '+(i+1),[['','Zufällig']]));const update=()=>{const pool=libraryGames.filter(g=>(!state.players.some(p=>p.virtual)||AI1410.compatibility(g)!==AI1410.labels[2])&&(!group.value||g.groups?.includes(group.value))&&(!exclude.checked||!libraryUsed.has(g.id))&&(!filters1428.compatibility||AI1410.compatibility(g)===filters1428.compatibility)&&(!filters1428.status||status1427(g)===filters1428.status)&&(!filters1428.category||g.category===filters1428.category)&&(!filters1428.mode||g.answerMode===filters1428.mode)&&(!filters1428.search||(g.name+' '+g.category).toLowerCase().includes(filters1428.search.toLowerCase())));for(const id of chosen)if(!pool.some(g=>g.id===id))chosen.delete(id);list.replaceChildren();for(const g of pool){const l=qel('label',undefined,list),c=qel('input',undefined,l);c.type='checkbox';c.checked=chosen.has(g.id);c.onchange=()=>c.checked?chosen.add(g.id):chosen.delete(g.id);qel('span',g.name,l);}for(const slot of slots){const v=slot.value;slot.replaceChildren(new Option('Zufällig',''),...pool.map(g=>new Option(g.name,g.id)));if(v&&!pool.some(g=>g.id===v)&&libraryGames.some(g=>g.id===v))slot.add(new Option(libraryGames.find(g=>g.id===v).name+' (außerhalb Filter)',v));slot.value=v;}fixed.hidden=method.value!=='mixed';list.hidden=method.value!=='manual';count.parentElement.hidden=method.value!=='random';};
  method.onchange=group.onchange=exclude.onchange=update;update();
  const actions=qel('div',undefined,f);actions.className='panel52-actions';const save=qel('button','Auswahl senden',actions);save.type='submit';qb(actions,'Abbrechen',()=>d.close());
- f.onsubmit=async e=>{e.preventDefault();save.disabled=true;const r=await qcall('host-library-choice53',{action:'offer',player:player.value,group:group.value,exclude:exclude.checked,showRules:rules.checked,auto:auto.checked,random:method.value==='random',slots:method.value==='mixed'?slots.map(x=>x.value||null):undefined,count:Number(count.value),seconds:Number(seconds.value),ids:[...chosen]});save.disabled=false;if(r)d.close();};
+ f.onsubmit=async e=>{e.preventDefault();save.disabled=true;const r=await qcall('host-library-choice53',{...filters1428,action:'offer',player:player.value,group:group.value,exclude:exclude.checked,showRules:rules.checked,auto:auto.checked,random:method.value==='random',slots:method.value==='mixed'?slots.map(x=>x.value||null):undefined,count:Number(count.value),seconds:Number(seconds.value),ids:[...chosen]});save.disabled=false;if(r)d.close();};
  d.onclose=()=>d.remove();d.showModal();
 }
 let choiceSig53='';
@@ -2138,11 +2138,11 @@ function paintChoice53(){
  if(role==='host')qb(root,c.phase==='activated'?'Anzeige schließen':'Auswahl abbrechen',()=>qcall('host-library-choice53',{action:'cancel'}));
  if(role==='host'&&dashboardInitialized)syncAllMirrors();
 }
-let choiceEnabledLast53;socket.on('state',()=>{if(role==='host'&&choiceEnabledLast53!==state.gameChoiceEnabled53){choiceEnabledLast53=state.gameChoiceEnabled53;if(libraryProfile===profileId&&profileId)paintLibrary();}if(role==='host'&&Array.isArray(state.usedLibrary53)){libraryUsed.clear();state.usedLibrary53.forEach(id=>libraryUsed.add(id));}paintChoice53();});
+let choiceEnabledLast53;socket.on('state',()=>{if(role==='host'&&choiceEnabledLast53!==state.gameChoiceEnabled53){choiceEnabledLast53=state.gameChoiceEnabled53;if(libraryProfile===profileId&&profileId)paintLibrary();}if(role==='host'&&Array.isArray(state.usedLibrary53)){const old=[...libraryUsed].join('|');libraryUsed.clear();state.usedLibrary53.forEach(id=>libraryUsed.add(id));if(old!==[...libraryUsed].join('|'))$('gameLibrary')?._refresh1428?.();}paintChoice53();});
 setInterval(()=>{document.querySelectorAll('[data-choice-deadline53]').forEach(x=>x.textContent='Verbleibend: '+Math.max(0,Math.ceil((Number(x.dataset.choiceDeadline53)-Date.now())/1000))+' s');},250);
 const gameStatuses1427={playable:'Spielbar',blocked:'Nicht spielbar',revision:'Zum Überarbeiten',experimental:'Experimentell'};const status1427=g=>g.status1427||'playable';
 function showLibraryStats1413(){const d=qel('dialog',undefined,document.body),f=qel('div',undefined,d);qel('h3','Spielbibliothek · '+libraryGames.length+' Spiele',f);const list=(title,values)=>{qel('h4',title,f);const counts=new Map();for(const x of values)counts.set(x,(counts.get(x)||0)+1);for(const [name,n] of [...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'de')))qel('p',name+' · '+n,f);};list('Spiele pro Gruppe',libraryGames.flatMap(g=>g.groups?.length?[...new Set(g.groups)]:['Ohne Gruppe']));list('Spielstatus',libraryGames.map(g=>gameStatuses1427[status1427(g)]));list('KI-Kompatibilität',libraryGames.map(g=>AI1410.compatibility(g)));list('Antwortsysteme',libraryGames.map(g=>g.answerMode==='special1413'?'Besonderes Antwortsystem':qModes[g.answerMode]||'Keine Vorgabe'));qb(f,'Schließen',()=>d.close());d.onclose=()=>d.remove();d.showModal();}
-function paintLibrary(){const root=$('gameLibrary');root.replaceChildren();root.className='library-ui';const top=qel('div',undefined,root);top.className='library-tools';const search=qel('input',undefined,top);search.placeholder='Spiele suchen';const filters=qel('div',undefined,root);filters.className='library-tools';const group=qel('select',undefined,filters);group.add(new Option('Alle Gruppen',''));for(const g of [...new Set(libraryGames.flatMap(x=>x.groups))].sort())group.add(new Option(g,g));const aiFilter=qel('select',undefined,filters);aiFilter.add(new Option('Alle KI-Kennzeichnungen',''));for(const label of window.AI1410.labels)aiFilter.add(new Option(label,label));const statusFilter=qel('select',undefined,filters);statusFilter.add(new Option('Alle Spielstatus',''));for(const [v,t] of Object.entries(gameStatuses1427))statusFilter.add(new Option(t,v));const count=qel('select',undefined,filters);count.add(new Option('2 Vorschläge','2'));count.add(new Option('3 Vorschläge','3'));count.value='3';const list=qel('div',undefined,root);list.className='library-list';const toggle=qel('label',undefined,root);toggle.className='library-toggle';const exclude=qel('input',undefined,toggle);exclude.type='checkbox';exclude.checked=true;qel('span','Gespielte ausschließen',toggle);const actions=qel('div',undefined,root);actions.className='library-actions';const results=qel('div',undefined,root);results.className='library-results';const activate=g=>activateLibraryGame(g);const slotBox=qel('div',undefined,root);slotBox.className='library-tools';const slots=[];for(let i=0;i<3;i++){const sel=qel('select',undefined,slotBox);sel.add(new Option('Platz '+(i+1)+' · Zufällig',''));for(const g of libraryGames)sel.add(new Option(g.name,g.id));slots.push(sel);}count.onchange=()=>slots[2].hidden=count.value==='2';const draw=async()=>{try{const r=await rpc('host-library-draw1427',{slots:slots.slice(0,Number(count.value)).map(v=>v.value||null),group:group.value,exclude:exclude.checked,compatibility:aiFilter.value});results.replaceChildren();for(const g of r.games){const card=qel('div',undefined,results);qb(card,g.name,()=>activate(g));if(g.category)qel('small',g.category,card);}}catch(e){results.replaceChildren();qel('p',e.message,results);}};qb(actions,'Vorschläge ziehen',draw).className='library-primary';if(state.gameChoiceEnabled53)qb(actions,'An Spieler senden',()=>offerDialog53(group.value,exclude.checked));const choice=qel('section',undefined,root);choice.id='libraryChoice53';choice.className='choice53-card';choice.hidden=true;const reset=qb(actions,'↻',async()=>{const r=await qcall('host-library-choice53',{action:'reset-used'});if(!r)return;libraryUsed.clear();results.replaceChildren();reset.textContent='✓';reset.style.color='#4ade80';reset.animate([{transform:'rotate(-180deg)'},{transform:'rotate(0)'}],{duration:350});setTimeout(()=>{reset.textContent='↻';reset.style.color='';},3000);});reset.title='Gespielte zurücksetzen';reset.setAttribute('aria-label',reset.title);const save=async games=>{try{const r=await rpc('host-library-save',{games});libraryGames=r.games;paintLibrary();refreshGamePicker();}catch(e){alert(e.message);}};const edit=g=>{const d=qel('dialog',undefined,document.body);const f=qel('form',undefined,d);const fields={};for(const [k,label,tag] of [['name','Spieltitel','input'],['category','Untertitel','input'],['questionCount1425','Fragenanzahl (leer = variabel / kein festes Limit)','input'],['playerRules','Regeltext für Spieler','textarea'],['answerMode','Antwortsystem','select'],['aiCompatibility1410','KI-Kompatibilität','select'],['status1427','Spielstatus','select'],['groups','Gruppen (mit Semikolon trennen)','input'],['rules','Spielregeln','textarea'],['points','Punktevergabe','textarea']]){const l=qel('label',label,f);const e=qel(tag,undefined,l);if(k==='answerMode'){e.add(new Option('Keine Vorgabe',''));for(const [v,t] of Object.entries(qModes))e.add(new Option(t,v));e.add(new Option('Besonderes Antwortsystem','special1413'));}if(k==='status1427'){for(const [v,t] of Object.entries(gameStatuses1427))e.add(new Option(t,v));e.value=status1427(g);}else if(k==='aiCompatibility1410'){for(const label of AI1410.labels)e.add(new Option(label,label));e.value=AI1410.compatibility(g);}else e.value=k==='groups'?g.groups.join('; '):g[k]||'';fields[k]=e;if(k==='questionCount1425'){e.type='number';e.min='1';e.max='10000';e.step='1';e.placeholder='Variabel';}if(k==='answerMode')window.stageEditor146?.(f,e,g);if(k==='category'){e.maxLength=500;const counter=qel('small','',l);const update=()=>{counter.textContent=e.value.length+' / 500 Zeichen';counter.style.color=e.value.length>=450?'#fb923c':'';};e.addEventListener('input',update);update();}if(k==='category'||k==='groups')window.librarySuggestions146?.(f,e,k);}fields.name.required=true;const b=qel('button','Speichern',f);b.type='submit';qb(f,'Abbrechen',()=>d.close());f.onsubmit=e=>{e.preventDefault();const x={...g,...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()]))};x.questionCount1425=fields.questionCount1425.value===''?null:Number(fields.questionCount1425.value);x.groups=window.canonicalGroups146?.(x.groups)||x.groups.split(';').map(v=>v.trim()).filter(Boolean);x.category=window.canonicalCategory146?.(x.category)??x.category;x.stageModes146=fields.answerMode.value==='multi'?(f._stageModes146||[]):[];save([...libraryGames.filter(v=>v.id!==x.id),x]);d.close();};d.onclose=()=>d.remove();d.showModal();};qb(top,'+ Neues Spiel',()=>edit({id:crypto.randomUUID(),groups:[]})).className='library-primary';qb(top,'Statistik · '+libraryGames.length+' Spiele',showLibraryStats1413);const refresh=()=>{list.replaceChildren();for(const g of libraryGames.filter(g=>(!statusFilter.value||status1427(g)===statusFilter.value)&&(!aiFilter.value||AI1410.compatibility(g)===aiFilter.value)&&(!group.value||g.groups.includes(group.value))&&(g.name+' '+g.category).toLowerCase().includes(search.value.toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name,'de'))){const row=qel('div',undefined,list);row.className='library-row';row.dataset.libraryId=g.id;const title=qel('button',undefined,row);title.type='button';title.className='library-title';title.title='Spiel für den Baukasten auswählen (noch nicht starten)';title.onclick=()=>selectLibraryGame48(g.id);qel('strong',g.name,title);qel('small',g.category,title);const meta=qel('div',undefined,title);meta.className='library-meta53';const choice=qel('select',undefined,row);choice.className='gameStatus1427';choice.title='Spielstatus ändern';for(const [v,t] of Object.entries(gameStatuses1427))choice.add(new Option(t,v));choice.value=status1427(g);choice.dataset.status=choice.value;choice.onclick=e=>e.stopPropagation();choice.onchange=e=>{e.stopPropagation();save(libraryGames.map(x=>x.id===g.id?{...x,status1427:choice.value}:x));};const aiTag=qel('span',AI1410.compatibility(g),meta);aiTag.style.background=['#285f40','#765b26','#723d42'][AI1410.labels.indexOf(AI1410.compatibility(g))];qel('span',Number.isInteger(g.questionCount1425)?g.questionCount1425+' Fragen':'Fragen: variabel',meta).style.background='#334155';qel('span',(g.answerMode==='special1413'?'Besonderes Antwortsystem':qModes[g.answerMode])||'Kein Antwortsystem',meta).style.background='#244d77';if(g.answerMode==='multi'&&g.stageModes146?.length)qel('span',g.stageModes146.map(m=>window.modeName146?.(m)||qModes[m]||m).join(' → '),meta);for(const gr of g.groups||[]){const tag=qel('span',gr,meta);tag.style.background=['#394c38','#513c68','#5f4931','#315c61'][[...gr].reduce((n,c)=>n+c.charCodeAt(0),0)%4];}const icon=(symbol,label,fn)=>{const b=qb(row,symbol,fn);b.className='library-icon';b.title=label;b.setAttribute('aria-label',label);return b;};icon('▶','Übernehmen',()=>activate(g)).classList.add('library-primary');icon('✎','Bearbeiten',()=>edit(g));icon('⧉','Duplizieren',()=>edit({...g,id:crypto.randomUUID(),name:g.name+' (Kopie)'}));icon('×','Löschen',()=>{if(confirm('Spiel löschen?'))save(libraryGames.filter(x=>x.id!==g.id));}).classList.add('library-delete');}};search.oninput=group.onchange=aiFilter.onchange=statusFilter.onchange=()=>{refresh();markSelectedGame48();};refresh();markSelectedGame48();paintChoice53();}
+function paintLibrary(){const root=$('gameLibrary');if(root._refresh1428&&root._profile1428===state.profileId1421){root._refresh1428();return;}root._profile1428=state.profileId1421;root.replaceChildren();root.className='library-ui';const top=qel('div',undefined,root);top.className='library-tools';const search=qel('input',undefined,top);search.placeholder='Spiele suchen';const filters=qel('div',undefined,root);filters.className='library-tools';const group=qel('select',undefined,filters);group.add(new Option('Alle Gruppen',''));for(const g of [...new Set(libraryGames.flatMap(x=>x.groups))].sort())group.add(new Option(g,g));const aiFilter=qel('select',undefined,filters);aiFilter.add(new Option('Alle KI-Kennzeichnungen',''));for(const label of window.AI1410.labels)aiFilter.add(new Option(label,label));const statusFilter=qel('select',undefined,filters);statusFilter.add(new Option('Alle Spielstatus',''));for(const [v,t] of Object.entries(gameStatuses1427))statusFilter.add(new Option(t,v));const categoryFilter=qel('select',undefined,filters),modeFilter=qel('select',undefined,filters);const count=qel('select',undefined,filters);count.add(new Option('2 Vorschläge','2'));count.add(new Option('3 Vorschläge','3'));count.value='3';const list=qel('div',undefined,root);list.className='library-list';const toggle=qel('label',undefined,root);toggle.className='library-toggle';const exclude=qel('input',undefined,toggle);exclude.type='checkbox';exclude.checked=true;qel('span','Gespielte ausschließen',toggle);const actions=qel('div',undefined,root);actions.className='library-actions';const results=qel('div',undefined,root);results.className='library-results';const activate=g=>activateLibraryGame(g);const slotBox=qel('div',undefined,root);slotBox.className='library-tools';const slots=[];for(let i=0;i<3;i++){const sel=qel('select',undefined,slotBox);sel.add(new Option('Platz '+(i+1)+' · Zufällig',''));slots.push(sel);}count.onchange=()=>slots[2].hidden=count.value==='2';const matches=g=>(!statusFilter.value||status1427(g)===statusFilter.value)&&(!aiFilter.value||AI1410.compatibility(g)===aiFilter.value)&&(!group.value||g.groups.includes(group.value))&&(!categoryFilter.value||g.category===categoryFilter.value)&&(!modeFilter.value||g.answerMode===modeFilter.value)&&(g.name+' '+g.category).toLowerCase().includes(search.value.toLowerCase());const params=()=>({group:group.value,exclude:exclude.checked,compatibility:aiFilter.value,status:statusFilter.value,category:categoryFilter.value,mode:modeFilter.value,search:search.value});const fill=(sel,label,entries)=>{const old=sel.value;sel.replaceChildren(new Option(label,''),...entries.map(([v,t])=>new Option(t,v)));if(old&&!entries.some(([v])=>v===old))sel.add(new Option(old+' (nicht im Filter)',old));sel.value=old;};const updateSlots=()=>{fill(group,'Alle Gruppen',[...new Set(libraryGames.flatMap(g=>g.groups))].sort().map(v=>[v,v]));fill(categoryFilter,'Alle Untertitel',[...new Set(libraryGames.map(g=>g.category).filter(Boolean))].sort().map(v=>[v,v]));fill(modeFilter,'Alle Antwortsysteme',[...new Set(libraryGames.map(g=>g.answerMode).filter(Boolean))].map(v=>[v,qModes[v]||v]));slots.forEach((sel,i)=>{const old=sel.value;const entries=libraryGames.filter(g=>matches(g)&&(!exclude.checked||!libraryUsed.has(g.id))).sort((a,b)=>a.name.localeCompare(b.name,'de')).map(g=>[g.id,g.name]);if(old&&!entries.some(([id])=>id===old)&&libraryGames.some(g=>g.id===old))entries.unshift([old,libraryGames.find(g=>g.id===old).name+' (außerhalb Filter)']);sel.replaceChildren(new Option('Platz '+(i+1)+' · Zufällig',''),...entries.map(([v,t])=>new Option(t,v)));sel.value=entries.some(([id])=>id===old)?old:'';});};const draw=async()=>{try{const r=await rpc('host-library-draw1427',{slots:slots.slice(0,Number(count.value)).map(v=>v.value||null),...params()});results.replaceChildren();for(const g of r.games){const card=qel('div',undefined,results);qb(card,g.name,()=>activate(g));if(g.category)qel('small',g.category,card);}}catch(e){results.replaceChildren();qel('p',e.message,results);}};qb(actions,'Vorschläge ziehen',draw).className='library-primary';const sendChoice=qb(actions,'An Spieler senden',()=>offerDialog53(group.value,exclude.checked,params()));sendChoice.hidden=!state.gameChoiceEnabled53;const choice=qel('section',undefined,root);choice.id='libraryChoice53';choice.className='choice53-card';choice.hidden=true;const reset=qb(actions,'↻',async()=>{const r=await qcall('host-library-choice53',{action:'reset-used'});if(!r)return;libraryUsed.clear();updateSlots();results.replaceChildren();reset.textContent='✓';reset.style.color='#4ade80';reset.animate([{transform:'rotate(-180deg)'},{transform:'rotate(0)'}],{duration:350});setTimeout(()=>{reset.textContent='↻';reset.style.color='';},3000);});reset.title='Gespielte zurücksetzen';reset.setAttribute('aria-label',reset.title);const save=async games=>{try{++libraryLoadGen1428;const r=await rpc('host-library-save',{games});libraryGames=r.games;paintLibrary();refreshGamePicker();}catch(e){alert(e.message);}};const edit=g=>{const d=qel('dialog',undefined,document.body);const f=qel('form',undefined,d);const fields={};for(const [k,label,tag] of [['name','Spieltitel','input'],['category','Untertitel','input'],['questionCount1425','Fragenanzahl (leer = variabel / kein festes Limit)','input'],['playerRules','Regeltext für Spieler','textarea'],['answerMode','Antwortsystem','select'],['aiCompatibility1410','KI-Kompatibilität','select'],['status1427','Spielstatus','select'],['groups','Gruppen (mit Semikolon trennen)','input'],['rules','Spielregeln','textarea'],['points','Punktevergabe','textarea']]){const l=qel('label',label,f);const e=qel(tag,undefined,l);if(k==='answerMode'){e.add(new Option('Keine Vorgabe',''));for(const [v,t] of Object.entries(qModes))e.add(new Option(t,v));e.add(new Option('Besonderes Antwortsystem','special1413'));}if(k==='status1427'){for(const [v,t] of Object.entries(gameStatuses1427))e.add(new Option(t,v));e.value=status1427(g);}else if(k==='aiCompatibility1410'){for(const label of AI1410.labels)e.add(new Option(label,label));e.value=AI1410.compatibility(g);}else e.value=k==='groups'?g.groups.join('; '):g[k]||'';fields[k]=e;if(k==='questionCount1425'){e.type='number';e.min='1';e.max='10000';e.step='1';e.placeholder='Variabel';}if(k==='answerMode')window.stageEditor146?.(f,e,g);if(k==='category'){e.maxLength=500;const counter=qel('small','',l);const update=()=>{counter.textContent=e.value.length+' / 500 Zeichen';counter.style.color=e.value.length>=450?'#fb923c':'';};e.addEventListener('input',update);update();}if(k==='category'||k==='groups')window.librarySuggestions146?.(f,e,k);}fields.name.required=true;const b=qel('button','Speichern',f);b.type='submit';qb(f,'Abbrechen',()=>d.close());f.onsubmit=e=>{e.preventDefault();const x={...g,...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()]))};x.questionCount1425=fields.questionCount1425.value===''?null:Number(fields.questionCount1425.value);x.groups=window.canonicalGroups146?.(x.groups)||x.groups.split(';').map(v=>v.trim()).filter(Boolean);x.category=window.canonicalCategory146?.(x.category)??x.category;x.stageModes146=fields.answerMode.value==='multi'?(f._stageModes146||[]):[];save(libraryGames.some(v=>v.id===x.id)?libraryGames.map(v=>v.id===x.id?x:v):[...libraryGames,x]);d.close();};d.onclose=()=>d.remove();d.showModal();};qb(top,'+ Neues Spiel',()=>edit({id:crypto.randomUUID(),groups:[]})).className='library-primary';const statButton=qb(top,'Statistik · '+libraryGames.length+' Spiele',showLibraryStats1413);qb(top,'Spielfeld-Zuordnung',()=>window.boardAssign1428?.());qb(top,'Spielfeedback',()=>window.feedbackStats1428?.());const rowCache=new Map();const refresh=()=>{updateSlots();sendChoice.hidden=!state.gameChoiceEnabled53;statButton.textContent='Statistik · '+libraryGames.length+' Spiele';const next=libraryGames.filter(matches).sort((a,b)=>a.name.localeCompare(b.name,'de'));const keep=new Set(next.map(g=>g.id));for(const [id,r] of rowCache)if(!keep.has(id)){r.node.remove();rowCache.delete(id);}for(const g of next){const sig=JSON.stringify(g),old=rowCache.get(g.id);if(old?.sig===sig){list.append(old.node);continue;}if(old)old.node.remove();const row=qel('div',undefined,list);row.className='library-row';row.dataset.libraryId=g.id;rowCache.set(g.id,{sig,node:row});const title=qel('button',undefined,row);title.type='button';title.className='library-title';title.title='Spiel für den Baukasten auswählen (noch nicht starten)';title.onclick=()=>selectLibraryGame48(g.id);qel('strong',g.name,title);qel('small',g.category,title);const meta=qel('div',undefined,title);meta.className='library-meta53';const choice=qel('select',undefined,row);choice.className='gameStatus1427';choice.title='Spielstatus ändern';for(const [v,t] of Object.entries(gameStatuses1427))choice.add(new Option(t,v));choice.value=status1427(g);choice.dataset.status=choice.value;choice.onclick=e=>e.stopPropagation();choice.onchange=e=>{e.stopPropagation();save(libraryGames.map(x=>x.id===g.id?{...x,status1427:choice.value}:x));};const aiTag=qel('span',AI1410.compatibility(g),meta);aiTag.style.background=['#285f40','#765b26','#723d42'][AI1410.labels.indexOf(AI1410.compatibility(g))];qel('span',Number.isInteger(g.questionCount1425)?g.questionCount1425+' Fragen':'Fragen: variabel',meta).style.background='#334155';qel('span',(g.answerMode==='special1413'?'Besonderes Antwortsystem':qModes[g.answerMode])||'Kein Antwortsystem',meta).style.background='#244d77';if(g.answerMode==='multi'&&g.stageModes146?.length)qel('span',g.stageModes146.map(m=>window.modeName146?.(m)||qModes[m]||m).join(' → '),meta);for(const gr of g.groups||[]){const tag=qel('span',gr,meta);tag.style.background=['#394c38','#513c68','#5f4931','#315c61'][[...gr].reduce((n,c)=>n+c.charCodeAt(0),0)%4];}const icon=(symbol,label,fn)=>{const b=qb(row,symbol,fn);b.className='library-icon';b.title=label;b.setAttribute('aria-label',label);return b;};icon('▶','Übernehmen',()=>activate(g)).classList.add('library-primary');icon('✎','Bearbeiten',()=>edit(g));icon('⧉','Duplizieren',()=>edit({...g,id:crypto.randomUUID(),name:g.name+' (Kopie)'}));icon('×','Löschen',()=>{if(confirm('Spiel löschen?'))save(libraryGames.filter(x=>x.id!==g.id));}).classList.add('library-delete');}};root._refresh1428=()=>{const scroll=root.scrollTop,card=root.closest('.dash-card'),outer=card?.scrollTop,ls=list.scrollTop;refresh();markSelectedGame48();paintChoice53();root.scrollTop=scroll;if(card)card.scrollTop=outer;list.scrollTop=ls;};search.oninput=group.onchange=aiFilter.onchange=statusFilter.onchange=categoryFilter.onchange=modeFilter.onchange=exclude.onchange=()=>{refresh();markSelectedGame48();};refresh();markSelectedGame48();paintChoice53();}
 setInterval(()=>{if(role==='host'&&profileId&&libraryProfile!==profileId){libraryProfile=profileId;loadLibrary();loadQueue();}if(role==='host'&&dashboardInitialized)updateDashboardHeight();},1000);
 
 let journalEntries=[];
@@ -2389,66 +2389,6 @@ $('float-media-btn').addEventListener('click',()=>{if(!$('float-media').hidden)m
 const deckCatalog={
   "actions": [
     {
-    "group": "🂠 Karten",
-    "id": "cards1427-auto",
-    "label": "Zufällige Karte geben (automatische Sichtbarkeit)",
-    "fields": [
-      {
-        "key": "arg",
-        "label": "Spieler",
-        "type": "player"
-      }
-    ],
-    "manual": false
-  },
-  {
-    "group": "🂠 Karten",
-    "id": "cards1427-secret",
-    "label": "Verdeckte Karte geben",
-    "fields": [
-      {
-        "key": "arg",
-        "label": "Spieler",
-        "type": "player"
-      }
-    ],
-    "manual": false
-  },
-  {
-    "group": "🂠 Karten",
-    "id": "cards1427-public",
-    "label": "Offene Karte geben",
-    "fields": [
-      {
-        "key": "arg",
-        "label": "Spieler",
-        "type": "player"
-      }
-    ],
-    "manual": false
-  },
-  {
-    "group": "🂠 Karten",
-    "id": "cards1427-reveal-all",
-    "label": "Alle Karten aufdecken",
-    "fields": [],
-    "manual": false
-  },
-  {
-    "group": "🂠 Karten",
-    "id": "cards1427-shuffle",
-    "label": "Karten mischen",
-    "fields": [],
-    "manual": false
-  },
-  {
-    "group": "🂠 Karten",
-    "id": "cards1427-reset",
-    "label": "Karten zurücksetzen",
-    "fields": [],
-    "manual": false
-  },
-{
       "group": "🔴 Buzzer",
       "id": "buzzer-start",
       "label": "Buzzer öffnen",
@@ -4641,6 +4581,236 @@ const deckCatalog={
         }
       ],
       "manual": false
+    },
+    {
+      "group": "🂠 Karten",
+      "id": "cards1427-auto",
+      "label": "Zufällige Karte geben (automatische Sichtbarkeit)",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🂠 Karten",
+      "id": "cards1427-secret",
+      "label": "Verdeckte Karte geben",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🂠 Karten",
+      "id": "cards1427-public",
+      "label": "Offene Karte geben",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spieler",
+          "type": "player"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "group": "🂠 Karten",
+      "id": "cards1427-reveal-all",
+      "label": "Alle Karten aufdecken",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🂠 Karten",
+      "id": "cards1427-shuffle",
+      "label": "Karten mischen",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "group": "🂠 Karten",
+      "id": "cards1427-reset",
+      "label": "Karten zurücksetzen",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "id": "board-load1428",
+      "label": "Spielfeld laden",
+      "group": "▦ Spielfelder",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Spielfeld-ID",
+          "type": "board1428"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "id": "board-move1428",
+      "label": "Figur um X Felder bewegen",
+      "group": "▦ Spielfelder",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Figur-ID",
+          "type": "boardToken1428"
+        },
+        {
+          "key": "value",
+          "label": "Schritte",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "manual": false
+    },
+    {
+      "id": "board-field1428",
+      "label": "Pyramidenfeld bewerten",
+      "group": "▦ Spielfelder",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Feld-ID",
+          "type": "boardField1428"
+        },
+        {
+          "key": "other",
+          "label": "Spieler",
+          "type": "player"
+        },
+        {
+          "key": "flag",
+          "label": "Status",
+          "type": "boardStatus1428",
+          "default": "correct"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "id": "board-letter1428",
+      "label": "Pyramidenbuchstaben setzen",
+      "group": "▦ Spielfelder",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Buchstabe",
+          "type": "text"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "id": "board-reset1428",
+      "label": "Spielfeld zurücksetzen",
+      "group": "▦ Spielfelder",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "id": "feedback-open1428",
+      "label": "Feedback öffnen",
+      "group": "★ Spielfeedback",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "id": "feedback-close1428",
+      "label": "Feedback schließen",
+      "group": "★ Spielfeedback",
+      "fields": [],
+      "manual": false
+    },
+    {
+      "id": "random-number1428",
+      "label": "Zahl ziehen",
+      "group": "🎲 Zufall",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Maximalzahl",
+          "type": "number",
+          "default": 10
+        },
+        {
+          "key": "arg",
+          "label": "Sichtbarkeit",
+          "type": "randomAudience1428",
+          "default": "host"
+        },
+        {
+          "key": "flag",
+          "label": "Ohne Wiederholung",
+          "type": "toggle",
+          "default": "off"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "id": "random-player1428",
+      "label": "Spieler ziehen",
+      "group": "🎲 Zufall",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Sichtbarkeit",
+          "type": "randomAudience1428",
+          "default": "host"
+        },
+        {
+          "key": "flag",
+          "label": "Ohne Wiederholung",
+          "type": "toggle",
+          "default": "off"
+        }
+      ],
+      "manual": false
+    },
+    {
+      "id": "random-truth1428",
+      "label": "Wahrheit oder Lüge ziehen",
+      "group": "🎲 Zufall",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Wahrheit (%)",
+          "type": "number",
+          "default": 50
+        }
+      ],
+      "manual": false
+    },
+    {
+      "id": "random-letter1428",
+      "label": "Buchstabe ziehen",
+      "group": "🎲 Zufall",
+      "fields": [
+        {
+          "key": "arg",
+          "label": "Sichtbarkeit",
+          "type": "randomAudience1428",
+          "default": "host"
+        },
+        {
+          "key": "flag",
+          "label": "Ohne Wiederholung",
+          "type": "toggle",
+          "default": "off"
+        }
+      ],
+      "manual": false
     }
   ],
   "triggers": [
@@ -4883,6 +5053,51 @@ const deckCatalog={
       "group": "Timer",
       "id": "timer-marker1421",
       "label": "Stoppuhr-Marker gesetzt"
+    },
+    {
+      "id": "board-enter1428",
+      "label": "Feld betreten",
+      "group": "Spielfelder"
+    },
+    {
+      "id": "board-leave1428",
+      "label": "Feld verlassen",
+      "group": "Spielfelder"
+    },
+    {
+      "id": "board-pass1428",
+      "label": "Feld passiert",
+      "group": "Spielfelder"
+    },
+    {
+      "id": "board-click1428",
+      "label": "Feld angeklickt",
+      "group": "Spielfelder"
+    },
+    {
+      "id": "board-reach1428",
+      "label": "Ziel erreicht",
+      "group": "Spielfelder"
+    },
+    {
+      "id": "board-status1428",
+      "label": "Pyramidenstatus geändert",
+      "group": "Spielfelder"
+    },
+    {
+      "id": "random-number1428",
+      "label": "Zahl gezogen",
+      "group": "Zufall"
+    },
+    {
+      "id": "random-player1428",
+      "label": "Spieler gezogen",
+      "group": "Zufall"
+    },
+    {
+      "id": "random-letter1428",
+      "label": "Buchstabe gezogen",
+      "group": "Zufall"
     }
   ]
 };
@@ -4933,6 +5148,12 @@ function metricChoices(){return [['round',roundMetric140().name],...(state.metri
 function aliasChoices1424(){return (state.playerAliases1424||[]).map(a=>['alias:'+a.id,'Alias: '+a.name+(a.playerId?'':' (nicht zugewiesen)')]);}
 function targetChoices(type='target'){const dyn=[['event','Auslösender Spieler'],['first','Erster Buzz'],['leader','Führender'],['last','Letzter'],['random','Zufälliger Spieler'],['fastest','Schnellster Buzz'],['slowest','Langsamster Buzz'],['correct','Richtige Antworten'],['wrong','Falsche Antworten'],...Object.keys(deckVariables).filter(k=>typeof deckVariables[k]==='string').map(k=>['var:'+k,'Variable: '+k])];return type==='team'||type==='teamEmpty'?[...(type==='teamEmpty'?[['','Kein Team']]:[]),...state.teams.map(t=>[t.id,t.name])]:[...(type==='target'?[['all','Alle Teilnehmer']]:[]),...dyn,...aliasChoices1424(),...state.players.map(p=>[p.id,p.name+(p.online===false?' (offline)':'')]),...(type==='target'?state.teams.map(t=>[t.id,'Team: '+t.name]):[])];}
 function deckField(root,f,selected){let e;const key=f.key;let opts;switch(f.type){
+case 'board1428':opts=[['','Spielfeld auswählen'],...(state.boardTemplates1428||[]).map(b=>[b.id,b.name])];break;
+case 'boardToken1428':opts=[['','Figur auswählen'],...(state.board1428?.tokens||[]).map(b=>[b.id,b.name])];break;
+case 'boardField1428':opts=[['','Feld auswählen'],...(state.board1428?.fields||[]).map(b=>[b.id,b.name||b.id])];break;
+case 'boardStatus1428':opts=(state.board1428?.states||window.Board1428?.statuses||[]).map(b=>[b.id,b.name]);break;
+case 'randomAudience1428':opts=[['host','Nur Host'],['public','Alle'],['player','Spieler'],['obs','OBS']];break;
+
 case 'neutralaudience':opts=[['both','Beide'],['player','Spieler'],['obs','OBS']];break;
 case 'neutralview':opts=[['game','Aktuelles Spiel'],['ranking','Rangliste'],['tribune','Spielertribüne'],['pause','Pause']];break;
 case 'ranktie':opts=[['all','Alle Gleichplatzierten'],['skip','Keine Belohnung bei Gleichstand'],['single','Stechen erforderlich']];break;
@@ -5008,7 +5229,7 @@ async function deckEditor(saved,kind){
  const enabled=deckSelect(f,'Status',[['on','Aktiviert'],['off','Deaktiviert']],d.enabled===false?'off':'on');
  let color,icon,size,hotkey,trigger,filterMetric,filterTarget,threshold,priority,cooldown,maxRuns,chance,confirmEnabled,confirmText,confirmDuration,confirmStyle,confirmPos;
  if(kind==='button'){const styling=qel('div',undefined,f);styling.className='deck-editor-grid';color=advancedField(styling,'Buttonfarbe','input',d.color||'#2563eb');color.type='color';icon=advancedField(styling,'Symbol / Emoji','input',d.icon||'');icon.maxLength=12;size=deckSelect(styling,'Größe',[['normal','Normal'],['large','Groß']],d.size||'normal');hotkey=advancedField(styling,'Tastenkürzel (optional)','input',d.hotkey||'');hotkey.maxLength=1;const c=d.confirmation1421||{},box=qel('details',undefined,f);qel('summary','Bestätigungsnachricht für den Host',box);box.open=!!c.enabled;confirmEnabled=deckSelect(box,'Bestätigung anzeigen',[['off','Nein'],['on','Ja']],c.enabled?'on':'off');confirmText=advancedField(box,'Nachricht','textarea',c.text||'{{Befehl}} ausgeführt');confirmText.maxLength=300;confirmDuration=deckSelect(box,'Anzeigedauer',[1,2,3,5,10].map(n=>[String(n),n+' Sekunden']),String(c.duration||3));confirmStyle=deckSelect(box,'Darstellung',[['success','Grün'],['info','Blau'],['warning','Orange'],['neutral','Neutral']],c.style||'success');confirmPos=deckSelect(box,'Position',[['top-right','Oben rechts'],['top-center','Oben mittig'],['bottom-right','Unten rechts'],['bottom-center','Unten mittig']],c.position||'top-right');qel('small','Platzhalter: {{Befehl}}, {{Spieler}}, {{Punkte}}, {{Counter:Name}}, {{Wertung:Name}} (Spielerbezug aus Ereignis, soweit vorhanden).',box);qb(box,'Testen',()=>showToast1421({text:confirmText.value.replaceAll('{{Befehl}}',name.value),duration:Number(confirmDuration.value),style:confirmStyle.value,position:confirmPos.value}));}
- else{const opts=qel('div',undefined,f);opts.className='deck-editor-grid';priority=advancedField(opts,'Priorität (höher zuerst)','input',d.priority??0);cooldown=advancedField(opts,'Wartezeit zwischen Ausführungen (Sek.)','input',d.cooldown??0);maxRuns=advancedField(opts,'Max. Ausführungen (0 = unbegrenzt)','input',d.maxRuns??0);chance=advancedField(opts,'Ausführungswahrscheinlichkeit (%)','input',d.chance??100);for(const e of [priority,cooldown,maxRuns,chance])e.type='number';priority.min=-100;priority.max=100;cooldown.min=0;cooldown.max=3600;maxRuns.min=0;maxRuns.max=10000;chance.min=0;chance.max=100;qel('h3','WENN – Ereignis',f).className='deck-when';trigger=deckSearchSelect(f,'Auslöser',groupOptions(deckCatalog.triggers),d.trigger||'quiz-open');filterMetric=deckSelect(f,'Wertung (optional)',[['','Alle Wertungen'],...metricChoices()],d.filterMetric||'');filterTarget=deckSelect(f,'Auslöser eingrenzen (optional)',[['','Beliebig'],...state.players.map(p=>[p.id,p.name]),...state.teams.map(t=>[t.id,t.name]),['main','Allgemeiner Timer'],...extraTimerList.map(t=>[t.id,t.name]),...(state.counters47||[]).map(c=>[c.id,c.name]),...Object.entries(buttonNames47)],d.filterTarget||'');threshold=advancedField(f,'Schwellenwert','input',d.threshold??0);threshold.type='number';threshold.step='any';const change=()=>{filterMetric.parentElement.hidden=!trigger.value.startsWith('score-');filterTarget.parentElement.hidden=!/^(score-|buzz$|buzz-attempt|first-buzz|early-buzz|quiz-submit|quiz-grade|quiz-correct|quiz-wrong|timer-|player-|counter-|button-action)/.test(trigger.value);threshold.parentElement.hidden=!/^(score|counter)-threshold/.test(trigger.value);};trigger.onchange=change;change();}
+ else{const opts=qel('div',undefined,f);opts.className='deck-editor-grid';priority=advancedField(opts,'Priorität (höher zuerst)','input',d.priority??0);cooldown=advancedField(opts,'Wartezeit zwischen Ausführungen (Sek.)','input',d.cooldown??0);maxRuns=advancedField(opts,'Max. Ausführungen (0 = unbegrenzt)','input',d.maxRuns??0);chance=advancedField(opts,'Ausführungswahrscheinlichkeit (%)','input',d.chance??100);for(const e of [priority,cooldown,maxRuns,chance])e.type='number';priority.min=-100;priority.max=100;cooldown.min=0;cooldown.max=3600;maxRuns.min=0;maxRuns.max=10000;chance.min=0;chance.max=100;qel('h3','WENN – Ereignis',f).className='deck-when';trigger=deckSearchSelect(f,'Auslöser',groupOptions(deckCatalog.triggers),d.trigger||'quiz-open');filterMetric=deckSelect(f,'Wertung (optional)',[['','Alle Wertungen'],...metricChoices()],d.filterMetric||'');filterTarget=deckSelect(f,'Auslöser eingrenzen (optional)',[['','Beliebig'],...state.players.map(p=>[p.id,p.name]),...state.teams.map(t=>[t.id,t.name]),['main','Allgemeiner Timer'],...extraTimerList.map(t=>[t.id,t.name]),...(state.counters47||[]).map(c=>[c.id,c.name]),...Object.entries(buttonNames47),...(state.board1428?.fields||[]).map(x=>['field:'+state.board1428.id+':'+x.id,'Spielfeld: '+(x.name||x.id)])],d.filterTarget||'');threshold=advancedField(f,'Schwellenwert','input',d.threshold??0);threshold.type='number';threshold.step='any';const change=()=>{filterMetric.parentElement.hidden=!trigger.value.startsWith('score-');filterTarget.parentElement.hidden=!/^(score-|buzz$|buzz-attempt|first-buzz|early-buzz|quiz-submit|quiz-grade|quiz-correct|quiz-wrong|timer-|player-|counter-|button-action|board-|random-player)/.test(trigger.value);threshold.parentElement.hidden=!/^(score|counter)-threshold/.test(trigger.value);};trigger.onchange=change;change();}
  const cond=qel('details',undefined,f);cond.className='deck-conditions';qel('summary','BEDINGUNGEN (optional)',cond);cond.open=!!(d.conditions?.length||d.condition);const logic=deckSelect(cond,'Verknüpfung',[['and','UND – alle erfüllt'],['or','ODER – mindestens eine erfüllt']],d.logic||'and');const conditions=[],condBox=qel('div',undefined,cond);
  function conditionAdd(c={}){if(conditions.length>=10)return;const row=qel('div',undefined,condBox);row.className='special-row special-form';const source=deckSearchSelect(row,'Bedingung',[['variable','Variable'],['event-value','Ereignis: Wert / Platz'],['event-delta','Ereignis: Veränderung'],['event-time','Ereignis: Buzzerzeit (Sek.)'],['event-count','Ereignis: Anzahl'],['score','Punktestand'],['players','Anzahl verbundener Spieler'],['buzz-count','Anzahl Buzzes'],['quiz-open','Aufgabe offen (1 / 0)'],['buzzer-open','Buzzer offen (1 / 0)'],['counter','Counterstand'],['rank','Platzierung'],['correct-count','Richtige Antworten'],['wrong-count','Falsche Antworten'],['answered-count','Eingeloggte Antworten'],['timer-remaining','Timer-Restzeit (Sek.)'],['team-size','Teamgröße']],c.source||'variable');const variable=advancedField(row,'Variablenname','input',c.variable||'');const metric=deckSelect(row,'Wertung',metricChoices(),c.metric||'round');const target=deckSelect(row,'Teilnehmer',targetChoices('player'),c.target||'event');const counter=deckSelect(row,'Counter',[['','Auslösender Counter'],...(state.counters47||[]).map(c=>[c.id,c.name])],c.target||'');const timer=deckSelect(row,'Timer',[['main','Allgemeiner Timer'],...extraTimerList.map(t=>[t.id,t.name])],c.target||'main');const op=deckSelect(row,'Vergleich',[['eq','='],['ne','≠'],['gt','>'],['gte','≥'],['lt','<'],['lte','≤']],c.op||'eq');const value=advancedField(row,'Vergleichswert','input',c.value??0);value.type='number';value.step='any';const refresh=()=>{variable.parentElement.hidden=source.value!=='variable';metric.parentElement.hidden=!['score','rank'].includes(source.value);target.parentElement.hidden=!['score','rank','team-size'].includes(source.value);counter.parentElement.hidden=source.value!=='counter';timer.parentElement.hidden=source.value!=='timer-remaining';};source.onchange=refresh;refresh();const entry={row,source,variable,metric,target,counter,timer,op,value};conditions.push(entry);qb(row,'Bedingung entfernen',()=>{conditions.splice(conditions.indexOf(entry),1);row.remove();});}
  for(const c of d.conditions||(d.condition?[d.condition]:[]))conditionAdd(c);qb(cond,'+ Bedingung hinzufügen',()=>conditionAdd());
@@ -5069,7 +5290,7 @@ const floatLabels47={chat:'Chat',sound:'Soundboard',points:'Rundenpunkte',game:'
 function showBubbleTip47(b){if(!b)return;const name=b.title||b.dataset.tooltip||floatLabels47[b.id.replace(/^float-|\-btn$/g,'')]||b.textContent.trim();if(!name)return;b.dataset.tooltip=name;b.removeAttribute('title');b.setAttribute('aria-label',name);tooltip47.textContent=name;tooltip47.hidden=false;const r=b.getBoundingClientRect(),t=tooltip47.getBoundingClientRect();tooltip47.style.left=Math.max(6,Math.min(innerWidth-t.width-6,r.left+(r.width-t.width)/2))+'px';tooltip47.style.top=Math.max(6,r.top-t.height-8)+'px';}
 const launcher47=document.querySelector('.float-launch');launcher47.addEventListener('pointerover',e=>showBubbleTip47(e.target.closest('button')));launcher47.addEventListener('pointerout',e=>{if(!e.target.closest('button')?.contains(e.relatedTarget))tooltip47.hidden=true;});launcher47.addEventListener('focusin',e=>showBubbleTip47(e.target.closest('button')));launcher47.addEventListener('focusout',()=>tooltip47.hidden=true);launcher47.addEventListener('click',()=>tooltip47.hidden=true);
 
-const bubbleLabels49={chat:'💬 Chat',sound:'🔊 Soundboard',points:'🏆 Rundenpunkte',game:'🎮 Aktuelles Spiel',timer:'⏱️ Allgemeiner Timer',counter:'🔢 Counter',deck:'🎛️ Steuerungsbaukasten',media:'🎵 Mediensteuerung',journal:'📋 Logbuch',category:'🧠 Wissensgebiete',rules:'📜 Spielregeln',notes:'📝 Notizen',showclock1427:'⏱ Showzeitnehmer',analysis1427:'🧠 KI-Analyse'};
+const bubbleLabels49={chat:'💬 Chat',sound:'🔊 Soundboard',points:'🏆 Rundenpunkte',game:'🎮 Aktuelles Spiel',timer:'⏱️ Allgemeiner Timer',counter:'🔢 Counter',deck:'🎛️ Steuerungsbaukasten',media:'🎵 Mediensteuerung',journal:'📋 Logbuch',category:'🧠 Wissensgebiete',rules:'📜 Spielregeln',notes:'📝 Notizen',showclock1427:'⏱ Showzeitnehmer',analysis1427:'🧠 KI-Analyse',board1428:'▦ Spielfelder',random1428:'🎲 Zufallsgeneratoren',feedback1428:'★ Spielfeedback'};
 let bubbleSig49='',bubbleBusy49=false;
 function bubbles49(){
  const base=k=>[k,bubbleLabels49[k]];
@@ -5077,7 +5298,7 @@ function bubbles49(){
  const timers=extraTimerList.map(t=>['timer:'+t.id,'⏱️ '+t.name]);
  const shortcuts=(state.links143||[]).filter(l=>l.bubble).map(l=>['link:'+l.id,(l.icon||'🔗')+' '+l.name]);
  const notes=[];const instant=(state.instant147||[]).filter(d=>d.available&&d.bubble).map(d=>['instant:'+d.id,(d.icon||'⚡')+' '+d.name]);
- const defaults=[base('rules'),base('notes'),base('showclock1427'),...(state.lab?[base('analysis1427')]:[]),...notes,...instant,base('counter'),...counters,...shortcuts,base('category'),...timers,...['deck','media','timer','journal','game','points','sound','chat'].map(base)];
+ const defaults=[base('rules'),base('notes'),base('showclock1427'),base('board1428'),base('random1428'),base('feedback1428'),...(state.lab?[base('analysis1427')]:[]),...notes,...instant,base('counter'),...counters,...shortcuts,base('category'),...timers,...['deck','media','timer','journal','game','points','sound','chat'].map(base)];
  const names=new Map(defaults), saved=Array.isArray(state.bubbleOrder51)?state.bubbleOrder51:[];
  const keys=[...new Set([...saved,...names.keys()])].filter(k=>names.has(k));
  return keys.map(k=>[k,names.get(k)]);
@@ -5176,6 +5397,6 @@ document.addEventListener('dragend',()=>{answerDrag50=null;for(const x of docume
 $('openPlayerLibrary1422').onclick=()=>{openPanel61('playerlibrary1422');ctrl.load();};$('openObsPlayers1422').onclick=()=>{openPanel61('obsplayers1422');ctrl.load();};
 socket.on('host-auth-result',r=>{if(r.ok)ctrl.load();});socket.on('state',s=>{if(role==='host')ctrl.stateChanged(s);});
 })();
-</script><script src="showlex1424.js?v=1.4.24"></script><link rel="stylesheet" href="showlex1427.css?v=1.4.27"><script src="showlex1427.js?v=1.4.27"></script></body>
+</script><script src="showlex1424.js?v=1.4.24"></script><link rel="stylesheet" href="showlex1427.css?v=1.4.27"><script src="showlex1427.js?v=1.4.27"></script><link rel="stylesheet" href="showlex1428.css?v=1.4.28"><script src="board1428.js?v=1.4.28"></script><script src="board-render1428.js?v=1.4.28"></script><script src="showlex1428.js?v=1.4.28"></script></body>
 </html>
 
