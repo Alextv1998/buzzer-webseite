@@ -28,3 +28,10 @@
 .qm-toggle .qm-switch-options button:not(.on){color:#9cb0c8;background:#18283d;border-color:#263e58}.qm-toggle .qm-switch-options button.on{box-shadow:inset 0 3px 1px #ffcf9c,inset 0 -4px 2px #9f4b10,0 3px 5px #0006}
 .qm-jets .qm-switch-options button.on{filter:drop-shadow(0 0 8px #ff9a38)}
 .qm-traffic .qm-switch-options button.on{box-shadow:0 0 15px #ffad60a0,inset 0 0 6px #fff3}
+.qm-player-grid1435,.qm-editor-grid1435{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%;align-items:start}
+.qm-part1435,.qm-editor-part1435{min-width:0;border:1px solid #38516f;border-radius:12px;background:#102039;padding:12px;margin:0;text-align:left;overflow-wrap:anywhere}
+.qm-editor-part1435 legend{font-weight:bold;padding:0 6px;color:#ffad65}.qm-editor-part1435 label{display:block;margin:6px 0}.qm-editor-part1435 textarea{min-height:75px;width:100%;resize:vertical}.qm-editor-part1435 input,.qm-editor-part1435 select{width:100%;min-width:0}
+.qm-part1435 h4{margin:0 0 7px;color:#ffad65}.qm-part1435 .qm-question1435{font-size:1.05em;min-height:2em;font-weight:650;white-space:pre-wrap;margin:0 0 9px}.qm-part1435 h5{margin:12px 0 4px;color:#a6c9e8}.qm-part1435>strong{color:#ffad65}
+.qm-submit1435{display:block;width:100%;margin:12px 0;padding:14px!important;font-weight:800}.qm-host-part1435{border-top:1px solid #334661;margin-top:8px;padding:5px 0}.qm-host-part1435 p{white-space:normal;overflow-wrap:anywhere}.qm-host-part1435 label{display:inline-flex;align-items:center;gap:4px}.qm-host-part1435 input{max-width:70px}
+.qm-result-grid1435{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;width:100%;text-align:left}.qm-result-part1435{display:flex;flex-direction:column;gap:2px;min-width:0;background:#10233bab;border:1px solid #496785;border-radius:5px;padding:4px;overflow-wrap:anywhere;font-size:.75em}.qm-result-part1435 strong,.qm-result-part1435 small{color:#ffad65}.qm-result-part1435 span{white-space:normal}.qm-result-grid1435+.qm-points{font-size:.9em}
+@media(max-width:720px){.qm-player-grid1435,.qm-editor-grid1435{grid-template-columns:1fr}}
